@@ -19,7 +19,7 @@ import {
   type Track,
   type TrackLocation,
 } from '../../01_packages/shared/src/index.ts';
-import { circuitById, type Landmark } from './circuits.ts';
+import { circuitById, type Landmark, type PalmRow } from './circuits.ts';
 import { elevationOf } from './elevation.ts';
 import { generate, toGame } from './generate.ts';
 import { realLocator } from './locate.ts';
@@ -121,6 +121,8 @@ writeLayout();
 
 async function fetchScenery(): Promise<void> {
   const track = readJson<RawOsmCircuit>(osmPath(circuit.id));
+  // The circuit's relation, or (where OSM has none: Jeddah) its own ways by id.
+  const own = circuit.osmWays;
   const lats = track.ways.flat().map(([lat]) => lat);
   const lons = track.ways.flat().map(([, lon]) => lon);
   const bbox = [
@@ -143,17 +145,22 @@ async function fetchScenery(): Promise<void> {
   way["man_made"="pier"](${b});
   way["leisure"="swimming_pool"](${b});
   node["natural"="tree"](${b});
-  way(r.circuit)["tunnel"];${(circuit.landmarks ?? [])
+  ${own ? 'way.circuit' : 'way(r.circuit)'}["tunnel"];${(circuit.landmarks ?? [])
     .map(
       (l) =>
         `\n  node["name"=${JSON.stringify(l.name)}](${b});` +
-        (l.osmWay ? `\n  way(${l.osmWay});` : ''),
+        (l.osmWay ? `\n  way(${l.osmWay});` : '') +
+        (l.osmNode ? `\n  node(${l.osmNode});` : ''),
     )
     .join('')}`;
       })()
     : '';
   const query = `[out:json][timeout:180];
-relation(${circuit.osmRelation})->.circuit;
+${
+  own
+    ? `way(id:${[...own.track, ...own.pitLane].join(',')})->.circuit;`
+    : `relation(${circuit.osmRelation})->.circuit;`
+}
 (
   .circuit;
   way["building"](${bbox});
@@ -195,7 +202,11 @@ out geom;`;
   const features: SceneryFeature[] = [];
   for (const e of elements) {
     const tags = e.tags ?? {};
-    const name = tags.name ?? '';
+    // A landmark fetched by its id goes by its own name, whatever OSM calls it (Jeddah's, in Arabic).
+    const byId = circuit.landmarks?.find(
+      (l) => (e.type === 'way' && l.osmWay === e.id) || (e.type === 'node' && l.osmNode === e.id),
+    );
+    const name = byId?.name ?? tags.name ?? '';
     if (e.type === 'node') {
       if (e.lat !== undefined && e.lon !== undefined) {
         const points = geometry([{ lat: e.lat, lon: e.lon }]);
@@ -242,6 +253,10 @@ out geom;`;
     }
     if (!e.geometry) continue;
     const points = geometry(e.geometry);
+    if (own?.pitLane.includes(e.id)) {
+      features.push({ kind: 'pitLane', name: 'pit lane', points });
+      continue;
+    }
     const stadium = circuit.stadiums?.find((st) => st.osmWay === e.id);
     if (stadium) features.push({ kind: 'stadium', name: stadium.name, points });
     else if (tags.natural === 'water' && (circuit.surroundings || circuit.town)) {
@@ -440,7 +455,15 @@ function writeLayout(): void {
       laneHalf + 1,
       laneSide * GARAGE_DEPTH * circuit.scale,
       (box) => box.every((spot) => clearOfWalls(spot, MIN_GAP)),
-    );
+    ).filter((box) => {
+      // Only where the real pit building stands, when the circuit says (Jeddah's).
+      const span = circuit.pitGarages;
+      if (!span) return true;
+      const at = box[0]![0] * profile.length;
+      return span.from <= span.to
+        ? at >= span.from && at <= span.to
+        : at >= span.from || at <= span.to;
+    });
   const osmPitBuildings = circuit.town
     ? []
     : raw.features
@@ -590,6 +613,7 @@ function writeLayout(): void {
         tunnelSpan(raw.features.filter((f) => f.kind === 'tunnel').flatMap(real), relative),
         circuit.landmarks ?? [],
         circuit.townReach !== undefined ? circuit.townReach * circuit.scale : CITY_REACH,
+        palmRowSpots(circuit.palmRows ?? [], profile.length),
       )
     : null;
 
@@ -885,6 +909,7 @@ function townLayers(
   tunnel: { from: number; to: number } | null,
   landmarks: readonly Landmark[],
   reach: number,
+  palmSpots: readonly Spot[],
 ): Town {
   const world = (f: SceneryFeature): Point[] => f.points.map((p) => toWorld(p));
   const loc = ([x, z]: Point) => locateOnTrack(track, vec2(x, z));
@@ -1053,6 +1078,12 @@ function townLayers(
     .map((f) => world(f)[0]!)
     .filter((p) => clearance(track, p) >= TREE_GAP)
     .filter((p) => !city.some((b) => insidePolygon(p, b.points)));
+  // The rows placed by hand: on land, off the buildings, stands and pits.
+  const rowPalms = palmSpots
+    .map((spot) => fromSpot(track, spot))
+    .filter((p) => clearance(track, p) >= TREE_GAP)
+    .filter((p) => !onOccupied(p))
+    .filter((p) => ![...sea, ...city.map((b) => b.points)].some((ring) => insidePolygon(p, ring)));
 
   return {
     city,
@@ -1060,9 +1091,22 @@ function townLayers(
     islands,
     piers,
     pools,
-    palms,
+    palms: [...palms, ...rowPalms],
     tunnel,
   };
+}
+
+/** The spots of the palms in rows (`palmRows`), from real metres to lap fractions. */
+function palmRowSpots(rows: readonly PalmRow[], lapLength: number): Spot[] {
+  return rows.flatMap((row) => {
+    const span = (((row.to - row.from) % lapLength) + lapLength) % lapLength;
+    const count = Math.floor(span / row.spacing) + 1;
+    const sign = row.side === 'right' ? 1 : -1;
+    return Array.from({ length: count }, (_, i): Spot => {
+      const at = (row.from + i * row.spacing) / lapLength;
+      return [round(((at % 1) + 1) % 1, 5), sign * row.gap];
+    });
+  });
 }
 
 /**

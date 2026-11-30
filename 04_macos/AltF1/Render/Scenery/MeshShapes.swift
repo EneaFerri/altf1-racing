@@ -139,6 +139,27 @@ nonisolated extension MeshBuilder {
     }
 }
 
+nonisolated extension MeshBuilder {
+    /// `other`'s triangles added to these.
+    mutating func append(_ other: MeshBuilder) {
+        let base = UInt32(positions.count)
+        positions += other.positions
+        normals += other.normals
+        uvs += other.uvs
+        indices += other.indices.map { $0 + base }
+    }
+
+    /// One triangle, its corners' own normals, wound to face the way they point.
+    mutating func triangle(_ p: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>), normals n: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)) {
+        let base = UInt32(positions.count)
+        positions += [p.0, p.1, p.2]
+        normals += [n.0, n.1, n.2]
+        uvs += [SIMD2(p.0.x, p.0.z) / 200, SIMD2(p.1.x, p.1.z) / 200, SIMD2(p.2.x, p.2.z) / 200]
+        let facing = simd_dot(simd_cross(p.1 - p.0, p.2 - p.0), n.0 + n.1 + n.2) >= 0
+        indices += facing ? [base, base + 1, base + 2] : [base, base + 2, base + 1]
+    }
+}
+
 /// A transform: translation, a turn round the vertical (yaw), then scale.
 nonisolated func placed(_ position: SIMD3<Float>, yaw: Float = 0, pitch: Float = 0, roll: Float = 0, scale: SIMD3<Float> = .one) -> simd_float4x4 {
     let rotation =

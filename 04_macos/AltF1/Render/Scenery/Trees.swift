@@ -212,6 +212,155 @@ nonisolated extension SceneryGeometry {
         }
     }
 
+    // MARK: Mexico City's park
+
+    /// One of the Magdalena Mixiuhca park's trees at `base`: an ash (the commonest), a eucalyptus,
+    /// a Mexican cypress or, where `palms` (in the open), now and then a fan palm.
+    static func addMexicoTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, palms: Bool) {
+        let size = Float(0.85 + random.next() * 0.35)
+        let pick = random.next()
+        if pick < 0.5 {
+            addAsh(&parts, base, size, &random)
+        } else if pick < 0.75 {
+            addEucalyptus(&parts, base, size, &random)
+        } else if pick < 0.9 || !palms {
+            addCypress(&parts, base, size, &random)
+        } else {
+            addFanPalm(&parts, base, size, &random)
+        }
+    }
+
+    /// A Mexican ash (fresno): a straight trunk forking at 2.8 m into three limbs, a dense oval
+    /// crown of eleven leaf clumps, a shade darker than a plane tree's.
+    private static func addAsh(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        let lean = SIMD3(Float(random.next() - 0.5) * 0.4, 0, Float(random.next() - 0.5) * 0.4) * size
+        let fork = base + SIMD3(0, 2.8 * size, 0) + lean
+        let centre = base + SIMD3(0, 7.4 * size, 0) + lean * 1.5
+        let radius = SIMD3(3.9, 3.6, 3.9) * size * Float(0.9 + random.next() * 0.2)
+        let turn = Float(random.next()) * 2 * .pi
+        parts.edit(.barkAsh) { bark in
+            bark.limb(base - SIMD3(0, 0.3, 0), fork, 0.38 * size, 0.27 * size, sides: 8)
+            for k in 0..<3 {
+                let a = turn + Float(k) / 3 * 2 * .pi + Float(random.next() - 0.5) * 0.5
+                let end = centre + SIMD3(cos(a) * radius.x * 0.5, (Float(random.next()) * 0.4 - 0.1) * radius.y, sin(a) * radius.z * 0.5)
+                bark.limb(fork, end, 0.18 * size, 0.07 * size, sides: 6)
+            }
+        }
+        parts.edit(.ashCore) { $0.lump(centre, radius * 0.55, around: centre, &random) }
+        let clumps = 11
+        for i in 0..<clumps {
+            let y = 1 - 1.6 * (Float(i) + 0.5) / Float(clumps)
+            let ring = sqrt(max(0, 1 - y * y))
+            let a = Float(i) * 2.39996 + turn
+            let at = centre + SIMD3(cos(a) * ring, y, sin(a) * ring) * radius * 0.74
+                + SIMD3(Float(random.next() - 0.5), Float(random.next() - 0.5), Float(random.next() - 0.5)) * size
+            let r = Float(1.6 + random.next() * 0.6) * size
+            parts.edit(.ashCore) { $0.lump(at, SIMD3(repeating: r * 0.45), around: centre, &random) }
+            parts.edit(.ashLeaves) { leaves in
+                for _ in 0..<3 {
+                    leaves.card(at, side: r * 2.5, facing: randomUnit(&random), around: centre, cell: Int(random.next() * 4), cells: 2)
+                }
+            }
+        }
+    }
+
+    /// A eucalyptus: tall (17–23 m), a pale peeling trunk that leans a little, limbs up and out
+    /// from half its height, an open crown of drooping grey-green leaves high up, the sky through it.
+    private static func addEucalyptus(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        let height = Float(17 + random.next() * 6) * size
+        let lean = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 0.07 * height
+        func trunk(_ t: Float) -> SIMD3<Float> { base + SIMD3(0, height * t, 0) + lean * t * t }
+        let turn = Float(random.next()) * 2 * .pi
+        var tips: [SIMD3<Float>] = [trunk(0.97)]
+        parts.edit(.barkEucalyptus) { bark in
+            bark.limb(trunk(0) - SIMD3(0, 0.3, 0), trunk(0.55), 0.42 * size, 0.27 * size, sides: 8)
+            bark.limb(trunk(0.55), trunk(0.97), 0.27 * size, 0.08 * size, sides: 7)
+            for k in 0..<4 {
+                let from = trunk(0.5 + 0.08 * Float(k))
+                let a = turn + Float(k) * 1.9
+                let reach = Float(3.2 + random.next() * 1.8) * size
+                let tip = from + SIMD3(cos(a) * reach, reach * Float(1.1 + random.next() * 0.6), sin(a) * reach)
+                bark.limb(from, tip, 0.15 * size, 0.05 * size, sides: 5)
+                tips.append(tip)
+            }
+        }
+        let centre = trunk(0.8)
+        for tip in tips {
+            for _ in 0..<3 {
+                let at = tip + SIMD3(Float(random.next() - 0.5) * 2.6, Float(random.next() - 0.7) * 2.2, Float(random.next() - 0.5) * 2.6) * size
+                let r = Float(2.1 + random.next() * 0.8) * size
+                parts.edit(.eucalyptusCore) { $0.lump(at, SIMD3(r * 0.3, r * 0.24, r * 0.3), around: centre, &random) }
+                parts.edit(.eucalyptusLeaves) { leaves in
+                    for _ in 0..<3 {
+                        // Hanging leaves: cards that stand upright, facing round the crown.
+                        var facing = randomUnit(&random)
+                        facing.y *= 0.3
+                        leaves.card(at, side: r * 2.3, facing: simd_normalize(facing), around: centre, cell: Int(random.next() * 4), cells: 2)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A Mexican cypress (cedro blanco): a dark blue-green cone 12–16 m tall, dense to the ground,
+    /// sprays of scale leaves standing out of a solid core, a short trunk under it.
+    private static func addCypress(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        let height = Float(12 + random.next() * 4) * size
+        let foot = Float(2.6 + random.next() * 0.6) * size
+        let axis = base + SIMD3(0, height * 0.45, 0)
+        parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), base + SIMD3(0, height * 0.3, 0), 0.32 * size, 0.2 * size, sides: 7) }
+        parts.edit(.cypressCore) { $0.prism(placed(base + SIMD3(0, 1.4 * size, 0)), sides: 8, bottom: foot * 0.78, top: 0, height: height - 1.4 * size) }
+        let tiers = 9
+        var turn = Float(random.next()) * 2 * .pi
+        parts.edit(.cypressLeaves) { leaves in
+            for k in 0..<tiers {
+                let t = (Float(k) + 0.5) / Float(tiers)
+                let y = 1.4 * size + (height - 1.4 * size) * t * 0.95
+                let reach = foot * (1 - t) + 0.4 * size
+                let count = max(3, Int(7 * (1 - t)) + 2)
+                turn += 0.7
+                for j in 0..<count {
+                    let a = turn + Float(j) / Float(count) * 2 * .pi
+                    let at = base + SIMD3(cos(a) * reach * 0.75, y, sin(a) * reach * 0.75)
+                    var facing = SIMD3(cos(a), 0.35, sin(a)) + randomUnit(&random) * 0.4
+                    facing = simd_normalize(facing)
+                    leaves.card(at, side: (reach * 1.1 + 1.2 * size), facing: facing, around: axis, cell: Int(random.next() * 4), cells: 2)
+                }
+            }
+            leaves.card(base + SIMD3(0, height - 0.6 * size, 0), side: 1.6 * size, facing: SIMD3(1, 0, 0), around: axis, cell: 0, cells: 2)
+        }
+    }
+
+    /// A Mexican fan palm (Washingtonia): a slender trunk 13–19 m tall, flared at the foot, the
+    /// skirt of dead fronds under its head, a round crown of fan leaves on long stalks.
+    private static func addFanPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        let height = Float(13 + random.next() * 6) * size
+        let bend = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 1.2 * size
+        func at(_ t: Float) -> SIMD3<Float> { base + SIMD3(0, height * t, 0) + bend * t * t }
+        parts.edit(.barkFanPalm) { bark in
+            bark.limb(at(0) - SIMD3(0, 0.3, 0), at(0.06), 0.55 * size, 0.34 * size, sides: 8)
+            for k in 0..<4 {
+                let (t0, t1) = (0.06 + 0.235 * Float(k), 0.06 + 0.235 * Float(k + 1))
+                bark.limb(at(t0), at(t1), (0.34 - 0.06 * Float(k) / 4) * size, (0.34 - 0.06 * Float(k + 1) / 4) * size, sides: 8)
+            }
+        }
+        let head = at(1)
+        parts.edit(.palmSkirt) { $0.limb(head - SIMD3(0, 3.2 * size, 0), head + SIMD3(0, 0.2, 0), 0.62 * size, 0.95 * size, sides: 9) }
+        let turn = Float(random.next()) * 2 * .pi
+        let leaves = 20
+        for k in 0..<leaves {
+            let a = turn + Float(k) * 2.39996
+            let rise = Float(-0.5 + random.next() * 1.4)
+            let out = SIMD3(cos(a) * cos(rise), sin(rise), sin(a) * cos(rise))
+            let stalk = Float(1.3 + random.next() * 0.5) * size
+            let end = head + out * stalk
+            parts.edit(.barkFanPalm) { $0.limb(head, end, 0.06 * size, 0.04 * size, sides: 4) }
+            // The fan stands across its stalk, its face tilted up.
+            let facing = simd_normalize(out + SIMD3(0, 0.9, 0))
+            parts.edit(.fanLeaf) { $0.card(end + out * 0.7 * size, side: 2.1 * size, facing: facing, around: head, cell: Int(random.next() * 2), cells: 2) }
+        }
+    }
+
     private static func randomUnit(_ random: inout SceneryRandom) -> SIMD3<Float> {
         let y = Float(random.next() * 2 - 1)
         let a = Float(random.next()) * 2 * .pi

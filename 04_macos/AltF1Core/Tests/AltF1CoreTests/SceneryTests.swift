@@ -65,9 +65,41 @@ extension SceneryTests {
 }
 
 extension SceneryTests {
-    @Test(arguments: ["monza", "barcelona", "monaco", "mexico", "singapore", "lasVegas", "saoPaulo", "baku"])
+    @Test(arguments: ["monza", "barcelona", "monaco", "mexico", "singapore", "lasVegas", "saoPaulo", "baku", "jeddah", "lusail"])
     func everyCircuitsSceneryDecodes(_ id: String) throws {
         let (scenery, _) = try CircuitCatalog.scenery(id)
         #expect(!scenery.stands.isEmpty)
+    }
+}
+
+extension SceneryTests {
+    @Test func bowlPiecesFaceTheFieldEitherWinding() {
+        // A 40 m square field: 3 pieces of ~13 m on each side, every one facing the middle, its
+        // front 5 m inside the outline.
+        let square = [Vec2(0, 0), Vec2(40, 0), Vec2(40, 40), Vec2(0, 40), Vec2(0, 0)]
+        for ring in [square, Array(square.reversed())] {
+            let pieces = bowlPieces(ring, pieceLength: 15, depth: 5)
+            #expect(pieces.count == 12)
+            for piece in pieces {
+                let back = piece.front - piece.towardsTrack * piece.depth
+                let toMiddle = Vec2(20, 20) - piece.front
+                #expect(toMiddle.dot(piece.towardsTrack) > 0)
+                #expect(min(back.x, back.z, 40 - back.x, 40 - back.z) < 1e-9)
+                #expect(abs(piece.length - 40.0 / 3) < 1e-9)
+            }
+        }
+    }
+
+    @Test func mexicosStadiumsStandOffTheTrack() throws {
+        let (scenery, _) = try CircuitCatalog.scenery("mexico")
+        let stadiums = try #require(scenery.stadiums)
+        #expect(stadiums.count == 2)
+        let track = try buildTrack(CircuitCatalog.definition("mexico"))
+        let reach = Reach(back: 22, roof: 0)
+        for outline in stadiums {
+            let pieces = bowlPieces(outline, pieceLength: 15, depth: reach.back).filter { fitsBeside(track, $0, reach) }
+            #expect(pieces.count > 20)
+            for piece in pieces { #expect(piece.corners.allSatisfy { clearance(track, $0) > 0 }) }
+        }
     }
 }

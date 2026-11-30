@@ -126,6 +126,21 @@ the view and the scenery tools use it (walls' reach, props beyond the walls). A 
 `runoffAreas` has neither field and is exactly as before. The real circuits set it in
 `01_tools/openf1/circuits.ts` (`runoffAreas`: real metres round `at`).
 
+## An open circuit's inside run-off (`TrackDefinition.narrowInsideRunoff`, step 2.4h)
+
+Lusail (owner, 2026-11-29): 20 m run-offs and corners as tight as the real ones are slow. Without
+it, every corner's radius must exceed half the width plus the whole run-off (or the inside wall
+folds), so wide run-offs make every corner fast. With it, `buildTrack` narrows the run-off on each
+corner's inside: at every sample the wall stays within `TRACK_RULES.insideRunoffShare` (75%) of
+the corner's radius from the centreline, so it never folds; each narrowing eases out linearly over
+`insideRunoffRamp` (30 m) either side, the run-off never below `insideRunoffMin` (1 m). It is kept
+per sample in `sides[side].extraRunoff` (negative there), so `runoffAt` and everything using it (the
+walls, the run-off's surface, the views, the props beyond the walls) follow. The outside keeps the
+whole run-off (and its gravel trap). The pit lane never narrows. A track without it is exactly as
+before (the macOS model the same, bit for bit: parity tests). The real-circuit tool's limits then
+only keep the road and the least run-off within that share (`minRadius`), and `sharpCorners` can
+set each corner's `radius` (game m) to the real corner's speed.
+
 ## Branches: forks and shortcuts
 
 A track can offer **alternative roads**: `TrackDefinition.branches` lists, for each, the control

@@ -88,6 +88,12 @@ export interface TrackDefinition {
    * 16). Left out: the same run-off all round. See 01_docs/track.md.
    */
   readonly runoffAreas?: readonly RunoffArea[];
+  /**
+   * An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them, the
+   * run-off narrows (`TRACK_RULES.insideRunoffShare`) instead of the corner being opened for it.
+   * Left out: the same run-off on both sides of every corner. See 01_docs/track.md.
+   */
+  readonly narrowInsideRunoff?: boolean;
 }
 
 /**
@@ -123,7 +129,10 @@ export interface TrackSample {
 export interface TrackSideInfo {
   readonly kerb: readonly KerbKind[];
   readonly runoff: readonly RunoffKind[];
-  /** Run-off beyond `Track.runoffWidth` per sample (m): only with `runoffAreas`. See `runoffAt`. */
+  /**
+   * Run-off beyond `Track.runoffWidth` per sample (m; negative where it narrows on a corner's inside,
+   * `narrowInsideRunoff`): only with `runoffAreas` or `narrowInsideRunoff`. See `runoffAt`.
+   */
   readonly extraRunoff?: readonly number[];
 }
 

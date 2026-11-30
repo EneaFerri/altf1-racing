@@ -272,7 +272,52 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
     18 m further out; every other circuit unchanged). Scale 0.9517.
   - f.3 The Mac: export and the realistic scenery (X.5d).
 
-After 2.4f: more circuits whenever the owner wants one.
+- 2.4g **Jeddah** (Jeddah Corniche Circuit, owner 2026-11-29) — flat, at night; on the Mac as
+  realistic as possible, with **concrete walls instead of guard rails**, as the real one (owner).
+  Pole 2025 (Verstappen 1:27.294, OpenF1 session 10018). Owner's choices: widths × 1.2, concrete
+  walls on the web too; the Red Sea and the lagoon, the marina with yachts, the Jeddah Tower on the
+  horizon and King Fahd's Fountain. Three steps, the owner's review after each.
+  - g.1 ✅ Data, layout and pit lane; in every mode, web and Mac. OSM has no `type=circuit`
+    relation here: a new opt-in option of the tool, `osmWays` (the F1 layout's own ways and the
+    pit lane's), and `pitGarages` (the garages only along the start straight); every other circuit
+    unchanged. Widths estimated (none published, no asphalt areas in OSM: 12–15 m), scale 0.946,
+    Hard bot 87.23 s, every level clean; pit lane on the left (811 m), joined at the edge. The web's
+    night look with concrete walls all round; OSM's four grandstands, the town and the Red Sea. The
+    Mac exported (parity tests), with the plain look until g.3
+    ([circuits.md](circuits.md#jeddah-layoutsjeddahts-step-24g)). Awaiting the owner's review.
+  - g.2 ✅ The web's look: the Corniche's palms in rows (`palmRows`, a new opt-in option of the
+    tool), the Yacht Club's marina with its yachts, the Red Sea and the lagoon; the Jeddah Tower
+    (10 km north, under construction: cranes, aviation lights) and King Fahd's Fountain (13 km
+    south) fetched by their OSM id (`osmNode`, a new option; matching by id) and drawn on the
+    horizon (`onHorizon`, `viewDistance` 8000); concrete walls beside the gravel too
+    ([themes.md](themes.md#jeddah-theme-themesjeddahts-step-24g)). Awaiting the owner's review.
+  - g.3 ✅ The Mac's realistic scenery (X.5f): `WallStyle.streetWall` all round the lap (concrete
+    blocks with top and back, painted panels, rubber marks, a debris fence on steel posts leaning
+    towards the track; Jeddah's only), date palms, the night, the tower and the fountain on the
+    horizon (far plane 9 km for Jeddah) ([macos.md](macos.md#scenery-x5)). Awaiting the owner's
+    review.
+  - g.4 ✅ Owner (2026-11-29: "I can do the whole lap without braking"): corners you must brake
+    for, as in reality: the turn 1–2 chicane and the last corner as tight as the walls allow, turn
+    4 a little (a new `radius` for `sharpCorners`), the turn 15–16 chicane narrower and tight; scale
+    0.8997, Hard bot 87.38 s, every level clean, every sector within 2% of the pole's
+    ([circuits.md](circuits.md#jeddah-layoutsjeddahts-step-24g)). Web and Mac. Found: the game's
+    forgiving walls let a driver who never brakes ride them (no slower in Test and Time trial; in
+    the Grand Prix the damage stops it): the owner's call, every circuit. Awaiting the owner's
+    review.
+
+- 2.4h ✅ **Lusail** (Lusail International Circuit, Qatar; owner 2026-11-29) — flat, at night; **an
+  open circuit, no guard rails** (owner): wide run-offs (20 m) painted as the real one's (after the
+  owner's photo: maroon, an orange line, Sadu diamonds), the sand beyond, the barrier far out (a low tyre wall); widths × 1.4; pole 2025 (Piastri 1:19.387); OSM's
+  own ways (`osmWays`); scale 0.9913, Hard bot 79.55 s, every level clean; pit lane on the right,
+  boxes by the line. Web (`TrackTheme.runoff`, sand) and the Mac (`GroundKind.sand`,
+  `paintedRunoff`, date palms; X.5g) in one go (owner's choice)
+  ([circuits.md](circuits.md#lusail-layoutslusailts-step-24h)). Owner (after the 2026 qualifying's
+  telemetry): the corners at the real speeds, no lap flat out: each slow corner rebuilt with its
+  own `radius`, the inside run-off narrowing on tight corners (`narrowInsideRunoff`, a new option
+  of the track model, web and Mac); scale 0.9155; a never-braking lap +9.7 s, into the gravel.
+  Awaiting the owner's review.
+
+After 2.4h: more circuits whenever the owner wants one.
 
 ### 2.5 — Lap records
 
@@ -580,7 +625,16 @@ online on the same Node server. One step at a time, each awaiting the owner's re
     slabs), the city's skyline to the north, the Senna S's kerbs in yellow, green and blue.
   - X.5d (awaiting the owner's review) **Baku** — landmarks, lifelike trees; the pit lane cleared
     of buildings, garages, gantries and pit crews at every box (2026-11-25).
-  - Next: Monza, Barcelona, Mexico City, Las Vegas.
+  - X.5e (awaiting the owner's review) **Mexico City** — the Foro Sol's two-tier bowl round turns
+    12–16 (boards, floodlight masts, screens, mown turf), the GP's grandstand in the hairpin and the
+    podium, the Alfredo Harp Helú ballpark under its white folded roof, lifelike ash trees,
+    eucalyptus, cypresses and fan palms, the town in Mexico City's colours with water tanks on its
+    roofs, the copper domes, Popocatépetl and Iztaccíhuatl on the horizon (2026-11-29). After the
+    owner's photo: the main stand's roof, green bands, painted run-off, parasols; stands with the
+    track behind them turned to face it.
+  - Shadows (owner 2026-11-29, every circuit): real everywhere in view (camera-fitted cascades out
+    to 300 m) instead of a patch following the car; the owner finds them right.
+  - Next: Monza, Barcelona, Las Vegas.
 - X.6 Rain: puddles, wet look and physics, wet tyres, falling rain (N), spray.
 - X.7 Online, on the web's server (Mac and browser in the same rooms) ([macos.md](macos.md#online-x7)):
   - X.7a (awaiting the owner's review) **Protocol and socket** — the protocol's messages and the
@@ -633,6 +687,18 @@ DELTA · 4 s` on the board); a faster lap (75% of the racing line, 200 km/h at m
   was ~123 s); web, server and Mac (parity fixtures regenerated). **Mac only**: the car rebuilt
   after the owner's photo, realistic (red chrome, flames, swan-neck wing with its LED bar, spoked
   wheels, yellow plates) ([safetycar.md](safetycar.md)).
+
+## Q — Performance: the Mac runs hot (owner, 2026-11-30)
+
+The app asks the GPU for everything, every frame: 120 Hz, full Retina, four shadow cascades to
+300 m, the HUD redrawn each frame; and it is played from Xcode in Debug. Plan: a "Quality" setting
+(High = today's look, Balanced = lighter), its default chosen by the owner after measuring Q.0.
+
+- Q.0 ✅ (owner 2026-11-30: already cooler) **Play a Release build** — a second shared scheme, **AltF1 Play**
+  (Release, no debugger, no Metal API validation or GPU frame capture); the README's players use it
+  ([macos.md](macos.md)).
+- Q.1 (next) a 60 fps cap (Balanced) · Q.2 a render scale of ~0.75 (Balanced) · Q.3 two shadow
+  cascades to ~150 m (Balanced) · Q.4 the minimap and timing at ~30 Hz.
 
 ## Later
 

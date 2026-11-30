@@ -44,7 +44,7 @@ final class CameraRig {
     init() {
         // Close enough for the halo, a few tens of centimetres from the onboard camera.
         camera.camera.near = 0.03
-        camera.camera.far = 5000
+        camera.camera.far = CircuitLook.defaultFarPlane
     }
 
     func toggle() {

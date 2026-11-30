@@ -283,3 +283,32 @@ describe('buildTrack: run-off areas (Baku, 2.4f)', () => {
     expect(runoffAt(plain, 'right', 10)).toBe(TEST_TRACK.runoffWidth);
   });
 });
+
+describe('buildTrack: an open circuit narrows its inside run-off (Lusail, 2.4h)', () => {
+  const lusail = GP_TRACKS.find((d) => d.name === 'Lusail')!;
+  const track = buildTrack(lusail);
+
+  it('keeps every wall within its share of the corner radius on the inside, never folding', () => {
+    expect(lusail.narrowInsideRunoff).toBe(true);
+    for (const side of ['left', 'right'] as const) {
+      const sign = side === 'right' ? 1 : -1;
+      track.samples.forEach((s, i) => {
+        const runoff = runoffAt(track, side, i);
+        expect(runoff).toBeGreaterThanOrEqual(TRACK_RULES.insideRunoffMin - 1e-9);
+        expect(runoff).toBeLessThanOrEqual(lusail.runoffWidth + 1e-9);
+        if (s.curvature * sign > 0) {
+          const offset = s.halfWidth + runoff;
+          expect(offset * Math.abs(s.curvature)).toBeLessThanOrEqual(
+            TRACK_RULES.insideRunoffShare + 1e-9,
+          );
+        }
+      });
+    }
+  });
+
+  it('narrows only on the inside of its tight corners: the full run-off elsewhere', () => {
+    const extra = [...track.sides.left.extraRunoff!, ...track.sides.right.extraRunoff!];
+    expect(Math.min(...extra)).toBeLessThan(-5);
+    expect(extra.filter((w) => w === 0).length / extra.length).toBeGreaterThan(0.8);
+  });
+});

@@ -33,10 +33,12 @@ private enum Screen: Hashable {
     case onlineTrack(OnlineMode)
     case room(OnlineMode, String)
     case lobbyProblem(label: String, LobbyProblem)
+    /// The graphics quality (Q).
+    case quality
 }
 
 private enum GameMode: Hashable {
-    case singleplayer, multiplayer
+    case singleplayer, multiplayer, quality
 }
 
 private let back = "W/S · Enter — Esc: back"
@@ -94,9 +96,26 @@ struct StartView: View {
                 items: [
                     ListMenuItem(name: "Singleplayer", detail: "tracks · bot", value: GameMode.singleplayer),
                     ListMenuItem(name: "Multiplayer", detail: "online lobby", value: GameMode.multiplayer),
+                    ListMenuItem(name: "Quality", detail: GraphicsQuality.current.name, value: GameMode.quality),
                 ],
                 hint: "W/S · Enter"
-            ) { screen = $0 == .singleplayer ? .singleplayer : .nickname }
+            ) { mode in
+                switch mode {
+                case .singleplayer: screen = .singleplayer
+                case .multiplayer: screen = .nickname
+                case .quality: screen = .quality
+                }
+            }
+        case .quality:
+            ListMenu(
+                label: "QUALITY",
+                items: GraphicsQuality.allCases.map { ListMenuItem(name: $0.name, detail: $0.detail, value: $0) },
+                hint: back,
+                back: { screen = .mode }
+            ) { quality in
+                GraphicsQuality.current = quality
+                screen = .mode
+            }
         case .singleplayer:
             ListMenu(
                 label: "SINGLEPLAYER · MODE",

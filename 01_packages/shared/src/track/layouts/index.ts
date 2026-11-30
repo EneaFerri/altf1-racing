@@ -1,7 +1,9 @@
 import type { TrackDefinition } from '../types';
 import { BAKU } from './baku';
 import { BARCELONA } from './barcelona';
+import { JEDDAH } from './jeddah';
 import { LAS_VEGAS } from './lasVegas';
+import { LUSAIL } from './lusail';
 import { MEXICO } from './mexico';
 import { MONACO } from './monaco';
 import { MONZA } from './monza';
@@ -10,7 +12,9 @@ import { SINGAPORE } from './singapore';
 
 export * from './baku';
 export * from './barcelona';
+export * from './jeddah';
 export * from './lasVegas';
+export * from './lusail';
 export * from './mexico';
 export * from './monaco';
 export * from './monza';
@@ -33,4 +37,6 @@ export const GP_TRACKS: readonly TrackDefinition[] = [
   LAS_VEGAS,
   SAO_PAULO,
   BAKU,
+  JEDDAH,
+  LUSAIL,
 ];

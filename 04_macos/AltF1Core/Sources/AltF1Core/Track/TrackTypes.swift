@@ -101,6 +101,9 @@ public struct TrackDefinition: Codable, Hashable, Sendable {
     public var pitLane: PitLaneDefinition?
     /// Run-off wider than `runoffWidth` on one side: an escape area outside a corner (Baku's turn 16).
     public var runoffAreas: [RunoffArea]?
+    /// An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them,
+    /// the run-off narrows (`TrackRules.insideRunoffShare`) instead of the corner being opened.
+    public var narrowInsideRunoff: Bool?
 }
 
 /// `width` m more run-off on `side` from control point `fromPoint` to `toPoint`, eased in and out
@@ -134,7 +137,8 @@ public struct TrackSample: Codable, Hashable, Sendable {
 public struct TrackSideInfo: Sendable {
     public var kerb: [KerbKind]
     public var runoff: [RunoffKind]
-    /// Run-off beyond `Track.runoffWidth` per sample (m): only with `runoffAreas`. See `runoffAt`.
+    /// Run-off beyond `Track.runoffWidth` per sample (m; negative where it narrows on a corner's
+    /// inside, `narrowInsideRunoff`): only with `runoffAreas` or `narrowInsideRunoff`. See `runoffAt`.
     public var extraRunoff: [Double]? = nil
 }
 

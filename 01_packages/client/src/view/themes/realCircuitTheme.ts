@@ -13,10 +13,13 @@ import {
   createFlyer,
   createFountains,
   createGovernmentHouse,
+  createJeddahTower,
+  createKingFahdFountain,
   createMaidenTower,
   createSkyPark,
   createSphere,
   createStrat,
+  onHorizon,
 } from '../scenery/landmarks';
 import { createMountains } from '../scenery/nature';
 import { createFloodlights, createStars } from '../scenery/night';
@@ -151,9 +154,17 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     ...(night ? { carLights: true } : {}),
     wallStyle: (track) => wallsByPlace(track, scenery, barrier),
     scenery: (track, ground) => [
-      ...buildScenery(track, scenery, trees, parkTrees, backdrop, ground, night !== undefined, {
-        levels: wet ? lakes.map((ring) => lakeLevel(wet(track), ring)) : [],
-      }),
+      ...buildScenery(
+        track,
+        scenery,
+        trees,
+        parkTrees,
+        backdrop,
+        ground,
+        night !== undefined,
+        { levels: wet ? lakes.map((ring) => lakeLevel(wet(track), ring)) : [] },
+        farDome(track, theme.viewDistance),
+      ),
       ...(night ? nightScenery(track, night.floodlightSpacing, theme.viewDistance, ground) : []),
     ],
   };
@@ -179,7 +190,10 @@ function stretchOf(spots: readonly TrackSpot[], margin: number): Stretch[] {
   return [{ side, from: from - margin, to: to + margin }];
 }
 
-/** Concrete with a fence by the stands and the pit lane, tyres where there's gravel, else `barrier`. */
+/**
+ * Concrete with a fence by the stands and the pit lane, tyres where there's gravel, else `barrier`;
+ * a concrete barrier (Jeddah's walls) all round, beside gravel too.
+ */
 function wallsByPlace(
   track: Track,
   scenery: RealCircuitScenery,
@@ -199,7 +213,8 @@ function wallsByPlace(
       dot(wall.normal, track.samples[wall.sample]!.normal) < 0 ? 'right' : 'left';
     const at = wall.progress / track.length;
     if (concrete.some((s) => s.side === side && at >= s.from && at <= s.to)) return 'concrete';
-    if (track.sides[side].runoff[wall.sample] === 'gravel') return 'tyres';
+    if (track.sides[side].runoff[wall.sample] === 'gravel' && barrier !== 'concrete')
+      return 'tyres';
     return barrier;
   };
 }
@@ -250,6 +265,7 @@ function buildScenery(
   ground: Ground,
   night: boolean,
   lakes: { readonly levels: readonly number[] },
+  horizon: FarDome,
 ): THREE.Object3D[] {
   const objects: THREE.Object3D[] = [];
   const keepClear: Circle[] = [];
@@ -357,6 +373,9 @@ function buildScenery(
           ),
         }
       : flatTown;
+  /** A landmark beyond the far plane, drawn on the horizon in its direction (Jeddah's). */
+  const far = (object: THREE.Object3D, b: TownBuilding): THREE.Object3D =>
+    onHorizon(object, b.points, horizon.centre, horizon.radius);
   if (town) {
     // Drawn by their own model instead of a plain building; Marina Bay Sands' towers stay plain
     // buildings, joined on top by the SkyPark.
@@ -373,6 +392,8 @@ function buildScenery(
       maiden: createMaidenTower,
       government: createGovernmentHouse,
       carpet: (_track: Track, b: TownBuilding) => createCarpetMuseum(b),
+      jeddahTower: (_track: Track, b: TownBuilding) => far(createJeddahTower(b), b),
+      kingFahd: (_track: Track, b: TownBuilding) => far(createKingFahdFountain(b), b),
     } as const;
     for (const b of town.city) {
       const build = landmarks[b.landmark as keyof typeof landmarks];
@@ -438,10 +459,7 @@ function buildScenery(
   return objects;
 }
 
-/**
- * A night race's floodlights (behind the walls, on the ground) and stars on a dome that stays
- * inside the camera's far plane from anywhere on the track.
- */
+/** A night race's floodlights (behind the walls, on the ground) and stars on the far dome. */
 function nightScenery(
   track: Track,
   spacing: number,
@@ -449,14 +467,24 @@ function nightScenery(
   ground: Ground,
 ): THREE.Object3D[] {
   const floodlights = createFloodlights(floodlightSpots(track, spacing, FLOODLIGHT_OFFSET));
-  const bounds = trackBounds(track);
-  const centre = { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 };
-  const reach = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2;
-  const radius = Math.max(STARS_MIN_RADIUS, viewDistance - reach - 100);
+  const { centre, radius } = farDome(track, viewDistance);
   return [
     track.elevated ? liftInstances(floodlights, ground) : floodlights,
     createStars(centre, radius, STARS, 29),
   ];
+}
+
+/** The far sky's dome round the track's centre: inside the camera's far plane from anywhere on it. */
+interface FarDome {
+  readonly centre: Vec2;
+  readonly radius: number;
+}
+
+function farDome(track: Track, viewDistance: number): FarDome {
+  const bounds = trackBounds(track);
+  const centre = { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 };
+  const reach = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2;
+  return { centre, radius: Math.max(STARS_MIN_RADIUS, viewDistance - reach - 100) };
 }
 
 /**

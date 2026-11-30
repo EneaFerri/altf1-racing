@@ -117,7 +117,7 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     lowKerb: textured(createKerbTexture(...theme.kerb.colors)),
     highKerb: textured(createKerbTexture('#f5c400', '#151515')),
     gravel: textured(createGravelTexture()),
-    runoff: textured(theme.ground.texture(), theme.ground.tint),
+    runoff: textured((theme.runoff ?? theme.ground).texture(), (theme.runoff ?? theme.ground).tint),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
   track.routes.forEach((road, route) => {
@@ -268,16 +268,18 @@ function createRoad(
     ];
     const lineAt = (s: TrackSample): number => s.halfWidth - theme.edgeLineInset;
 
-    if (track.elevated) {
-      // The ground lies under the road there (GROUND_DROP): the run-off gets its own grass.
+    if (track.elevated || theme.runoff) {
+      // The ground lies under the road there (GROUND_DROP): the run-off gets its own grass; so
+      // does a circuit whose run-off differs from its ground (Lusail's, painted, on the sand).
+      const painted = theme.runoff?.painted;
       meshes.push(
         ribbon(
           road,
           (s, i) => [k * s.halfWidth, k * (s.halfWidth + runoffAt(road, side, i) + 0.3)],
           Y_RUNOFF,
           materials.runoff,
-          theme.ground.tile,
-          { include, metresAcross: theme.ground.tile },
+          painted ?? theme.ground.tile,
+          painted ? { include } : { include, metresAcross: theme.ground.tile },
         ),
       );
     }

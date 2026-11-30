@@ -39,8 +39,10 @@ Leave it running. If macOS asks whether `node` may accept incoming connections, 
 
 **Everyone, the macOS app** (needs macOS 26 and Xcode 26 from the App Store):
 
-1. Open `04_macos/AltF1.xcodeproj` in Xcode, scheme **AltF1**, destination **My Mac**, then
-   **Product → Run** (⌘R). No Apple account needed: it is signed to run locally.
+1. Open `04_macos/AltF1.xcodeproj` in Xcode, scheme **AltF1 Play**, destination **My Mac**, then
+   **Product → Run** (⌘R). No Apple account needed: it is signed to run locally. **AltF1 Play**
+   is the optimised Release build, without the debugger and Xcode's Metal checks: the Mac stays
+   much cooler than with **AltF1** (the developers' Debug build).
 2. In the game: **Multiplayer** → **Server**: the host's IP (the host leaves it empty) → a
    nickname → **Free practice** or **Grand Prix** → a circuit. The first one in a Grand Prix is
    its manager (Enter starts it, 1–3 choose the race distance).

@@ -22,6 +22,13 @@ public enum TrackRules {
     public static let highKerbMinCurvature: Double = 1.0 / 300
     /// A run-off area (`TrackDefinition.runoffAreas`) widens and narrows over this much at its ends (m).
     public static let runoffAreaRamp: Double = 20
+    /// An open circuit (`TrackDefinition.narrowInsideRunoff`, Lusail): on a corner's inside the wall
+    /// stays within this share of the corner's radius from the centreline (it never folds), the
+    /// run-off narrowing there eased in and out over `insideRunoffRamp` m, never below
+    /// `insideRunoffMin` m.
+    public static let insideRunoffShare: Double = 0.75
+    public static let insideRunoffRamp: Double = 30
+    public static let insideRunoffMin: Double = 1
     /// Timing sectors per lap; they double as checkpoints.
     public static let sectorCount = 3
 }

@@ -14,6 +14,8 @@ struct CircuitSceneryResult {
     let hasGround: Bool
     /// The run-off's surface beside the road (the circuit's ground).
     let runoff: (any RealityKit.Material)?
+    /// A flat circuit's painted run-off (`CircuitLook.paintedRunoff`: Lusail's), once across it.
+    let runoffPaint: (any RealityKit.Material)?
     /// Kerbs in the circuit's own colours along their stretches (`CircuitLook.kerbs`).
     let kerbs: [TrackMesh.KerbPaint]
 }
@@ -35,8 +37,11 @@ enum CircuitSceneryBuilder {
         root.name = "scenery"
         for (part, builder) in result.parts.meshes {
             guard let material = m.material(part), let entity = try builder.entity(material, name: "\(part)") else { continue }
-            if [.tunnelLights, .hills, .sea, .lake, .floodLamp, .flyerRim, .skyParkEdge, .skylineNear, .skylineFar].contains(part) {
-                // Lights and far hills cast no shadow; nor does the sea.
+            if [.tunnelLights, .hills, .sea, .lake, .floodLamp, .flyerRim, .skyParkEdge, .skylineNear, .skylineFar, .ledScreen,
+                .volcanoRock, .volcanoSnow, .ridge(0), .ridge(1), .ridge(2), .ridge(3), .outfield, .towerGlass, .towerTop,
+                .craneSteel, .aviationLight, .workLight, .fountainJet, .fountainSpray].contains(part)
+            {
+                // Lights, far hills and landmarks cast no shadow; nor does the sea.
                 entity.components.set(DynamicLightShadowComponent(castsShadow: false))
             }
             root.addChild(entity)
@@ -44,6 +49,7 @@ enum CircuitSceneryBuilder {
         return CircuitSceneryResult(
             entity: root, wallStyles: result.parts.wallStyles, look: look, hasGround: result.ground != nil,
             runoff: m.material(.groundLow),
+            runoffPaint: look.paintedRunoff ? try await SceneryMaterials.lusailRunoff() : nil,
             kerbs: try await kerbs(look))
     }
 
@@ -91,7 +97,12 @@ struct SceneryMaterials {
         m.byPart[.glass] = glassMaterial
         m.byPart[.belleEpoque] = try await pbr(stone)
         m.byPart[.chapel] = try await pbr(chapel)
-        let ground = try await pbr(look.ground == .paving ? paving : grass)
+        let ground: PhysicallyBasedMaterial
+        switch look.ground {
+        case .grass: ground = try await pbr(grass)
+        case .paving: ground = try await pbr(paving)
+        case .sand: ground = try await pbr(await Task.detached { S.sand() }.value)
+        }
         m.byPart[.groundLow] = ground
         m.byPart[.groundHigh] = try await pbr(grass)
         m.byPart[.roofTiles] = plain(0xB4593B, roughness: 0.75)
@@ -175,13 +186,22 @@ struct SceneryMaterials {
             m.byPart[.sea] = sea
         }
         if look.landmarks == .baku { try await m.addBaku() }
-        if look.trees == .real { try await m.addRealTrees() }
-        if look.night { try await m.addNight() }
+        if look.landmarks == .mexico { try await m.addMexico() }
+        if look.landmarks == .jeddah { try await m.addJeddah() }
+        if look.trees == .real || look.trees == .datePalms { try await m.addRealTrees() }
+        if look.trees == .mexico { try await m.addMexicoTrees() }
+        if look.night { try await m.addNight(sand: look.ground == .sand) }
         return m
     }
 
+    /// Lusail's painted run-off (paint on asphalt).
+    static func lusailRunoff() async throws -> PhysicallyBasedMaterial {
+        try await pbr(await Task.detached { SceneryTextures.lusailRunoff() }.value)
+    }
+
     /// A night race's materials: lit windows, dark roofs, floodlights, the landmarks' lights.
-    private mutating func addNight() async throws {
+    /// `sand`: the desert's ground keeps its warm tone in the dark (Lusail's).
+    private mutating func addNight(sand: Bool) async throws {
         typealias S = SceneryTextures
         let walls: [(UInt32, Float)] = [(0x2A2F3A, 0.45), (0x33302C, 0.4), (0x262B36, 0.55)]
         let facades = await Task.detached {
@@ -208,7 +228,8 @@ struct SceneryMaterials {
         byPart[.durian] = Self.plain(0x8D949B, roughness: 0.35, metallic: 0.8)
         // The ground away from the floodlights: darker (the web's night tint).
         if var grass = byPart[.groundLow] as? PhysicallyBasedMaterial {
-            grass.baseColor.tint = .init(red: 0.33, green: 0.37, blue: 0.42, alpha: 1)
+            grass.baseColor.tint =
+                sand ? .init(red: 0.5, green: 0.44, blue: 0.36, alpha: 1) : .init(red: 0.33, green: 0.37, blue: 0.42, alpha: 1)
             byPart[.groundLow] = grass
         }
         // The bay at night: darker water still mirroring the lights.
@@ -245,6 +266,136 @@ struct SceneryMaterials {
         byPart[.pitSteel] = Self.plain(0x26282C, roughness: 0.45, metallic: 0.6)
         byPart[.pitLight] = Self.glow(0xFF2A1A, 3)
         byPart[.pitBand] = Self.plain(0xF2C200, roughness: 0.5)
+    }
+
+    /// Jeddah's landmarks on the horizon (`JeddahScenery.swift`), lit by themselves at night: the
+    /// tower's dark glass lit floor by floor, its floodlit concrete top and yellow cranes, red
+    /// aviation lights and white work lights; the fountain's glowing jet and its translucent spray.
+    private mutating func addJeddah() async throws {
+        let glass = await Task.detached { SceneryTextures.nightFacade(wall: 0x3A4359, lit: 0.15, seed: 21) }.value
+        var tower = PhysicallyBasedMaterial()
+        tower.baseColor = .init(texture: try await Self.texture(glass.albedo, .color))
+        tower.emissiveColor = .init(texture: try await Self.texture(glass.emissive, .color))
+        tower.emissiveIntensity = 1.4
+        tower.roughness = 0.3
+        tower.metallic = 0.5
+        tower.faceCulling = .none
+        byPart[.towerGlass] = tower
+        byPart[.towerTop] = Self.glow(0x9A9384, 0.9)
+        byPart[.craneSteel] = Self.glow(0xD4A62A, 0.9)
+        byPart[.aviationLight] = Self.glow(0xFF2A1F, 6)
+        byPart[.workLight] = Self.glow(0xFFF4D6, 5)
+        byPart[.fountainJet] = Self.glow(0xEAF4FF, 3)
+        var spray = Self.glow(0xEAF4FF, 1.5)
+        spray.blending = .transparent(opacity: 0.25)
+        byPart[.fountainSpray] = spray
+    }
+
+    /// Mexico City's materials (`MexicoScenery.swift`): the stadiums' crowds (the Foro Sol's seats
+    /// orange, the ballpark's red: the Diablos Rojos), boards, facades, steel, lights and screens,
+    /// the ballpark's white roof, turf, the roofs' water tanks, the Palacio de los Deportes' copper,
+    /// the volcanoes and the valley's hazy ridges.
+    private mutating func addMexico() async throws {
+        typealias S = SceneryTextures
+        // Fans: Red Bull navy for Checo, Mexico's green, white and red, Ferrari red, black, orange.
+        let fans: [UInt32] = [
+            0x1E2A5A, 0x1E2A5A, 0x16161A, 0x16161A, 0x2A2A30, 0x00704A, 0xF2F2F0, 0xC8102E, 0xD40000, 0xF28C28, 0x2B6CB0,
+            0xE8E2D0, 0xF2C200,
+        ]
+        async let foroSol = Task.detached { S.seatedCrowd(seat: 0xD9792B, shirts: fans) }.value
+        async let ballpark = Task.detached { S.seatedCrowd(seat: 0xB3202A, shirts: fans + [0xB3202A, 0xB3202A]) }.value
+        async let fascia = Task.detached { S.fascia() }.value
+        async let facade = Task.detached { S.stadiumFacade() }.value
+        async let turf = Task.detached { S.mownGrass() }.value
+        async let screen = Task.detached { S.ledScreen() }.value
+        async let paintGreen = Task.detached { S.paintedRunoff(blue: false) }.value
+        async let paintBlue = Task.detached { S.paintedRunoff(blue: true) }.value
+        async let band = Task.detached { S.greenFascia() }.value
+        for (i, crowd) in [try await foroSol, try await ballpark].enumerated() {
+            var material = PhysicallyBasedMaterial()
+            material.baseColor = .init(texture: try await Self.texture(crowd, .color))
+            material.roughness = 0.9
+            material.faceCulling = .none
+            byPart[.bowlCrowd(i)] = material
+        }
+        var boards = PhysicallyBasedMaterial()
+        boards.baseColor = .init(texture: try await Self.texture(await fascia, .color))
+        boards.roughness = 0.5
+        boards.faceCulling = .none
+        byPart[.fascia] = boards
+        byPart[.stadiumFacade] = try await Self.pbr(facade)
+        var greenBand = boards
+        greenBand.baseColor = .init(texture: try await Self.texture(await band, .color))
+        byPart[.fasciaGreen] = greenBand
+        for (part, image) in [(SceneryParts.Part.paintGreen, try await paintGreen), (.paintBlue, try await paintBlue)] {
+            var paint = PhysicallyBasedMaterial()
+            paint.baseColor = .init(texture: try await Self.texture(image, .color))
+            paint.roughness = 0.55
+            paint.faceCulling = .none
+            byPart[part] = paint
+        }
+        byPart[.roofSteel] = Self.plain(0xB8BCC0, roughness: 0.4, metallic: 0.6)
+        byPart[.roofUnder] = Self.plain(0x7A4A2E, roughness: 0.7, metallic: 0.2)
+        byPart[.parasol] = Self.plain(0xF5F5F2, roughness: 0.8)
+        byPart[.outfield] = try await Self.pbr(turf)
+        var led = PhysicallyBasedMaterial()
+        let picture = try await Self.texture(await screen, .color)
+        led.baseColor = .init(texture: picture)
+        led.emissiveColor = .init(texture: picture)
+        led.emissiveIntensity = 1.4
+        led.roughness = 0.3
+        led.faceCulling = .none
+        byPart[.ledScreen] = led
+        byPart[.ledFrame] = Self.plain(0x18191C, roughness: 0.6)
+        byPart[.lightMast] = Self.plain(0x9AA0A6, roughness: 0.45, metallic: 0.7)
+        byPart[.lightBank] = Self.plain(0xE9EDF0, roughness: 0.2, metallic: 0.2)
+        var canopy = Self.plain(0xF4F5F2, roughness: 0.45, metallic: 0.15)
+        canopy.clearcoat = 0.3
+        byPart[.canopy] = canopy
+        byPart[.podium] = Self.plain(0x1A1C22, roughness: 0.55)
+        byPart[.podiumTop] = Self.plain(0xC8102E, roughness: 0.6)
+        byPart[.waterTank] = Self.plain(0x1A1B1D, roughness: 0.5)
+        byPart[.copper] = Self.plain(0x7E5A44, roughness: 0.55, metallic: 0.6)
+        // The far mountains: hazy blue-grey, the snow a pale blue-white in the haze.
+        // Lit flat and a little from within, so that the haze evens their light like the sky's.
+        func haze(_ hex: UInt32, _ glow: Float) -> PhysicallyBasedMaterial {
+            var material = Self.plain(hex, roughness: 1)
+            let c = SceneryTextures.rgb(hex)
+            material.emissiveColor = .init(color: .init(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1))
+            material.emissiveIntensity = glow
+            return material
+        }
+        byPart[.volcanoRock] = haze(0x8D9BAB, 0.35)
+        byPart[.volcanoSnow] = haze(0xDCE5EF, 0.3)
+        for (i, hex) in [UInt32(0x9DAABA), 0xA5B1C0, 0x98A5B5, 0xABB7C5].enumerated() {
+            byPart[.ridge(i)] = haze(hex, 0.45)
+        }
+    }
+
+    /// Mexico City's lifelike trees' materials: ash, eucalyptus, cypress and fan-palm leaves cut
+    /// out of their cards, their crowns' cores, their barks.
+    private mutating func addMexicoTrees() async throws {
+        typealias T = TreeTextures
+        async let ash = Task.detached { T.ashLeaves() }.value
+        async let eucalyptus = Task.detached { T.eucalyptusLeaves() }.value
+        async let cypress = Task.detached { T.cypressLeaves() }.value
+        async let fans = Task.detached { T.fanLeaves() }.value
+        async let ashBark = Task.detached { T.bark(.ash) }.value
+        async let eucalyptusBark = Task.detached { T.bark(.eucalyptus) }.value
+        async let pineBark = Task.detached { T.bark(.pine) }.value
+        async let palmBark = Task.detached { T.bark(.fanPalm) }.value
+        byPart[.ashLeaves] = try await Self.foliage(ash)
+        byPart[.eucalyptusLeaves] = try await Self.foliage(eucalyptus)
+        byPart[.cypressLeaves] = try await Self.foliage(cypress)
+        byPart[.fanLeaf] = try await Self.foliage(fans)
+        byPart[.ashCore] = Self.plain(0x25401A, roughness: 0.9)
+        byPart[.eucalyptusCore] = Self.plain(0x58684A, roughness: 0.9)
+        byPart[.cypressCore] = Self.plain(0x1B3020, roughness: 0.9)
+        byPart[.palmSkirt] = Self.plain(0x6B5538, roughness: 1)
+        byPart[.barkAsh] = try await Self.pbr(ashBark)
+        byPart[.barkEucalyptus] = try await Self.pbr(eucalyptusBark)
+        byPart[.barkPine] = try await Self.pbr(pineBark)
+        byPart[.barkFanPalm] = try await Self.pbr(palmBark)
     }
 
     /// The lifelike trees' materials (`Trees.swift`): leaves, needles and fronds cut out of their

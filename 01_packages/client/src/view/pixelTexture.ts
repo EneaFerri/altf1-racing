@@ -598,6 +598,60 @@ export function createGlassFacadeTexture(size = 16): THREE.Texture {
   );
 }
 
+/** The desert (Lusail): pale golden sand, wind-blown ripples, a few darker stones. */
+export function createSandTexture(size = 32): THREE.Texture {
+  return createPixelTexture(
+    size,
+    (ctx) => {
+      fillNoise(ctx, size, ['#d9c08e', '#dcc493', '#d2b886'], 89);
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#c4a874';
+      for (let i = 3; i < size; i += 8) ctx.fillRect(0, i, size, 1);
+      ctx.globalAlpha = 1;
+      sprinkle(ctx, size, '#a88d62', 0.02, 97);
+    },
+    true,
+  );
+}
+
+/**
+ * Lusail's painted run-off, once across (x: the road's edge → the barrier) by one repeat along
+ * (y): Qatar's maroon by the kerb, an orange line, then a band of Sadu diamonds (blue, green,
+ * purple, red, turquoise, each with a smaller one inside) on pale sand-coloured paint, and that
+ * pale paint out to the barrier. No lettering, no sponsor.
+ */
+export function createLusailRunoffTexture(size = 64): THREE.Texture {
+  const colors = ['#2f5fb0', '#3aa655', '#6a3fa0', '#c0392b', '#39b6c8'];
+  return createPixelTexture(
+    size,
+    (ctx) => {
+      const random = seededRandom(103);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = (x + 0.5) / size;
+          const v = (y + 0.5) / size;
+          let color = u < 0.45 ? '#8a1c46' : u < 0.48 ? '#e8692a' : u < 0.5 ? '#8a1c46' : '#d6c19c';
+          if (u >= 0.5 && u < 0.78) {
+            // Three diamonds a repeat, their tips touching, a smaller one inside each.
+            const k = Math.floor(v * 3);
+            const d = Math.abs(u - 0.64) / 0.13 + Math.abs(v * 3 - k - 0.5) / 0.5;
+            if (d < 1) color = colors[(k * 2) % colors.length]!;
+            if (d < 0.5) color = colors[(k * 2 + 3) % colors.length]!;
+          }
+          if (u >= 0.78) color = '#d2bc97';
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y, 1, 1);
+          if (random() < 0.06) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    },
+    true,
+  );
+}
+
 /** Town ground: pale stone paving with darker joints. */
 export function createPavingTexture(size = 16): THREE.Texture {
   return createPixelTexture(

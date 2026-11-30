@@ -108,20 +108,34 @@ final class RaceRenderer {
         view.environment.background = .skybox(assets.sky)
         view.environment.lighting.resource = assets.sky
         night = scenery?.look.night ?? false
+        // A circuit whose landmarks stand far off sees further (Jeddah's).
+        cameraRig.camera.camera.far = scenery?.look.farPlane ?? CircuitLook.defaultFarPlane
         // A night race: the dark sky lights little; the floodlights, a cool white from high above,
         // light the track.
         view.environment.lighting.intensityExponent = night ? 1.2 : 0.15
         sun.light.intensity = night ? 9000 : 14000
         sun.light.color =
             night ? NSColor(red: 0.9, green: 0.94, blue: 1, alpha: 1) : NSColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
-        sun.shadow = DirectionalLightComponent.Shadow(shadowProjection: .fixed(zNear: 1, zFar: 120, orthographicScale: 30), depthBias: 1.0)
+        // Shadows fitted to the camera: sharp near it, softer far off (cascades), so that buildings,
+        // stands and trees shade the road wherever they stand. High: everywhere in view (300 m, four
+        // cascades); Balanced: 150 m, two (each cascade draws the scene once more, from the sun).
+        let quality = GraphicsQuality.current
+        var shadow = DirectionalLightComponent.Shadow(
+            shadowProjection: .automatic(maximumDistance: quality.shadowDistance), depthBias: 0.5)
+        if #available(macOS 27.0, *) { shadow.cascades = .fixed(quality.shadowCascades, bias: 0.85) }
+        sun.shadow = shadow
+        if ProcessInfo.processInfo.environment["ALTF1_PROBE"] == "noshadow" { sun.shadow = nil }
         anchor.addChild(sun)
 
         if let track = try? TrackMesh.build(
             session.track, assets.materials, wallStyles: scenery?.wallStyles,
-            groundPlane: !(scenery?.hasGround ?? false), runoff: scenery?.runoff, kerbs: scenery?.kerbs ?? [])
+            groundPlane: !(scenery?.hasGround ?? false), runoff: scenery?.runoff, runoffPaint: scenery?.runoffPaint,
+            kerbs: scenery?.kerbs ?? [])
         {
             anchor.addChild(track)
+            // The grass to the horizon casts no shadow: the sun's shadows fit what casts them, and
+            // 6 km of flat ground would leave them a blur.
+            track.findEntity(named: "ground")?.components.set(DynamicLightShadowComponent(castsShadow: false))
             if session.mayRain {
                 let effects = RainEffects(track: session.track)
                 effects.wets(track)
@@ -270,7 +284,7 @@ final class RaceRenderer {
             debug.update(state, car: player, input: session.lastInput, now: now)
         }
         cameraRig.update(pose, frameSeconds: seconds, lookBack: session.keyboard.lookBack)
-        // The sun follows the car, so its shadows are sharp wherever the car goes.
+        // The sun's direction (its shadows are fitted to the camera's view, wherever it is).
         let direction = night ? simd_normalize(SIMD3<Float>(0.15, 1, 0.1)) : ProceduralTextures.sunDirection
         sun.look(at: pose.worldPosition, from: pose.worldPosition + direction * 50, relativeTo: nil)
         if let rain {
@@ -279,6 +293,25 @@ final class RaceRenderer {
             showWeather(wetness)
         }
         frames += 1
+        if frames == 60, let view {
+            func dump(_ l: CALayer, _ d: Int) {
+                NSLog("PROBE %@ %@ scale %f size %@", String(repeating: " ", count: d), String(describing: type(of: l)), l.contentsScale, NSStringFromSize(l.bounds.size))
+                if let m = l as? CAMetalLayer { NSLog("PROBE drawable %@", NSStringFromSize(m.drawableSize)) }
+                for c in l.sublayers ?? [] { dump(c, d + 1) }
+            }
+            if let l = view.layer { dump(l, 0) }
+        }
+        if frames == 90, let view, let f = ProcessInfo.processInfo.environment["ALTF1_PROBE_SCALE"].flatMap(Double.init) {
+            func apply(_ l: CALayer) {
+                if let m = l as? CAMetalLayer {
+                    m.contentsScale = f
+                    m.drawableSize = CGSize(width: m.bounds.width * f, height: m.bounds.height * f)
+                    NSLog("PROBE set drawable %@", NSStringFromSize(m.drawableSize))
+                }
+                for c in l.sublayers ?? [] { apply(c) }
+            }
+            if let l = view.layer { apply(l) }
+        }
         #if DEBUG
             DevOptions.pressKeys(frame: frames)
             if let view { DevOptions.snapshotIfDue(view, frame: frames) }

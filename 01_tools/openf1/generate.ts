@@ -7,6 +7,7 @@ import {
   dot,
   normalize,
   sub,
+  TRACK_RULES,
   type Track,
   type TrackDefinition,
 } from '../../01_packages/shared/src/index.ts';
@@ -63,11 +64,18 @@ export function generate(
   const original = points;
   const spacing = profile.spacing * scale;
 
-  // Game limits: corners wide enough for the walls not to fold, distant sections kept apart.
-  const minRadius = half.map((h) => h + circuit.runoffWidth + MARGIN);
+  // Game limits: corners wide enough for the walls not to fold, distant sections kept apart. An
+  // open circuit's run-off narrows on a corner's inside instead (`narrowInsideRunoff`): only the
+  // road and the least run-off must fit within the wall's share of the radius.
+  const minRadius = half.map((h) =>
+    circuit.narrowInsideRunoff
+      ? (h + TRACK_RULES.insideRunoffMin + MARGIN) / TRACK_RULES.insideRunoffShare
+      : h + circuit.runoffWidth + MARGIN,
+  );
   for (const corner of circuit.sharpCorners ?? []) {
     const apex = Math.round(corner.at / profile.spacing);
-    points = sharpen(points, apex, Math.round(corner.span / profile.spacing), minRadius[apex]! + 1);
+    const radius = Math.max(minRadius[apex]! + 1, corner.radius ?? 0);
+    points = sharpen(points, apex, Math.round(corner.span / profile.spacing), radius);
   }
   const apart = Math.round(NEIGHBOURS / spacing);
   let radiusRounds = 0;
@@ -99,6 +107,7 @@ export function generate(
     kerbBand: KERB_BAND,
     sectorPoints: profile.sectorStarts.map(controlAt),
     highKerbs: [],
+    ...(circuit.narrowInsideRunoff && { narrowInsideRunoff: true }),
     ...(circuit.runoffAreas && {
       runoffAreas: circuit.runoffAreas.map((area) => ({
         fromPoint: controlAt(area.at - area.length / 2 + profile.length),

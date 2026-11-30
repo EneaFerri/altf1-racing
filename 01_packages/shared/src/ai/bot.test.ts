@@ -19,7 +19,9 @@ import { locateOnTrack } from '../track/query';
 import {
   BAKU,
   BARCELONA,
+  JEDDAH,
   LAS_VEGAS,
+  LUSAIL,
   MEXICO,
   MONACO,
   MONZA,
@@ -101,6 +103,8 @@ const singapore = runsByTrack.find((t) => t.name === SINGAPORE.name)!.runs;
 const lasVegas = runsByTrack.find((t) => t.name === LAS_VEGAS.name)!.runs;
 const saoPaulo = runsByTrack.find((t) => t.name === SAO_PAULO.name)!.runs;
 const baku = runsByTrack.find((t) => t.name === BAKU.name)!.runs;
+const jeddah = runsByTrack.find((t) => t.name === JEDDAH.name)!.runs;
+const lusail = runsByTrack.find((t) => t.name === LUSAIL.name)!.runs;
 
 /**
  * Real pole laps (OpenF1, 2025; Las Vegas 2024; see 01_docs/circuits.md): the Hard bot's targets.
@@ -171,6 +175,22 @@ const REAL_POLES = [
     lap: 101.365,
     sectors: [35.702, 40.813, 24.85],
     sectorTolerance: 0.13,
+  },
+  {
+    name: JEDDAH.name,
+    runs: jeddah,
+    lap: 87.294,
+    sectors: [31.507, 27.756, 28.031],
+    sectorTolerance: 0.07,
+  },
+  {
+    // Its corners as slow as the real ones (`narrowInsideRunoff`, `sharpCorners`): every sector
+    // within 5%.
+    name: LUSAIL.name,
+    runs: lusail,
+    lap: 79.387,
+    sectors: [29.209, 26.919, 23.259],
+    sectorTolerance: 0.07,
   },
 ];
 

@@ -125,6 +125,7 @@ private func compilePitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition, r
     laneDef.sectorPoints = nil
     laneDef.runoffWidth = 0
     laneDef.runoffAreas = nil
+    laneDef.narrowInsideRunoff = nil
     let loop = compileLoop(laneDef, route: route)
     let span = BranchSpan(
         from: loop.track.samples[loop.controlIndices[around.count - 1]].distance,
@@ -291,14 +292,15 @@ private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
         }
     }
 
-    let extra = extraRunoff(def, samples, controlIndices, length)
+    let areas = extraRunoff(def, samples, controlIndices, length)
     // A run-off area is paved, as the real escape areas are.
-    if let extra {
+    if let areas {
         for i in 0..<n {
-            if extra.left[i] > 0 { runoffLeft[i] = .asphalt }
-            if extra.right[i] > 0 { runoffRight[i] = .asphalt }
+            if areas.left[i] > 0 { runoffLeft[i] = .asphalt }
+            if areas.right[i] > 0 { runoffRight[i] = .asphalt }
         }
     }
+    let extra = def.narrowInsideRunoff == true ? narrowInside(def, samples, areas) : areas
     let walls =
         buildWall(samples, def, .left, route: route, extra: extra?.left)
         + buildWall(samples, def, .right, route: route, extra: extra?.right)
@@ -381,6 +383,36 @@ private func buildWall(
             a: a, b: b, normal: side == .right ? toRight * -1 : toRight, route: route, sample: i,
             progress: samples[i].distance)
     }
+}
+
+/// An open circuit's run-off per side and sample beyond `runoffWidth` (`areas` plus a narrowing,
+/// negative): on a corner's inside, the wall within `TrackRules.insideRunoffShare` of its radius
+/// from the centreline, so it never folds; each narrowing eased out linearly over
+/// `insideRunoffRamp` m either side, the run-off never below `insideRunoffMin` m.
+private func narrowInside(
+    _ def: TrackDefinition, _ samples: [TrackSample], _ areas: (left: [Double], right: [Double])?
+) -> (left: [Double], right: [Double]) {
+    let n = samples.count
+    let reach = Int((TrackRules.insideRunoffRamp / TrackRules.sampleSpacing).rounded())
+    func narrowed(_ side: TrackSide) -> [Double] {
+        let sign: Double = side == .right ? 1 : -1
+        // What each sample's run-off must give up on its corner's inside (0 or less).
+        let need = samples.map { s -> Double in
+            if s.curvature * sign <= 0 { return 0 }
+            let room = TrackRules.insideRunoffShare / abs(s.curvature) - s.halfWidth - def.runoffWidth
+            return max(TrackRules.insideRunoffMin - def.runoffWidth, min(0, room))
+        }
+        let own = side == .right ? areas?.right : areas?.left
+        return (0..<n).map { i in
+            var cut = 0.0
+            for k in -reach...reach {
+                let j = ((i + k) % n + n) % n
+                cut = min(cut, need[j] * (1 - Double(abs(k)) / Double(reach + 1)))
+            }
+            return (own?[i] ?? 0) + cut
+        }
+    }
+    return (narrowed(.left), narrowed(.right))
 }
 
 /// Each side's run-off beyond `runoffWidth` per sample, from `def.runoffAreas` (nil without any):

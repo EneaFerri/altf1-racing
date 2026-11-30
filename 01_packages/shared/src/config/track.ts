@@ -22,6 +22,14 @@ export const TRACK_RULES = {
   highKerbMinCurvature: 1 / 300,
   /** A run-off area (`TrackDefinition.runoffAreas`) widens and narrows over this much at its ends (m). */
   runoffAreaRamp: 20,
+  /**
+   * An open circuit (`TrackDefinition.narrowInsideRunoff`, Lusail): on a corner's inside the wall
+   * stays within this share of the corner's radius from the centreline (it never folds), the run-off
+   * narrowing there eased in and out over `insideRunoffRamp` m, never below `insideRunoffMin` m.
+   */
+  insideRunoffShare: 0.75,
+  insideRunoffRamp: 30,
+  insideRunoffMin: 1,
   /** Timing sectors per lap, of equal length along the centreline; they double as checkpoints. */
   sectorCount: 3,
 } as const;

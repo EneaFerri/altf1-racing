@@ -15,6 +15,9 @@ struct RaceMaterials {
     let concrete: PhysicallyBasedMaterial
     /// A wire catch fence: cut out between the wires.
     let fence: PhysicallyBasedMaterial
+    /// A street circuit's concrete wall (`WallStyle.streetWall`) and its fence's steel posts.
+    let streetWall: PhysicallyBasedMaterial
+    let fencePost: PhysicallyBasedMaterial
 
     /// Draws every texture (in parallel, off the main thread), then uploads them.
     static func load() async throws -> RaceMaterials {
@@ -32,6 +35,7 @@ struct RaceMaterials {
         async let checker = Task.detached { ProceduralTextures.checker() }.value
         async let concrete = Task.detached { SceneryTextures.concrete() }.value
         async let fence = Task.detached { SceneryTextures.chainFence() }.value
+        async let streetWall = Task.detached { SceneryTextures.streetBarrier() }.value
 
         var line = PhysicallyBasedMaterial()
         line.baseColor = .init(tint: .init(white: 0.86, alpha: 1))
@@ -54,6 +58,19 @@ struct RaceMaterials {
         fenceMaterial.opacityThreshold = 0.5
         fenceMaterial.faceCulling = .none
 
+        // The street wall stands under a night race's floodlights (Jeddah's): its painted face lit
+        // a little by its own colours, so that it reads at night.
+        let streetMaps = await streetWall
+        var streetWallMaterial = try await material(streetMaps)
+        streetWallMaterial.emissiveColor = .init(texture: try await texture(streetMaps.albedo, .color))
+        streetWallMaterial.emissiveIntensity = 0.35
+
+        var post = PhysicallyBasedMaterial()
+        post.baseColor = .init(tint: .init(white: 0.42, alpha: 1))
+        post.metallic = 0.8
+        post.roughness = 0.4
+        post.faceCulling = .none
+
         return RaceMaterials(
             asphalt: try await material(asphalt),
             line: line,
@@ -65,7 +82,9 @@ struct RaceMaterials {
             tyreWall: try await material(tyres),
             checker: checkerMaterial,
             concrete: try await material(concrete),
-            fence: fenceMaterial)
+            fence: fenceMaterial,
+            streetWall: streetWallMaterial,
+            fencePost: post)
     }
 
     /// A tiling, anisotropically filtered PBR material from the three maps.

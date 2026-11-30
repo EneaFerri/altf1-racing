@@ -10,16 +10,21 @@ enum WallStyle: Sendable {
     case armcoFence
     /// Concrete with a fence on top (by the stands and the pits).
     case concrete
+    /// A fast street circuit's wall (Jeddah's, all round the lap): solid concrete blocks with their
+    /// top and back, painted panels, rubber marks; a tall debris fence on steel posts above.
+    case streetWall
 }
 
 /// What differs between the real circuits' looks (the web's `RealCircuitLook`): their ground, their
 /// trees, their barrier, a town's hills, a night race. A circuit without one keeps the plain
 /// look (rule 5: one circuit at a time, 01_docs/macos.md#scenery-x5).
 struct CircuitLook: Sendable {
-    enum GroundKind: Sendable { case grass, paving }
+    enum GroundKind: Sendable { case grass, paving, sand }
     /// `real`: lifelike plane trees, Eldar pines and date palms, and a line of trees behind the
-    /// walls (Baku: `SceneryGeometry.addRealTree`).
-    enum Trees: Sendable { case pines, broadleaf, real }
+    /// walls (Baku: `SceneryGeometry.addRealTree`); `mexico`: Mexico City's park, lifelike too:
+    /// ash trees, eucalyptus, Mexican cypresses and fan palms (`SceneryGeometry.addMexicoTree`);
+    /// `datePalms`: lifelike date palms only, where the layout plants them (Jeddah's Corniche).
+    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms }
 
     var ground: GroundKind
     var trees: Trees
@@ -47,8 +52,17 @@ struct CircuitLook: Sendable {
     var seaTint: UInt32? = nil
     /// A circuit's own landmarks' materials (Baku's limestone, glass, carpet).
     var landmarks: Landmarks? = nil
+    /// A flat circuit whose run-off is painted on its ground (Lusail's: maroon, an orange line,
+    /// Sadu diamonds; `SceneryTextures.lusailRunoff`): drawn as its own strip beside the road.
+    var paintedRunoff: Bool = false
+    /// The camera's far plane when not `defaultFarPlane` (m): Jeddah's, so that its landmarks 10–13
+    /// km away stand on the horizon beyond the track's ends (`SceneryGeometry.horizon`).
+    var farPlane: Float? = nil
 
-    enum Landmarks: Sendable { case baku }
+    /// The camera's far plane on every other circuit (m).
+    nonisolated static let defaultFarPlane: Float = 5000
+
+    enum Landmarks: Sendable { case baku, mexico, jeddah }
 
     /// A stretch of kerbs in their own colours, blocks in turn.
     struct KerbPaint: Sendable {
@@ -58,7 +72,7 @@ struct CircuitLook: Sendable {
     }
 
     /// The circuits whose scenery is done: Monaco (X.5a), Singapore (X.5b), São Paulo (X.5c), Baku
-    /// (X.5d). Others
+    /// (X.5d), Mexico City (X.5e), Jeddah (X.5f). Others
     /// are added one at a time.
     static func of(_ circuitId: String) -> CircuitLook? {
         switch circuitId {
@@ -102,6 +116,42 @@ struct CircuitLook: Sendable {
                     (0xD4BC92, 0x7A6A55), (0xC9A97A, 0x4A3A2A),
                 ],
                 flatRoofs: 0.75, seaTint: 0x2C5258, landmarks: .baku)
+        case "mexico":
+            // The Magdalena Mixiuhca sports park at 2240 m: its grass, lifelike ash trees,
+            // eucalyptus, cypresses and fan palms in its woods, in the open and behind the walls;
+            // walls with catch fences; the neighbourhoods round the park in Mexico City's colours
+            // (whitewash, ochre, terracotta, Mexican pink and blue; flat concrete roofs with water
+            // tanks), the copper domes of the Palacio de los Deportes and the velodrome, the
+            // park's lakes; the Foro Sol's bowl round turns 12–16 with the GP's grandstand, the
+            // podium and the screens, the Alfredo Harp Helú ballpark under its white roof, and
+            // Popocatépetl and Iztaccíhuatl on the horizon (`MexicoScenery.swift`).
+            CircuitLook(
+                ground: .grass, trees: .mexico, parkTrees: 900, barrier: .armcoFence, hills: false,
+                highland: nil, night: false,
+                facades: [
+                    (0xF1EEE6, 0x6B5A48), (0xE8C27A, 0x5A4A36), (0xC9714F, 0xF1EEE6), (0xE58FB0, 0xF1EEE6),
+                    (0x3F7FB5, 0xF1EEE6), (0xE2D3B5, 0x7A5A3A), (0xB9C7A0, 0x4F5A3C), (0xD9A066, 0x3F4F5C),
+                ],
+                lake: 0x4F6A55, flatRoofs: 0.85, landmarks: .mexico)
+        case "jeddah":
+            // The Corniche at night: its pale paving, lifelike date palms in rows along both sides
+            // of the lap, concrete walls with tall debris fences all round (no guard rails, as the
+            // real one), floodlights every 30 m, the towers along the shore lit window by window,
+            // the Red Sea, the lagoon and the Yacht Club's marina with its yachts; on the horizon
+            // the Jeddah Tower (under construction: cranes, aviation lights) and King Fahd's
+            // Fountain (`JeddahScenery.swift`).
+            CircuitLook(
+                ground: .paving, trees: .datePalms, parkTrees: 0, barrier: .streetWall, hills: false,
+                highland: nil, night: true, landmarks: .jeddah, farPlane: 9000)
+        case "lusail":
+            // Lusail in the desert at night (owner: "an open circuit, no barriers"): the floodlit
+            // track amid wide painted run-offs (after the owner's photo: Qatar's maroon by the
+            // kerbs, an orange line, Sadu diamonds), the desert's sand beyond, a low
+            // tyre barrier far out (stands and pits behind concrete), date palms round the
+            // complex, its buildings lit window by window, the main grandstand and the F1's stands.
+            CircuitLook(
+                ground: .sand, trees: .datePalms, parkTrees: 160, barrier: .tyres, hills: false,
+                highland: nil, night: true, flatRoofs: 1, paintedRunoff: true)
         default:
             nil
         }

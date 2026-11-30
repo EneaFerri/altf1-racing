@@ -30,6 +30,11 @@ export interface SharpCorner {
   readonly place: string;
   /** How far either side of the apex the corner starts and ends (m, real scale). */
   readonly span: number;
+  /**
+   * The arc's radius (m, game scale), when wider than the tightest the walls allow (the default):
+   * a corner you must brake for, but only a little (Jeddah's turn 4).
+   */
+  readonly radius?: number;
 }
 
 /**
@@ -58,7 +63,9 @@ export interface HandStand {
 /**
  * A landmark drawn with its own model: the OSM building of that name, or holding a POI of it, or a
  * water area of that name (drawn on its middle: the Fountains of Bellagio). Never left out for
- * being far: with `osmWay` it is fetched wherever it is (Las Vegas's Stratosphere, 2.5 km away).
+ * being far: with `osmWay` (a building) or `osmNode` (a POI) it is fetched wherever it is and
+ * found by its id, whatever OSM names it (Las Vegas's Stratosphere, 2.5 km away; Jeddah's Tower and
+ * King Fahd's Fountain, 10–13 km away, named in Arabic).
  */
 export interface Landmark {
   readonly name: string;
@@ -75,8 +82,33 @@ export interface Landmark {
     | 'flame'
     | 'maiden'
     | 'government'
-    | 'carpet';
+    | 'carpet'
+    | 'jeddahTower'
+    | 'kingFahd';
   readonly osmWay?: number;
+  readonly osmNode?: number;
+}
+
+/**
+ * Palms in a row along the track, `gap` m (game) beyond the wall on `side`, every `spacing` m
+ * (real) from `from` to `to` (real m along the profile from the line; may wrap over it): where OSM
+ * maps no trees (Jeddah's Corniche). Never in the water, a building, a stand or the pits.
+ */
+export interface PalmRow {
+  readonly from: number;
+  readonly to: number;
+  readonly side: 'left' | 'right';
+  readonly gap: number;
+  readonly spacing: number;
+}
+
+/**
+ * The circuit's own OSM ways, where no `type=circuit` relation groups them (Jeddah's): the lap's
+ * ways (the F1 layout only: not the other series' variants) and the pit lane's.
+ */
+export interface OsmWays {
+  readonly track: readonly number[];
+  readonly pitLane: readonly number[];
 }
 
 /**
@@ -144,8 +176,12 @@ export interface CircuitConfig {
   readonly qualifying: number;
   /** That qualifying's year, when not 2025 (Las Vegas: 2024). */
   readonly year?: number;
-  /** OpenStreetMap relation (type=circuit) whose centreline gives the exact road shape. */
-  readonly osmRelation: number;
+  /**
+   * OpenStreetMap relation (type=circuit) whose centreline gives the exact road shape; or, where
+   * OSM has none (Jeddah), `osmWays`: exactly one of the two.
+   */
+  readonly osmRelation?: number;
+  readonly osmWays?: OsmWays;
   /** Published width range of the whole circuit (m), and where it comes from. */
   readonly widthRange: readonly [number, number];
   readonly widthSource: string;
@@ -193,10 +229,22 @@ export interface CircuitConfig {
    * limit lines where the lane is fully beside the track, the boxes over the garages or spread.
    */
   readonly pitBoxesAtLine?: { readonly spacing: number; readonly margin: number };
+  /**
+   * Town circuits: the garages stand only from `from` to `to` (m, real, along the profile's
+   * centreline from the line; may wrap over it), as the real pit building (Jeddah's, along the start
+   * straight). Default: along the lane but for its ends.
+   */
+  readonly pitGarages?: { readonly from: number; readonly to: number };
   /** Corners made sharper than the real ones, sorted by `at`. */
   readonly sharpCorners?: readonly SharpCorner[];
   /** Escape areas: the run-off wider on one side (01_docs/track.md). */
   readonly runoffAreas?: readonly RunoffAreaConfig[];
+  /**
+   * An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them, the
+   * run-off narrows (`TrackDefinition.narrowInsideRunoff`) instead of the corner being opened, so
+   * its corners can be as tight as the real ones are slow.
+   */
+  readonly narrowInsideRunoff?: boolean;
 
   // ---- Scenery (scenery.ts) ----
   /**
@@ -213,6 +261,8 @@ export interface CircuitConfig {
   readonly townReach?: number;
   /** Town circuits: buildings drawn with their own model. */
   readonly landmarks?: readonly Landmark[];
+  /** Town circuits: palms in rows along the track, placed by hand (Jeddah's Corniche). */
+  readonly palmRows?: readonly PalmRow[];
   /** Town circuits: old town walls along the track, placed by hand (Baku's). */
   readonly cityWalls?: readonly HandWall[];
   /** Stadiums beside or around the track (Mexico City's Foro Sol and ballpark). */
@@ -265,6 +315,15 @@ const OSM_LANES = 'OSM lanes × 3.3 m (within 10–15 m)';
  */
 const F1_BAKU = 'formula1.com: 7.6 m at turn 8, the narrowest';
 const BAKU_WIDTHS = `${F1_BAKU}; elsewhere estimated from the roads it runs on`;
+/**
+ * Jeddah: no width published, no asphalt areas in OSM, no public roads' lanes (purpose-built): the
+ * FIA's minimum for a new Grade 1 circuit (12 m) in the esses and along the Corniche, wider on the
+ * straights and at the hairpins, within 12–15 m.
+ */
+const FIA_MINIMUM = 'FIA Appendix O: 12 m, the minimum of a new Grade 1 circuit';
+const JEDDAH_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
+/** Lusail: the official figure, the same all round (MotoGP's circuit specs). */
+const MOTOGP_LUSAIL = 'motogp.com circuit specs: 12 m';
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
 
 const MONACO: CircuitConfig = {
@@ -696,10 +755,138 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     // The Caspian lies 29 m under the oceans (SRTM): heights above it, where its water is drawn.
     seaLevel: -29,
   },
+  {
+    id: 'jeddah',
+    constName: 'JEDDAH',
+    name: 'Jeddah',
+    qualifying: 10018,
+    // OSM has no type=circuit relation here: the F1 layout's own ways, in driving order (not the
+    // Formula E and WTCR variants, nor the karting track).
+    osmWays: {
+      track: [
+        1359884762, 1007989410, 1359884757, 1257884699, 1359884761, 1359884760, 1359884759,
+        1359884758, 1359884756,
+      ],
+      pitLane: [1121870473, 1257884704, 1257884703],
+    },
+    widthRange: [12, 15],
+    widthSource: JEDDAH_WIDTHS,
+    widths: [
+      { at: 0, width: 15, place: 'start/finish straight' },
+      { at: 300, width: 14, place: 'braking for turns 1–2' },
+      { at: 420, width: 12, place: 'turns 1–2, the chicane', source: FIA_MINIMUM },
+      { at: 2300, width: 13, place: 'turn 13 (banked)' },
+      { at: 2700, width: 12, place: 'turns 14–21 along the Corniche', source: FIA_MINIMUM },
+      { at: 4300, width: 15, place: 'turns 22–23, the fast esses' },
+      { at: 4600, width: 12, place: 'turns 23–27', source: FIA_MINIMUM },
+      { at: 5620, width: 12, place: 'turn 27, the last corner', source: FIA_MINIMUM },
+      { at: 5800, width: 15, place: 'start/finish straight' },
+    ],
+    // Owner's choice (2026-11-29): the real car-to-road ratio, as Baku and Singapore.
+    widthFactor: 1.2,
+    scale: 0.8997,
+    lineDirection: 215,
+    runoffWidth: 3,
+    kerbs: 'corners',
+    pitLaneAtEdge: true,
+    pitLaneOutset: 3,
+    // The pit building runs along the start straight, not round the lane's exit into turn 1.
+    pitGarages: { from: 5940, to: 270 },
+    // Owner (2026-11-29): corners you must brake for, as in reality (OSM's smooth line let them be
+    // taken flat out): the turn 1–2 chicane and the last corner as tight as the walls allow, turn
+    // 4 a little (a wider arc), the turn 15–16 chicane in between.
+    sharpCorners: [
+      { at: 452, span: 20, place: 'turn 1' },
+      { at: 545, span: 35, place: 'turn 2' },
+      { at: 980, span: 45, radius: 30, place: 'turn 4' },
+      { at: 3064, span: 30, radius: 22, place: 'turn 15' },
+      { at: 3150, span: 30, radius: 22, place: 'turn 16' },
+      { at: 5530, span: 50, place: 'turn 27, the last corner' },
+    ],
+    // The Corniche: the Red Sea, the lagoon and the marina, the towers along the shore.
+    town: true,
+    townReach: 600,
+    // The Corniche's palms, both sides of the lap (OSM maps none).
+    palmRows: [
+      { from: 0, to: 6150, side: 'left', gap: 5, spacing: 30 },
+      { from: 15, to: 6150, side: 'right', gap: 5, spacing: 30 },
+    ],
+    // Far on the horizon, each fetched by its id (OSM names them in Arabic): the Jeddah Tower, 11
+    // km to the north (building=construction, 376 m), and King Fahd's Fountain, 13 km to the
+    // south in the sea (its jet 312 m high).
+    landmarks: [
+      { name: 'Jeddah Tower', kind: 'jeddahTower', osmWay: 312055706 },
+      { name: "King Fahd's Fountain", kind: 'kingFahd', osmNode: 3098654094 },
+    ],
+  },
+  {
+    id: 'lusail',
+    constName: 'LUSAIL',
+    name: 'Lusail',
+    qualifying: 9846,
+    // OSM's relation (21297662) holds the pit lane and MotoGP's long lap penalty loop as track
+    // ways, without roles: the F1 lap's own two ways, and the F1 pit entry and pit lane.
+    osmWays: {
+      track: [152483595, 1553605580],
+      pitLane: [1037707300, 196193732],
+    },
+    widthRange: [12, 15],
+    widthSource: `${MOTOGP_LUSAIL}; the start straight estimated wider`,
+    widths: [
+      { at: 0, width: 15, place: 'start/finish straight (the grid)' },
+      { at: 450, width: 14, place: 'braking for turn 1' },
+      { at: 700, width: 12, place: 'turn 1 on, round the lap', source: MOTOGP_LUSAIL },
+      { at: 4950, width: 12, place: 'turn 16', source: MOTOGP_LUSAIL },
+      { at: 5250, width: 15, place: 'start/finish straight (the grid)' },
+    ],
+    scale: 0.9155,
+    lineDirection: 180,
+    // Owner (2026-11-29): an open circuit, no barriers by the track: wide run-offs (the real
+    // one's, built for MotoGP), the barrier far out. 20 m: wider opens its tight corners (the walls
+    // must not fold), the hairpin first.
+    runoffWidth: 20,
+    // Its corners as tight as the real ones are slow (owner, 2026-11-29, after the 2026
+    // qualifying's telemetry: "the corners at the same speed"): the run-off narrows on their
+    // inside instead of each corner being opened for its 20 m.
+    narrowInsideRunoff: true,
+    // Each radius sets the corner's speed (the Hard bot ~4.6 km/h per metre); the longest
+    // corners as two arcs, so that their legs stay within the real corner.
+    sharpCorners: [
+      { at: 715, span: 40, radius: 36, place: 'turn 1 (entry)' },
+      { at: 805, span: 40, radius: 36, place: 'turn 1 (exit)' },
+      { at: 1070, span: 90, radius: 50, place: 'turn 2' },
+      { at: 1704, span: 60, radius: 57.4, place: 'turn 4' },
+      { at: 2150, span: 22, radius: 18.3, place: 'turn 6 (entry)' },
+      { at: 2195, span: 22, radius: 18.3, place: 'turn 6 (exit)' },
+      { at: 2534, span: 45, radius: 30, place: 'turn 7 (entry)' },
+      { at: 2624, span: 45, radius: 30, place: 'turn 7 (exit)' },
+      { at: 3139, span: 65, radius: 36.8, place: 'turn 10' },
+      { at: 4955, span: 80, radius: 42.7, place: 'turn 16' },
+    ],
+    kerbs: 'corners',
+    pitLaneAtEdge: true,
+    pitLaneOutset: 5,
+    pitLaneSmoothing: 24,
+    // The boxes by the line and the limiter round them: with its wide run-offs, the lane's ends
+    // cross the far wall's line as they leave and rejoin the track's edge.
+    pitBoxesAtLine: { spacing: 30, margin: 250 },
+    // The paddock, the race control tower and the circuit's buildings round it (OSM, with heights).
+    surroundings: { reach: 400, domes: [] },
+    // The F1's temporary stands (not in OSM), on the outside of the corners.
+    stands: [
+      { name: 'Turn 1 Grandstand', at: 760, length: 140, depth: 16, side: 'left' },
+      { name: 'Turn 6 Grandstand', at: 2184, length: 100, depth: 14, side: 'right' },
+      { name: 'Turn 10 Grandstand', at: 3139, length: 100, depth: 14, side: 'right' },
+      { name: 'Turn 16 Grandstand', at: 4953, length: 120, depth: 14, side: 'left' },
+    ],
+  },
 ];
 
 export function circuitById(id: string): CircuitConfig {
   const circuit = CIRCUITS.find((c) => c.id === id);
   if (!circuit) throw new Error(`Unknown circuit "${id}": ${CIRCUITS.map((c) => c.id).join(', ')}`);
+  if ((circuit.osmRelation === undefined) === (circuit.osmWays === undefined)) {
+    throw new Error(`${circuit.name}: give either osmRelation or osmWays`);
+  }
   return circuit;
 }

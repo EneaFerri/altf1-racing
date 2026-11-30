@@ -141,6 +141,37 @@ public func standPieces(_ track: Track, _ spots: [TrackSpot], _ reach: Reach, pi
     }
 }
 
+/// A stadium's outline split into stand pieces about `pieceLength` m long along every edge, each
+/// facing in (towards its field: `towardsTrack`), its front `depth` m inside the outline, so that
+/// its back stands on it (the web's `bowlPieces`; either winding).
+public func bowlPieces(_ outline: [Vec2], pieceLength: Double, depth: Double) -> [Footprint] {
+    let ring = outline.count > 1 && outline.first == outline.last ? Array(outline.dropLast()) : outline
+    // Shoelace: > 0 when the outline turns from +X towards +Z, the inside on each edge's left.
+    var area = 0.0
+    for (i, a) in ring.enumerated() {
+        let b = ring[(i + 1) % ring.count]
+        area += a.x * b.z - b.x * a.z
+    }
+    let inwards = area > 0 ? 1.0 : -1.0
+    var pieces: [Footprint] = []
+    for (i, a) in ring.enumerated() {
+        let b = ring[(i + 1) % ring.count]
+        let length = hypot(b.x - a.x, b.z - a.z)
+        if length < 4 { continue }
+        let u = Vec2((b.x - a.x) / length, (b.z - a.z) / length)
+        let towardsTrack = Vec2(-u.z * inwards, u.x * inwards)
+        let count = max(1, Int(jsRound(length / pieceLength)))
+        for k in 0..<count {
+            let mid = (Double(k) + 0.5) * length / Double(count)
+            pieces.append(
+                Footprint(
+                    front: Vec2(a.x + u.x * mid + towardsTrack.x * depth, a.z + u.z * mid + towardsTrack.z * depth),
+                    towardsTrack: towardsTrack, length: length / Double(count), depth: depth))
+        }
+    }
+    return pieces
+}
+
 /// True when `p` is inside the polygon (even-odd rule).
 public func insidePolygon(_ p: Vec2, _ polygon: [Vec2]) -> Bool {
     var inside = false

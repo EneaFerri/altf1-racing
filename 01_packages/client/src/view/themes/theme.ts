@@ -33,6 +33,16 @@ export interface TrackTheme {
     /** Multiplies the ground's texture (a night race: darker away from the floodlights). */
     readonly tint?: string;
   };
+  /**
+   * The run-off beside the road when not the ground (Lusail's, painted, on the desert's sand). With
+   * `painted`, its texture spans the run-off once across, from the road's edge to the barrier, and
+   * repeats every `painted` m along.
+   */
+  readonly runoff?: {
+    readonly texture: () => THREE.Texture;
+    readonly tint?: string;
+    readonly painted?: number;
+  };
   readonly asphalt: () => THREE.Texture;
   /** Low-kerb colours and the length of one colour block (m). */
   readonly kerb: { readonly colors: readonly [string, string]; readonly block: number };
@@ -75,6 +85,8 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   'Las Vegas': async () => (await import('./lasVegas')).LAS_VEGAS_THEME,
   'São Paulo': async () => (await import('./saoPaulo')).SAO_PAULO_THEME,
   Baku: async () => (await import('./baku')).BAKU_THEME,
+  Jeddah: async () => (await import('./jeddah')).JEDDAH_THEME,
+  Lusail: async () => (await import('./lusail')).LUSAIL_THEME,
 };
 
 /** Loads the theme drawn for a circuit (every one of `GP_TRACKS` has its own). */

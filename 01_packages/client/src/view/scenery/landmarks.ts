@@ -13,7 +13,8 @@ import { extrude, type TownBuilding } from './town';
 // Landmarks around a real circuit, each on its real OSM footprint (Monaco's Casino and chapel,
 // Mexico City's domes, Singapore's Flyer, Marina Bay Sands' SkyPark and the Esplanade's durians,
 // Las Vegas's Sphere, Eiffel Tower, Fountains of Bellagio and Stratosphere; Baku's Flame Towers,
-// Maiden Tower, Government House and Carpet Museum: see 01_docs/themes.md).
+// Maiden Tower, Government House and Carpet Museum; Jeddah's Tower and King Fahd's Fountain on the
+// horizon: see 01_docs/themes.md).
 
 const COPPER = '#6f9a8a';
 const TERRACOTTA = '#b4593b';
@@ -714,4 +715,259 @@ function tiled(texture: THREE.Texture, u: number, v: number): THREE.Texture {
   texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(Math.max(1, Math.round(u)), Math.max(1, Math.round(v)));
   return texture;
+}
+
+/**
+ * A landmark beyond the camera's far plane (Jeddah's, 10–13 km away), drawn on the horizon: its
+ * footprint's middle pulled in towards `centre` (the track's) to `radius`, the whole scaled with
+ * it, so that from the track it stands in its real direction and looks as tall as the real one.
+ */
+export function onHorizon(
+  object: THREE.Object3D,
+  footprint: readonly Vec2[],
+  centre: Vec2,
+  radius: number,
+): THREE.Object3D {
+  const at = centroid(footprint);
+  const distance = Math.hypot(at.x - centre.x, at.z - centre.z);
+  if (distance <= radius) return object;
+  const k = radius / distance;
+  const group = new THREE.Group();
+  group.add(object);
+  group.scale.setScalar(k);
+  group.position.set(centre.x * (1 - k), 0, centre.z * (1 - k));
+  return group;
+}
+
+/** The Jeddah Tower: angular steps round, rings up, its three wings' taper (share of the way up). */
+const TOWER_STEPS = 48;
+const TOWER_RINGS = 16;
+const TOWER_CORE = 0.42;
+const TOWER_WING_TAPER = [0.22, 0.32, 0.42] as const;
+/** Its unfinished top: the core above the last floor, the tower cranes (m). */
+const TOWER_CORE_RISE = 18;
+const CRANE_MAST = 42;
+const CRANE_JIB = 58;
+const CRANE_COUNTER = 20;
+/** Aviation lights up its wings, this far apart (m); its lights' size on screen (px). */
+const AVIATION_STEP = 60;
+const TOWER_LIGHT_PX = 3;
+
+/**
+ * The Jeddah Tower (Kingdom Tower), under construction: its three wings round a core, each wing
+ * tapering at its own rate (the real one's sloping faces), as high as OSM has it (376 m); glass
+ * lit floor by floor in its lower part, its unclad top floors and the core above them floodlit,
+ * three tower cranes; red aviation lights and white work lights that stay a few pixels wide from
+ * the track, as the real ones shine from afar. Lit by itself at night: it ignores the fog.
+ */
+export function createJeddahTower(building: TownBuilding): THREE.Group {
+  const c = centroid(building.points);
+  const height = building.height;
+  const r0 = Math.max(...building.points.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
+  // The wings point away from the footprint's farthest corner and at ±120° from it.
+  const far = building.points.reduce((a, p) =>
+    Math.hypot(p.x - c.x, p.z - c.z) > Math.hypot(a.x - c.x, a.z - c.z) ? p : a,
+  );
+  const wing0 = Math.atan2(far.z - c.z, far.x - c.x);
+  const radiusAt = (angle: number, up: number): number => {
+    let wings = 0;
+    TOWER_WING_TAPER.forEach((taper, k) => {
+      const bump = Math.max(0, Math.cos(angle - wing0 - (k * 2 * Math.PI) / 3)) ** 3;
+      wings += bump * (1 - taper * up);
+    });
+    return r0 * (TOWER_CORE + (1 - TOWER_CORE) * wings);
+  };
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  for (let j = 0; j <= TOWER_RINGS; j++) {
+    const up = j / TOWER_RINGS;
+    for (let i = 0; i <= TOWER_STEPS; i++) {
+      const angle = (i / TOWER_STEPS) * Math.PI * 2;
+      const r = radiusAt(angle, up);
+      positions.push(c.x + Math.cos(angle) * r, up * height, c.z + Math.sin(angle) * r);
+      uvs.push((i / TOWER_STEPS) * 12, up);
+    }
+  }
+  const row = TOWER_STEPS + 1;
+  for (let j = 0; j < TOWER_RINGS; j++) {
+    for (let i = 0; i < TOWER_STEPS; i++) {
+      const a = j * row + i;
+      index.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({ map: towerGlass(), fog: false, side: THREE.DoubleSide }),
+    ),
+  );
+
+  const glow = (color: string): THREE.Material =>
+    new THREE.MeshBasicMaterial({ color, fog: false });
+  const box = (
+    material: THREE.Material,
+    size: readonly [number, number, number],
+    at: readonly [number, number, number],
+    yaw = 0,
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.position.set(...at);
+    mesh.rotation.y = yaw;
+    return mesh;
+  };
+  // The core above the last floor, lit by the work lights.
+  const coreRadius = r0 * TOWER_CORE * 0.8;
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(coreRadius, coreRadius, TOWER_CORE_RISE, 12),
+    glow('#8d877b'),
+  );
+  core.position.set(c.x, height + TOWER_CORE_RISE / 2, c.z);
+  group.add(core);
+  const crane = glow('#d4a62a');
+  const red: number[] = [];
+  const work: number[] = [];
+  const deck = height + TOWER_CORE_RISE;
+  [0, 1, 2].forEach((k) => {
+    const angle = wing0 + (k * 2 * Math.PI) / 3 + Math.PI / 3;
+    const x = c.x + Math.cos(angle) * coreRadius * 0.6;
+    const z = c.z + Math.sin(angle) * coreRadius * 0.6;
+    const top = deck + CRANE_MAST + k * 6;
+    const yaw = -(angle + 0.9 * k);
+    const along = { x: Math.cos(-yaw), z: Math.sin(-yaw) };
+    group.add(
+      box(crane, [2.4, top - deck, 2.4], [x, (deck + top) / 2, z]),
+      box(
+        crane,
+        [CRANE_JIB, 2, 2],
+        [x + along.x * (CRANE_JIB / 2), top, z + along.z * (CRANE_JIB / 2)],
+        yaw,
+      ),
+      box(
+        crane,
+        [CRANE_COUNTER, 3, 3],
+        [x - along.x * (CRANE_COUNTER / 2), top, z - along.z * (CRANE_COUNTER / 2)],
+        yaw,
+      ),
+    );
+    red.push(x, top + 4, z, x + along.x * CRANE_JIB, top + 1.5, z + along.z * CRANE_JIB);
+  });
+  for (let k = 0; k < 6; k++) {
+    const angle = (k / 6) * Math.PI * 2;
+    work.push(c.x + Math.cos(angle) * coreRadius, deck, c.z + Math.sin(angle) * coreRadius);
+  }
+  // Red lights up each wing's edge.
+  [0, 1, 2].forEach((k) => {
+    const angle = wing0 + (k * 2 * Math.PI) / 3;
+    for (let y = AVIATION_STEP; y < height; y += AVIATION_STEP) {
+      const r = radiusAt(angle, y / height) + 1;
+      red.push(c.x + Math.cos(angle) * r, y, c.z + Math.sin(angle) * r);
+    }
+  });
+  group.add(lights(red, '#ff2a1f', TOWER_LIGHT_PX), lights(work, '#fff4d6', TOWER_LIGHT_PX));
+  return group;
+}
+
+/** Lights as points of a fixed size on screen (px), whatever their distance; they ignore the fog. */
+function lights(positions: readonly number[], color: string, size: number): THREE.Points {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({ color, size, sizeAttenuation: false, fog: false }),
+  );
+}
+
+/**
+ * The tower's glass at night: blue-grey, lit floor by floor in its lower part (fitted out), dark
+ * above, its unclad top floors floodlit concrete.
+ */
+function towerGlass(): THREE.Texture {
+  const width = 16;
+  const height = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const random = seededRandom(41);
+  for (let y = 0; y < height; y++) {
+    // Canvas rows run top down: the tower's top is row 0.
+    const up = 1 - y / height;
+    const floor = y % 2 === 0;
+    for (let x = 0; x < width; x++) {
+      const lit = floor && up < 0.6 && random() < 0.2 * (1 - up / 0.6) + 0.03;
+      const unclad = up > 0.9;
+      ctx.fillStyle = unclad
+        ? floor
+          ? '#9a9384'
+          : '#6f6a60'
+        : lit
+          ? '#e8cf96'
+          : floor
+            ? '#465068'
+            : '#3a4359';
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** King Fahd's Fountain: its jet's height (OSM: 312 m), how much of it rises in a column. */
+const KING_FAHD_HEIGHT = 312;
+const KING_FAHD_COLUMN = 0.85;
+/** The lit jet as seen from afar: one point every this many metres up it, this wide (px). */
+const KING_FAHD_STEP = 3;
+const KING_FAHD_PX = 3;
+
+/**
+ * King Fahd's Fountain, in the sea off Jeddah's Corniche: the world's tallest jet, lit white at
+ * night: a column rising from a cloud of spray, its crown spreading, the water falling back in a
+ * wide veil drifting with the wind. The lit jet stays a few pixels wide from the track (as the real
+ * one, a bright streak on the horizon); it ignores the fog.
+ */
+export function createKingFahdFountain(building: TownBuilding): THREE.Group {
+  const c = centroid(building.points);
+  const top = KING_FAHD_HEIGHT * KING_FAHD_COLUMN;
+  const water = (opacity: number): THREE.Material =>
+    new THREE.MeshBasicMaterial({
+      color: '#eaf4ff',
+      transparent: true,
+      opacity,
+      fog: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(14, 6, top, 10, 1, true), water(0.85));
+  column.position.set(c.x, top / 2, c.z);
+  const crownHeight = KING_FAHD_HEIGHT - top;
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), water(0.55));
+  crown.scale.set(30, crownHeight, 30);
+  crown.position.set(c.x + 6, top, c.z);
+  const veilHeight = top * 0.95;
+  const veil = new THREE.Mesh(
+    new THREE.CylinderGeometry(30, 85, veilHeight, 16, 1, true),
+    water(0.22),
+  );
+  veil.position.set(c.x + 25, veilHeight / 2, c.z);
+  const spray = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), water(0.4));
+  spray.scale.set(65, 18, 65);
+  spray.position.set(c.x + 15, 0, c.z);
+  // The jet itself, bright from afar: rising straight, bending downwind at the crown.
+  const jet: number[] = [];
+  for (let y = 0; y <= KING_FAHD_HEIGHT; y += KING_FAHD_STEP) {
+    const bend = Math.max(0, y - top) * 0.4;
+    jet.push(c.x + bend, y, c.z);
+  }
+  const group = new THREE.Group();
+  group.add(veil, spray, column, crown, lights(jet, '#f4fbff', KING_FAHD_PX));
+  return group;
 }

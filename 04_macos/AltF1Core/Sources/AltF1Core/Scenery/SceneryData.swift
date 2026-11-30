@@ -95,6 +95,9 @@ public struct CircuitScenery: Codable, Sendable {
     public var surroundings: Surroundings?
     /// Old town walls beside the track, placed by hand (Baku's Icherisheher).
     public var cityWalls: [CityWall]?
+    /// Stadiums beside or around the track, their outlines (Mexico City's Foro Sol and the Alfredo
+    /// Harp Helú ballpark): bowls of stands facing their fields (`bowlPieces`).
+    public var stadiums: [[Vec2]]?
 
     /// An old town wall: its centreline behind the barrier, height and thickness (m).
     public struct CityWall: Codable, Sendable {

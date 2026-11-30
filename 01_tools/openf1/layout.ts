@@ -56,8 +56,16 @@ const lines = [
   ``,
   `/**`,
   ` * ${circuit.name}: the real circuit from open data, adapted to the game.`,
-  ` * - Shape: road centreline from OpenStreetMap (© OpenStreetMap contributors, ODbL), relation`,
-  ` *   ${circuit.osmRelation}, ordered and placed by the OpenF1 pole lap (https://openf1.org).`,
+  ...(circuit.osmWays
+    ? [
+        ` * - Shape: road centreline from OpenStreetMap (© OpenStreetMap contributors, ODbL), the`,
+        ` *   ways in \`osmWays\` (01_tools/openf1/circuits.ts: OSM has no type=circuit relation),`,
+        ` *   ordered and placed by the OpenF1 pole lap (https://openf1.org).`,
+      ]
+    : [
+        ` * - Shape: road centreline from OpenStreetMap (© OpenStreetMap contributors, ODbL), relation`,
+        ` *   ${circuit.osmRelation}, ordered and placed by the OpenF1 pole lap (https://openf1.org).`,
+      ]),
   ` * - Target: the ${circuit.year ?? 2025} pole, ${time(pole.time)} (car #${source.driver}, lap ${source.lap}, OpenF1 session ${source.session}),`,
   ` *   sectors ${pole.sectors.map(time).join(' / ')}; the sectors start where they really do.`,
   ` * - Scale ${circuit.scale} (real ${Math.round(profile.length)} m), calibrated so the Hard bot laps in the pole time.`,
@@ -84,6 +92,7 @@ const lines = [
   `  kerbBand: { inset: ${definition.kerbBand!.inset}, outset: ${definition.kerbBand!.outset} },`,
   `  sectorPoints: [${definition.sectorPoints!.join(', ')}],`,
   `  highKerbs: [],`,
+  ...(definition.narrowInsideRunoff ? [`  narrowInsideRunoff: true,`] : []),
   ...(definition.runoffAreas
     ? [
         `  runoffAreas: [`,

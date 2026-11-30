@@ -30,6 +30,22 @@ nonisolated struct SceneryParts: Sendable {
         /// Baku's pit boxes (`BakuPit`): each team's crew (overalls, helmets; the last kit neutral),
         /// gloves, boots and tyres, the gantries' steel, their lights, the garages' band.
         case crewSuit(Int), crewHelmet(Int), pitBlack, pitSteel, pitLight, pitBand
+        /// Mexico City's (`MexicoScenery`): the stadiums' crowds (the Foro Sol's, the ballpark's),
+        /// fascias with boards, outer facades, steel (masts, trusses, scaffolding), floodlights,
+        /// screens, the ballpark's white roof, the GP's canopy and podium, mown turf, roof water
+        /// tanks, the volcanoes, their snow and the valley's ridges (four hazy tones).
+        case bowlCrowd(Int), fascia, stadiumFacade, lightMast, lightBank, ledFrame, ledScreen, canopy, podium, podiumTop
+        case outfield, waterTank, volcanoRock, volcanoSnow, ridge(Int)
+        /// The Foro Sol after the owner's photo: the green bands (between the tiers, the roof's edge),
+        /// the main stand's roof (steel on top, rust-brown under), the run-off painted green and
+        /// blue, the hospitality's white parasols.
+        case fasciaGreen, roofSteel, roofUnder, paintGreen, paintBlue, parasol
+        /// Mexico City's lifelike trees: ash, eucalyptus, cypress, fan palm.
+        case ashLeaves, ashCore, barkAsh, eucalyptusLeaves, eucalyptusCore, barkEucalyptus
+        case cypressLeaves, cypressCore, fanLeaf, palmSkirt, barkFanPalm
+        /// Jeddah's (`JeddahScenery`), on the horizon: the Jeddah Tower's glass and its floodlit
+        /// unfinished top, the cranes, aviation and work lights; King Fahd's Fountain's jet and spray.
+        case towerGlass, towerTop, craneSteel, aviationLight, workLight, fountainJet, fountainSpray
     }
 
     var meshes: [Part: MeshBuilder] = [:]
@@ -40,6 +56,9 @@ nonisolated struct SceneryParts: Sendable {
         get { meshes[part] ?? MeshBuilder() }
         set { meshes[part] = newValue }
     }
+
+    /// `part`'s mesh changed in place (no copy of what it already holds).
+    mutating func edit(_ part: Part, _ change: (inout MeshBuilder) -> Void) { change(&meshes[part, default: MeshBuilder()]) }
 }
 
 /// Builds a real circuit's surroundings (the web's `realCircuitTheme.ts` and `scenery/*`): on the
@@ -88,6 +107,7 @@ nonisolated enum SceneryGeometry {
         var keepClear: [Circle] = []
         addStands(&parts, track, scenery, ground, &keepClear)
         addPit(&parts, track, scenery, ground, &keepClear)
+        if let stadiums = scenery.stadiums { addStadiums(&parts, track, stadiums, &keepClear) }
         var town = scenery.city ?? []
         if let pitLane {
             let clear = BakuPit.clearance(pitLane)
@@ -124,6 +144,7 @@ nonisolated enum SceneryGeometry {
         if look.skyline, let land { addSkyline(&parts, track, scenery.surroundings?.north ?? Vec2(0, -1), land) }
         if let tunnel = scenery.tunnel { addTunnel(&parts, track, tunnel) }
         if look.hills { addHills(&parts, track, sea) }
+        if case .mexico = look.landmarks { addValleyOfMexico(&parts, track, north: scenery.surroundings?.north ?? Vec2(0, -1)) }
         addTrees(&parts, track, scenery, city + lakes.map { TownBuilding(points: $0, height: 0, base: 0) }, look, ground, keepClear)
         return Result(parts: parts, ground: grid)
     }
@@ -174,7 +195,8 @@ nonisolated enum SceneryGeometry {
 
     // MARK: Walls
 
-    /// Concrete by the stands and the pit lane, tyres beside gravel, else the circuit's barrier.
+    /// Concrete by the stands and the pit lane, tyres beside gravel, else the circuit's barrier; a
+    /// street circuit's walls (Jeddah's) all round the lap, by the stands and the gravel too.
     static func wallStyles(_ track: Track, _ scenery: CircuitScenery, _ barrier: WallStyle) -> [WallStyle] {
         let margin = 15 / track.length
         func stretches(_ spots: [TrackSpot]) -> [(TrackSide, Double, Double)] {
@@ -192,6 +214,7 @@ nonisolated enum SceneryGeometry {
         let concrete = scenery.stands.flatMap { stretches($0.footprint) } + stretches(scenery.pitLane.path)
         return track.walls.map { wall in
             if wall.route >= 0 { return .concrete }
+            if case .streetWall = barrier { return barrier }
             let side: TrackSide = wall.normal.dot(track.samples[wall.sample].normal) < 0 ? .right : .left
             let at = wall.progress / track.length
             if concrete.contains(where: { $0.0 == side && at >= $0.1 && at <= $0.2 }) { return .concrete }
@@ -291,6 +314,8 @@ nonisolated enum SceneryGeometry {
         var random = SceneryRandom(11)
         // Its own sequence, so the facades' picks stay as they were.
         var roofs = SceneryRandom(31)
+        // Mexico City's black water tanks on its flat roofs: their own sequence too.
+        var tanks = SceneryRandom(53)
         let palette = (look.facades ?? facades).count
         for (index, b) in city.enumerated() {
             let ring = open(b.points)
@@ -320,6 +345,12 @@ nonisolated enum SceneryGeometry {
             case "carpet":
                 addCarpetMuseum(&parts, ring, base: Float(b.base))
                 continue
+            case "jeddahTower":
+                addJeddahTower(&parts, ring, height: Float(b.height), horizon: horizon(track, look))
+                continue
+            case "kingFahd":
+                addKingFahdFountain(&parts, ring, horizon: horizon(track, look))
+                continue
             default: break
             }
             let pick = Int(random.next() * Double(palette))
@@ -336,10 +367,11 @@ nonisolated enum SceneryGeometry {
                     parts[.facade(pick)].walls(ring, bottom: Float(b.base), top: top)
                 }
                 if domes.contains(index) {
-                    addDome(&parts, ring, top: top)
+                    if case .mexico = look.landmarks { addSmoothDome(&parts, ring, top: top) } else { addDome(&parts, ring, top: top) }
                 } else {
                     let slab = b.height <= 20 && look.flatRoofs > 0 && roofs.next() < look.flatRoofs
                     parts[slab ? .roofSlab : b.height > 20 ? .roofFlat : .roofTiles].polygon(ring, y: top)
+                    if slab, case .mexico = look.landmarks { addWaterTank(&parts, ring, top: top, &tanks) }
                 }
             }
         }
@@ -649,7 +681,7 @@ nonisolated enum SceneryGeometry {
         _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ city: [TownBuilding], _ look: CircuitLook,
         _ ground: (Vec2) -> Double, _ keepClear: [Circle]
     ) {
-        let blocked = city.map(\.points) + (scenery.sea ?? [])
+        let blocked = city.map(\.points) + (scenery.sea ?? []) + (scenery.stadiums ?? [])
         let blockedBounds = blocked.map(polygonBounds)
         func free(_ p: Vec2) -> Bool {
             !blocked.indices.contains { i in
@@ -664,11 +696,12 @@ nonisolated enum SceneryGeometry {
             spots += scatter(track, count: count, area: b, seed: 101 + i, margin: 8, spacing: 9, avoid: keepClear, inside: wood)
         }
         spots = Array(spots.prefix(2400))
+        let inWoods = spots.count
         if look.parkTrees > 0 {
             spots += scatter(track, count: look.parkTrees, area: trackBounds(track, margin: 350), seed: 7, margin: 8, spacing: 24, avoid: keepClear)
         }
         var random = SceneryRandom(5)
-        for spot in spots where free(spot) {
+        for (i, spot) in spots.enumerated() where free(spot) {
             let size = Float(0.8 + random.next() * 0.5)
             let y = Float(ground(spot))
             let turn = Float(random.next() * 6.28)
@@ -683,10 +716,30 @@ nonisolated enum SceneryGeometry {
                 parts[.treeCrown].prism(placed(base + SIMD3(0, 3.5 * size, 0), yaw: turn), sides: 8, bottom: 3.2 * size, top: 1.2 * size, height: 5.5 * size)
             case .real:
                 addRealTree(&parts, base, &random)
+            case .mexico:
+                addMexicoTree(&parts, base, &random, palms: i >= inWoods)
+            case .datePalms:
+                addRealPalm(&parts, base, &random)
             }
+        }
+        if case .mexico = look.trees {
+            // A line of trees behind the walls too, wherever the ground is free.
+            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
+            var wallRandom = SceneryRandom(17)
+            for spot in behind {
+                addMexicoTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, palms: false)
+            }
+            return
         }
         // Palms along the promenades.
         var palmRandom = SceneryRandom(13)
+        if case .datePalms = look.trees {
+            // Only the palms the layout plants (Jeddah's rows along the Corniche).
+            for spot in scenery.palms ?? [] {
+                addRealPalm(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &palmRandom)
+            }
+            return
+        }
         if case .real = look.trees {
             // Lifelike ones, and a line of trees behind the walls wherever the ground is free.
             for spot in scenery.palms ?? [] {

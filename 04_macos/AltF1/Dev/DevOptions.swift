@@ -21,6 +21,7 @@
     ///   frame `ALTF1_DAMAGE_AT` on (default 0; later, the parts that break off fly away).
     /// - `ALTF1_SAFETY_CAR=<m>`: the safety car drawn that far ahead of the followed car, its light
     ///   bar flashing (R.3: to see it without an online race).
+    /// - `ALTF1_QUALITY=high|balanced`: that graphics quality, whatever the start menu's (Q).
     /// - `ALTF1_YELLOW_FLAG=<m>`: a crash into the right-hand wall that far ahead of the player's
     ///   start: its debris and the yellow flag's post (R.2: to see them without a Grand Prix).
     ///
@@ -73,6 +74,7 @@
             return (parts[0], parts[1], mode, parts[3])
         }
         static var autopilot: Bool { env["ALTF1_AUTOPILOT"] == "1" }
+        static var quality: GraphicsQuality? { env["ALTF1_QUALITY"].flatMap(GraphicsQuality.init) }
         /// `ALTF1_SAFETY_CAR`'s distance ahead of the followed car (m); nil: none.
         static var safetyCarAhead: Double? { env["ALTF1_SAFETY_CAR"].flatMap(Double.init) }
         /// `ALTF1_YELLOW_FLAG`'s crash on `track`, `ahead` m from `start` along the lap; nil: none.

@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import simd
 
@@ -98,6 +99,66 @@ nonisolated enum SceneryTextures {
     }
 
     /// Stone paving (Monaco's streets and squares): rectangular slabs, joints, worn grey-beige.
+    /// Lusail's painted run-off (after the owner's photo), once across (s: the road's edge → the
+    /// barrier, 20 m) by 20 m along (t): Qatar's maroon by the kerb, an orange line, a band of Sadu
+    /// diamonds (blue, green, purple, red, turquoise, a smaller one inside each) on pale
+    /// sand-coloured paint, that paint out to the barrier; the asphalt's grain and wear through it.
+    /// No lettering, no sponsor.
+    static func lusailRunoff(size: Int = 1024) -> SurfaceMaps {
+        let colors: [SIMD3<Float>] = [
+            SIMD3(0.18, 0.37, 0.69), SIMD3(0.23, 0.65, 0.33), SIMD3(0.42, 0.25, 0.63), SIMD3(0.75, 0.22, 0.17),
+            SIMD3(0.22, 0.71, 0.78),
+        ]
+        let maroon = SIMD3<Float>(0.40, 0.06, 0.19)
+        let orange = SIMD3<Float>(0.91, 0.41, 0.16)
+        let paint = SIMD3<Float>(0.74, 0.64, 0.49)
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 5, seed: 191) }
+        let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 8, octaves: 4, seed: 192) }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = (Float(x) + 0.5) / Float(size)
+            let t = (Float(y) + 0.5) / Float(size)
+            var c = s < 0.45 ? maroon : s < 0.475 ? orange : s < 0.5 ? maroon : paint
+            if s >= 0.5 && s < 0.78 {
+                // Three diamonds a repeat, tip to tip, a smaller one inside each, a thin pale rim.
+                let k = Int(t * 3)
+                let d = abs(s - 0.64) / 0.13 + abs(t * 3 - Float(k) - 0.5) / 0.5
+                if d < 1 { c = colors[(k * 2) % colors.count] }
+                if d < 0.5 { c = colors[(k * 2 + 3) % colors.count] }
+                if abs(d - 1) < 0.03 || abs(d - 0.5) < 0.03 { c = SIMD3(0.92, 0.9, 0.86) }
+            }
+            // The asphalt shows through where the paint is worn (the cars' lines, by the kerb).
+            let g = grain[y * size + x]
+            let worn = max(0, wear[y * size + x] - 0.62) * 2.5 * (s < 0.3 ? 1 : 0.4)
+            c = c * (0.9 + g * 0.16)
+            c = c + (SIMD3(0.22, 0.22, 0.23) - c) * min(0.6, worn)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.55 + grain[y * size + x] * 0.2) }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
+    }
+
+    /// The desert (Lusail): pale golden sand rippled by the wind, a few darker stones, soft and
+    /// matt. One repeat: 8 m.
+    static func sand(size: Int = 512) -> SurfaceMaps {
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 32, octaves: 5, seed: 181) }
+        let ripples = T.heightField(size) { s, t in
+            let wave = sin((t * 14 + T.fbm(s, t, period: 4, octaves: 2, seed: 182) * 1.5) * 2 * .pi)
+            return 0.5 + 0.5 * wave
+        }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let g = grain[y * size + x]
+            let r = ripples[y * size + x]
+            var c = SIMD3<Float>(0.84, 0.74, 0.55) * (0.9 + g * 0.18) * (0.96 + r * 0.06)
+            if T.hash(Int32(x / 3), Int32(y / 3), 183) > 0.995 { c *= 0.6 }
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.9 + grain[y * size + x] * 0.08) }
+        let height = T.heightField(size) { s, t in
+            T.fbm(s, t, period: 32, octaves: 5, seed: 181) * 0.6 + 0.4 * (0.5 + 0.5 * sin((t * 14 + T.fbm(s, t, period: 4, octaves: 2, seed: 182) * 1.5) * 2 * .pi))
+        }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.5, height))
+    }
+
     static func paving(size: Int = 512) -> SurfaceMaps {
         let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 32, octaves: 4, seed: 111) }
         let slab = T.heightField(size) { s, t in
@@ -172,6 +233,51 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 2, grain))
     }
 
+    /// A street circuit's concrete wall (Jeddah's): four 3 m blocks per repeat (u), its 1.15 m
+    /// height (v, top down). Joints between the blocks, a pale chamfer along the top, grime at the
+    /// foot, tyre rubber smeared low down; the blocks painted white, one with a green band, one
+    /// with a navy panel (sponsor-free).
+    static func streetBarrier(size: Int = 512) -> SurfaceMaps {
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 16, octaves: 5, seed: 171) }
+        @Sendable func joint(_ s: Float) -> Bool {
+            let u = (s * 4).truncatingRemainder(dividingBy: 1)
+            return u < 0.006 || u > 0.994
+        }
+        @Sendable func rubber(_ s: Float, _ t: Float) -> Float {
+            guard t > 0.5 && t < 0.86 else { return 0 }
+            let h = T.hash(Int32(s * 40), Int32(t * 60), 173)
+            return h > 0.82 ? (h - 0.82) / 0.18 : 0
+        }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = Float(x) / Float(size)
+            let t = Float(y) / Float(size)
+            let g = grain[y * size + x]
+            if joint(s) { return SIMD4(SIMD3(repeating: 0.22), 1) }
+            let block = Int(s * 4)
+            let u = (s * 4).truncatingRemainder(dividingBy: 1)
+            var c = SIMD3<Float>(repeating: 0.86)
+            if block == 1 && t > 0.15 && t < 0.55 { c = SIMD3(0.0, 0.42, 0.22) }
+            if block == 3 && t > 0.12 && t < 0.62 {
+                let border = u < 0.03 || u > 0.97 || t < 0.14 || t > 0.6
+                c = border ? SIMD3(repeating: 0.9) : SIMD3(0.08, 0.12, 0.26)
+            }
+            if t < 0.05 { c = SIMD3(repeating: 0.93) }
+            c *= 0.93 + (g - 0.5) * 0.14
+            if t > 0.88 { c *= 0.62 + (1 - t) * 1.5 }
+            c *= 1 - 0.55 * rubber(s, t)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in
+            let s = Float(x) / Float(size)
+            let t = Float(y) / Float(size)
+            return T.gray(joint(s) ? 0.95 : 0.62 + grain[y * size + x] * 0.15 + rubber(s, t) * 0.2)
+        }
+        let height = T.heightField(size) { s, t in
+            joint(s) ? 0 : (t < 0.05 ? 0.85 : 1) * (0.9 + T.fbm(s, t, period: 16, octaves: 5, seed: 171) * 0.1)
+        }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 2, height))
+    }
+
     /// A grandstand's seats full of spectators: rows of coloured shirts and faces.
     static func crowd(size: Int = 256) -> PixelImage {
         let shirts: [SIMD3<Float>] = [
@@ -189,6 +295,238 @@ nonisolated enum SceneryTextures {
             if ly < 9 && lx > 4 && lx < 11 { return SIMD4(0.88, 0.7, 0.55, 1) }  // a face
             if lx > 2 && lx < 14 && ly >= 9 { return SIMD4(shirt, 1) }
             return SIMD4(0.55, 0.12, 0.14, 1)
+        }
+    }
+
+    // MARK: Mexico City's stadiums
+
+    /// A stadium's seats full of fans, four rows per repeat (one row: the upper half its torsos
+    /// and heads, standing on the riser behind them; the lower half their laps on the tread and
+    /// the step's edge), 16 seats across: shirts and caps in `shirts`, an empty seat in `seat`
+    /// now and then, a waved flag (green, white and red) here and there.
+    static func seatedCrowd(seat: UInt32, shirts: [UInt32], size: Int = 512) -> PixelImage {
+        let seatColor = rgb(seat)
+        let tops = shirts.map(rgb)
+        let skins: [SIMD3<Float>] = [SIMD3(0.80, 0.60, 0.46), SIMD3(0.66, 0.47, 0.34), SIMD3(0.55, 0.38, 0.27), SIMD3(0.86, 0.68, 0.55)]
+        let trousers: [SIMD3<Float>] = [SIMD3(0.16, 0.22, 0.36), SIMD3(0.12, 0.12, 0.14), SIMD3(0.45, 0.40, 0.32), SIMD3(0.22, 0.30, 0.48)]
+        let concrete = SIMD3<Float>(0.52, 0.51, 0.49)
+        let cellW = size / 16
+        let cellH = size / 4
+        return PixelImage.render(size, size) { x, y in
+            let (col, row) = (Int32(x / cellW), Int32(y / cellH))
+            let lx = Float(x % cellW) / Float(cellW)
+            let ly = Float(y % cellH) / Float(cellH)
+            let h = T.hash(col, row, 91)
+            let shade = 0.85 + T.hash(col, row, 92) * 0.3
+            // An aisle every repeat: the stairs' concrete, a yellow nosing on each step.
+            if col == 0 && lx < 0.7 {
+                return ly > 0.5 && ly < 0.56 ? SIMD4(0.85, 0.72, 0.2, 1) : SIMD4(concrete * (ly < 0.5 ? 0.8 : 1), 1)
+            }
+            let empty = h < 0.08
+            if ly >= 0.5 {
+                // The tread: laps and knees, then the step's edge.
+                let t = (ly - 0.5) * 2
+                if t > 0.78 { return SIMD4(concrete * (t > 0.92 ? 0.7 : 1), 1) }
+                if empty { return SIMD4(seatColor * (0.9 - t * 0.2), 1) }
+                if abs(lx - 0.5) < 0.34 { return SIMD4(trousers[Int(T.hash(col, row, 93) * 4) % 4] * shade, 1) }
+                return SIMD4(seatColor * 0.55, 1)
+            }
+            // The riser: the seat's back in shadow, a person sitting in front of it.
+            let t = ly * 2
+            let back = SIMD4(seatColor * 0.45, 1)
+            if empty { return t > 0.45 ? SIMD4(seatColor * 0.8, 1) : back }
+            let flag = T.hash(col, row, 94) < 0.04
+            if flag && t < 0.3 {
+                // A flag held up: green, white and red.
+                return lx < 0.33 ? SIMD4(0.0, 0.41, 0.28, 1) : lx < 0.66 ? SIMD4(0.95, 0.95, 0.93, 1) : SIMD4(0.81, 0.07, 0.15, 1)
+            }
+            let skin = skins[Int(T.hash(col, row, 95) * 4) % 4]
+            let shirt = tops[Int(T.hash(col, row, 96) * Float(tops.count)) % tops.count] * shade
+            let headY: Float = 0.3
+            let d = simd_length(SIMD2((lx - 0.5) * 1.1, (t - headY) * 0.55))
+            if d < 0.14 {
+                // A cap (one in three, the shirt's colour) or dark hair on top.
+                if t < headY - 0.06 { return SIMD4(T.hash(col, row, 97) < 0.33 ? shirt : SIMD3(0.10, 0.08, 0.07), 1) }
+                return SIMD4(skin, 1)
+            }
+            if t > headY + 0.2 && abs(lx - 0.5) < 0.38 - max(0, 0.6 - t) * 0.4 { return SIMD4(shirt, 1) }
+            return back
+        }
+    }
+
+    /// White lettering as coverage (1 = ink), `width` × `height`, rows top first: `text` in a heavy
+    /// sans-serif `size` px tall, its baseline's left end at (`x`, `y` from the top).
+    static func lettering(_ text: String, width: Int, height: Int, size: CGFloat, x: CGFloat, y: CGFloat) -> [Float] {
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.setFillColor(gray: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.setFillColor(gray: 1, alpha: 1)
+        let font = CTFontCreateWithName("HelveticaNeue-CondensedBlack" as CFString, size, nil)
+        let attributes = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+        ] as [NSAttributedString.Key: Any]
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+        context.textPosition = CGPoint(x: x, y: CGFloat(height) - y)
+        CTLineDraw(line, context)
+        let bytes = context.data!.assumingMemoryBound(to: UInt8.self)
+        return (0..<(width * height)).map { Float(bytes[$0]) / 255 }
+    }
+
+    /// True inside a five-pointed star of outer radius `r` on (`cx`, `cy`).
+    private static func inStar(_ x: Float, _ y: Float, _ cx: Float, _ cy: Float, _ r: Float) -> Bool {
+        let (dx, dy) = (x - cx, y - cy)
+        let d = (dx * dx + dy * dy).squareRoot()
+        guard d < r else { return false }
+        // The star's edge between its tips (r) and its notches (0.38 r), by angle.
+        let a = atan2(dx, -dy)
+        let sector = (a / (2 * .pi / 5)).rounded() * (2 * .pi / 5)
+        let off = abs(a - sector) / (.pi / 5)
+        return d < r * (1 - off * (1 - 0.38)) / (1 + off * 0.35)
+    }
+
+    /// The Foro Sol's painted run-off, one repeat 48 m: green with the giant white word MÉXICO and a
+    /// red star (`blue` false); blue with white racing numbers, speed stripes and a red star.
+    static func paintedRunoff(blue: Bool, size: Int = 1024) -> PixelImage {
+        let ink = blue
+            ? lettering("00", width: size, height: size, size: CGFloat(size) * 0.34, x: CGFloat(size) * 0.3, y: CGFloat(size) * 0.62)
+            : lettering("MÉXICO", width: size, height: size, size: CGFloat(size) * 0.2, x: CGFloat(size) * 0.08, y: CGFloat(size) * 0.42)
+        let base: SIMD3<Float> = blue ? SIMD3(0.10, 0.27, 0.72) : SIMD3(0.12, 0.58, 0.24)
+        let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 32, octaves: 4, seed: 181) }
+        return PixelImage.render(size, size) { x, y in
+            let s = Float(x) / Float(size)
+            let t = Float(y) / Float(size)
+            let g = 0.92 + (wear[y * size + x] - 0.5) * 0.16
+            if inStar(s, t, blue ? 0.16 : 0.8, blue ? 0.78 : 0.75, 0.1) { return SIMD4(SIMD3(0.85, 0.1, 0.12) * g, 1) }
+            let stripe = blue && t > 0.5 && t < 0.53 && (s < 0.26 || s > 0.82)
+            let i = ink[y * size + x]
+            let white = SIMD3<Float>(0.95, 0.95, 0.93)
+            let c = base + (white - base) * max(i, stripe ? 1 : 0)
+            return SIMD4(c * g, 1)
+        }
+    }
+
+    /// A green band of boards (between the tiers, the roof's edge): dark green, a gold emblem and
+    /// gold lettering on each 14 m board.
+    static func greenFascia(width: Int = 1024, height: Int = 128) -> PixelImage {
+        let green = SIMD3<Float>(0.0, 0.30, 0.20)
+        let gold = SIMD3<Float>(0.86, 0.72, 0.36)
+        return PixelImage.render(width, height) { x, y in
+            let s = Float(x) / Float(width)
+            let t = Float(y) / Float(height)
+            if t < 0.05 || t > 0.95 { return SIMD4(0.05, 0.12, 0.09, 1) }
+            // Four boards a repeat, each an emblem above a word.
+            let local = (s * 4).truncatingRemainder(dividingBy: 1)
+            let (ex, ey) = ((local - 0.5) * 4, (t - 0.34) * 1)
+            if (ex * ex + ey * ey).squareRoot() < 0.12 && !(abs(ex) < 0.05 && ey > 0) { return SIMD4(gold, 1) }
+            if t > 0.58 && t < 0.78 && abs(local - 0.5) < 0.14 {
+                let glyph = Int((local - 0.36) / 0.28 * 5 * 3)
+                if glyph % 3 != 2 { return SIMD4(gold, 1) }
+            }
+            return SIMD4(green, 1)
+        }
+    }
+
+    /// Boards along a stand's front (the fascia): coloured panels with white lettering, 14 m a repeat.
+    static func fascia(width: Int = 1024, height: Int = 128) -> PixelImage {
+        let panels: [SIMD3<Float>] = [
+            SIMD3(0.05, 0.20, 0.45), SIMD3(0.80, 0.08, 0.10), SIMD3(0.08, 0.08, 0.09), SIMD3(0.0, 0.42, 0.30),
+            SIMD3(0.95, 0.55, 0.05), SIMD3(0.92, 0.92, 0.90), SIMD3(0.35, 0.10, 0.45),
+        ]
+        let count = 4
+        return PixelImage.render(width, height) { x, y in
+            let panel = x * count / width
+            let s = Float(x * count % width) / Float(width)
+            let t = Float(y) / Float(height)
+            let c = panels[Int(T.hash(Int32(panel), 0, 101) * Float(panels.count)) % panels.count]
+            if t < 0.06 || t > 0.94 || s < 0.006 { return SIMD4(0.12, 0.12, 0.13, 1) }
+            // Lettering: blocky words in the middle band, light on dark, dark on white.
+            let letters = c.x + c.y + c.z > 2.4 ? SIMD3<Float>(0.1, 0.12, 0.2) : SIMD3<Float>(0.96, 0.96, 0.96)
+            if t > 0.32 && t < 0.68 && s > 0.12 && s < 0.88 {
+                let glyph = Int((s - 0.12) / 0.76 * 22)
+                let inGlyph = ((s - 0.12) / 0.76 * 22).truncatingRemainder(dividingBy: 1)
+                let gap = T.hash(Int32(panel), Int32(glyph), 102) < 0.15
+                if !gap && inGlyph > 0.15 && inGlyph < 0.85 && T.hash(Int32(panel * 40 + glyph), Int32(t * 6), 103) > 0.25 {
+                    return SIMD4(letters, 1)
+                }
+            }
+            return SIMD4(c, 1)
+        }
+    }
+
+    /// A stadium's outer wall: weathered concrete between ribs every 6 m, a dark ramp opening and
+    /// a band per 6 m storey. One repeat: 6 m × 6 m.
+    static func stadiumFacade(size: Int = 256) -> SurfaceMaps {
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 16, octaves: 5, seed: 151) }
+        @Sendable func region(_ s: Float, _ t: Float) -> Int {
+            // 0 wall, 1 rib, 2 opening, 3 band
+            if s < 0.08 { return 1 }
+            if t > 0.9 { return 3 }
+            if s > 0.4 && s < 0.68 && t > 0.36 && t < 0.6 { return 2 }
+            return 0
+        }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = Float(x) / Float(size)
+            let t = Float(y) / Float(size)
+            let g = grain[y * size + x]
+            let c: Float
+            switch region(s, t) {
+            case 1: c = 0.66
+            case 2: c = 0.22
+            case 3: c = 0.5
+            default: c = 0.58 + (g - 0.5) * 0.18 - (t > 0.62 && t < 0.7 ? 0.08 : 0)
+            }
+            return SIMD4(SIMD3(c, c * 0.99, c * 0.96), 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.85 + grain[y * size + x] * 0.1) }
+        let height = T.heightField(size) { s, t in
+            switch region(s, t) {
+            case 1: return 0.95
+            case 2: return 0.0
+            case 3: return 0.75
+            default: return 0.6 + T.fbm(s, t, period: 32, octaves: 2, seed: 152) * 0.1
+            }
+        }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 3, height))
+    }
+
+    /// A baseball field's mown turf: light and dark stripes (two per repeat), the blades' grain.
+    static func mownGrass(size: Int = 512) -> SurfaceMaps {
+        let blades = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 3, seed: 161) }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = Float(x) / Float(size)
+            let stripe: Float = s < 0.5 ? 1.12 : 0.88
+            let c = SIMD3<Float>(0.15, 0.32, 0.07) * (stripe + (blades[y * size + x] - 0.5) * 0.25)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.8 + blades[y * size + x] * 0.12) }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 2, blades))
+    }
+
+    /// A giant screen's picture (it glows): a race on screen, the timing tower down its left side.
+    static func ledScreen(width: Int = 512, height: Int = 288) -> PixelImage {
+        PixelImage.render(width, height) { x, y in
+            let s = Float(x) / Float(width)
+            let t = Float(y) / Float(height)
+            // The LEDs' grid.
+            if x % 4 == 0 || y % 4 == 0 { return SIMD4(0.02, 0.02, 0.03, 1) }
+            if s < 0.2 {
+                // Timing tower: ten rows, team colours down the edge.
+                let row = Int(t * 12)
+                if row == 0 { return SIMD4(0.85, 0.05, 0.1, 1) }
+                if row > 10 { return SIMD4(0.05, 0.05, 0.08, 1) }
+                if s < 0.025 { return SIMD4(SIMD3(T.hash(Int32(row), 1, 171), T.hash(Int32(row), 2, 171), T.hash(Int32(row), 3, 171)), 1) }
+                let text = (s > 0.05 && s < 0.17) && Int(t * 120) % 10 > 2 && T.hash(Int32(s * 40), Int32(row), 172) > 0.3
+                return text ? SIMD4(0.92, 0.92, 0.92, 1) : SIMD4(0.08, 0.08, 0.11, 1)
+            }
+            // The picture: sky, grandstands, track, a red car.
+            if t < 0.35 { return SIMD4(SIMD3(0.45, 0.65, 0.9) * (0.8 + t), 1) }
+            if t < 0.55 { return SIMD4(SIMD3(0.5, 0.4, 0.4) * (0.7 + T.hash(Int32(s * 60), Int32(t * 30), 173) * 0.5), 1) }
+            let car = abs(s - 0.6) < 0.09 && t > 0.68 && t < 0.8
+            if car { return SIMD4(0.85, 0.05, 0.05, 1) }
+            return t < 0.62 ? SIMD4(0.25, 0.5, 0.2, 1) : SIMD4(0.35, 0.35, 0.37, 1)
         }
     }
 

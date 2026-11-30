@@ -79,8 +79,11 @@ frame (`DriveSession.advance` → interpolated `CarPose` → car, camera, sun).
   albedo (sRGB values: real asphalt ≈ 0.3), roughness and a normal map, sampled trilinear with 16×
   anisotropy. No image files.
 - **Light**: an equirectangular sky (gradient, clouds, the sun's disc) is both the skybox and the
-  environment light; a directional sun (`ProceduralTextures.sunDirection`) with shadows follows the
-  car (`.fixed` orthographic projection, 60 m across: the `.automatic` one cast none);
+  environment light; a directional sun (`ProceduralTextures.sunDirection`) casts real shadows
+  everywhere in view (owner 2026-11-29: no more patch of shadows following the car): `.automatic`
+  projection out to 300 m from the camera, four cascades (macOS 27, sharper near the camera), and
+  the grass plane to the horizon casts none (the shadows fit their casters: 6 km of ground left
+  them a blur, which is why the old `.fixed` 60 m patch round the car had been used);
   `ToneMappingComponent` on macOS 27. Bloom (`BloomComponent`) left out: it drew ghost blobs.
 - **Geometry**: `TrackMesh` follows the web's `TrackView.ts` (same layers and heights above the
   road) from the same compiled `Track`; every quad is wound counter-clockwise round its own normal
@@ -97,6 +100,19 @@ frame (`DriveSession.advance` → interpolated `CarPose` → car, camera, sun).
 
 Elevated circuits (Monaco, São Paulo) drive on their heights; their land comes with the scenery
 (X.5), so until then the ground is a flat plane below the lowest road.
+
+## Performance (Q, owner 2026-11-30: the Mac runs hot)
+
+Two shared schemes: **AltF1** (Debug: the app unoptimised, LLDB attached, Xcode's Metal API
+validation and GPU frame capture on by default; `DevOptions` work) for development, and
+**AltF1 Play** (Release, no debugger, Metal API validation and GPU frame capture off) to play.
+Measured with Activity Monitor's GPU History and
+`sudo powermetrics --samplers gpu_power,cpu_power -i 1000` on the same lap.
+
+What still costs the most in any build (the next steps, Q.1–Q.4 in the roadmap): the frame is
+drawn at the display's rate (120 Hz on ProMotion) at full Retina resolution, the sun's shadows in
+four cascades out to 300 m, and the minimap (`TimelineView(.animation)`) and the Liquid Glass
+panels redrawn every frame.
 
 ## HUD and Time trial (X.3)
 
@@ -179,7 +195,8 @@ an elevated circuit, settled under the road; `Triangulate`: ear clipping fast en
 Bay's 3 000-point water), built off the main thread by `SceneryGeometry` into one mesh per
 material (`SceneryParts`), drawn with `SceneryMaterials` (PBR facades, glass, Belle Époque stone,
 paving, water that mirrors the sky, planks, concrete, crowds) and `CircuitSceneryBuilder`. Walls take
-their style by place (concrete by stands and pits, tyres by gravel, the circuit's barrier).
+their style by place (concrete by stands and pits, tyres by gravel, the circuit's barrier); a street
+circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 - **Monaco** (X.5a): the town on the real land (EU-DEM), 301 buildings at their real heights in
   Riviera pastels, glass towers, the Casino (copper mansard, towers) and the Sainte-Dévote chapel,
@@ -220,6 +237,66 @@ their style by place (concrete by stands and pits, tyres by gravel, the circuit'
   the red light over the nose); round the car's spot 18 mechanics (three per wheel, two jacks, two
   steadying the car, two at the front wing), static, in the box's team kit (boxes 0–4: `Teams.all`
   order as `teamBoxes`; the player's and the spare boxes neutral, online too). Visual only.
+
+- **Mexico City** (X.5e, 2026-11-29; owner: "as realistic as possible, with the trees, and take
+  particular care over the stadium"): `MexicoScenery.swift` (`CircuitLook.Landmarks.mexico`).
+  **The Foro Sol** (OSM outline, `CircuitScenery.stadiums`, straightened: Douglas–Peucker 9 m):
+  `bowlPieces` (the web's) where they fit beside the track and clear of stands and pits, joined into
+  runs and lofted as one stand each (mitred at the joints): a 2.4 m wall of boards, a lower tier of
+  15 rows, a concourse, a fascia of boards, an upper tier of 13 rows, the parapet, the outer facade
+  (concrete, ribs, ramp openings), the ends closed. Every row's riser shows the seated fans' torsos,
+  its tread their laps (`SceneryTextures.seatedCrowd`: four rows a repeat, Red Bull navy, Mexico's
+  colours, Ferrari red…, a waved flag here and there, empty orange seats). 50 m floodlight masts
+  every 80 m behind the stands, two giant screens on the longest runs' rims, mown turf in stripes
+  wherever the field is clear of the road. **The GP's own build**: a 24-row grandstand on
+  scaffolding (white canopy) inside the hairpin before turn 13, the podium (stage, three steps,
+  a 16 × 9 m screen on trusses) between the track and the old stands, facing them (spots in
+  `MexicoScenery`, checked against the track). A run with the track close behind it (the last
+  corner, along the stadium's west side) is turned round to face the track: no stand shows its
+  back to the road. **After the owner's photo** (the stadium from the stands): the main stand (the
+  longest run) under a cantilevered steel roof (rust-brown underneath, trusses, columns behind),
+  green bands of boards between the tiers and along the roof's edge, the hospitality's white
+  parasols and tables on the turf in front of it, the run-off within 24 m of the road painted
+  asphalt (green on one side, blue on the other, the giant word MÉXICO, racing numbers, red stars;
+  `SceneryTextures.paintedRunoff`, no real sponsor), aisles in the crowd, a screen tower by the
+  GP's grandstand. **The ballpark** (Alfredo Harp Helú): one tier of
+  18 rows, red seats (the Diablos Rojos), its white folded-plate roof on columns. **Trees**
+  (`CircuitLook.Trees.mexico`, `Trees.swift`): Mexican ash (half), eucalyptus (tall, pale trunk,
+  drooping grey-green leaves), Mexican cypress (dark cones) and, in the open, fan palms (skirt of
+  dead fronds); 17 woods, 900 in the open, two rows behind the walls (`wallTreeSpots`); none in the
+  stadiums. **Town**: Mexico City's colours (whitewash, ochre, terracotta, Mexican pink and blue),
+  85 % flat concrete roofs, six in ten with a black water tank; the Palacio de los Deportes' and
+  the velodrome's smooth copper domes; the park's lakes. **Horizon** (the web's
+  `valleyOfMexico`, farther): Popocatépetl (crater, gullies) and Iztaccíhuatl's three summits,
+  snow-capped, 4.1–4.3 km to the south-east by compass, hazy ridges round the rest of the valley.
+- **Jeddah** (X.5f, 2026-11-29; owner: "as realistic as possible, with walls instead of guard
+  rails, as in reality"): `JeddahScenery.swift` (`CircuitLook.Landmarks.jeddah`), a night race
+  (Singapore's sky and floodlights). **The walls**: `WallStyle.streetWall` all round the lap, by
+  the stands, the pits and the gravel too (`TrackMesh.addStreetWall`): solid concrete blocks 1.15 m
+  high and 0.6 m deep (face on the physics wall, top, back), `SceneryTextures.streetBarrier`: four
+  3 m blocks a repeat, joints, a pale chamfer, grime at the foot, tyre rubber, painted white, one
+  with a green band, one with a navy panel (no sponsor); lit a little by their own colours (the
+  floodlights); a debris fence above to 4.2 m, its top leaning 0.5 m towards the track, a steel
+  post every 3 m. No other circuit uses the style. **Trees**: `CircuitLook.Trees.datePalms`,
+  lifelike date palms only where the layout plants them (the Corniche's rows, `palmRows`).
+  **Horizon**: the camera's far plane at 9 km (`CircuitLook.farPlane`; 5 km elsewhere) and
+  `SceneryGeometry.Horizon` (the web's `onHorizon`): the Jeddah Tower (three tapering wings, dark
+  glass lit floor by floor, its unclad top floors and core floodlit, three yellow tower cranes, red
+  aviation lights drawn 10 m wide so they shine from afar, work lights) to the north and King
+  Fahd's Fountain (a glowing jet, its translucent crown, veil and spray) to the south, both pulled
+  in to the horizon and scaled with it. The town (OSM's towers along the shore, lit window by
+  window, among them the 432 m Diamond Tower and the Sail Tower), the Red Sea, the lagoon and the
+  Yacht Club's marina with its yachts are the town circuit's layers.
+- **Lusail** (X.5g, 2026-11-29; owner: "very realistic, no guard rails: in Qatar there are no walls,
+  the track is open"): no `JeddahScenery`-like file needed; `CircuitLook` "lusail": a night race,
+  the desert's sand as the ground (`GroundKind.sand`, `SceneryTextures.sand`: golden, wind
+  ripples, stones; its night tint warm), the wide run-offs (20 m) painted as the real one's (after the
+  owner's photo: maroon by the kerbs, an orange line, Sadu diamonds on pale paint, the asphalt's
+  grain and wear through it; `SceneryTextures.lusailRunoff`) drawn once across as their own strip
+  on the flat track (`CircuitLook.paintedRunoff` → `TrackMesh.build(runoffPaint:)`),
+  the far barrier a low tyre wall (concrete by the stands and the pits), lifelike date palms
+  scattered round the complex (`Trees.datePalms` with `parkTrees` 160), the complex's buildings lit
+  window by window, the stands.
 
 ## Online (X.7)
 
@@ -319,6 +396,7 @@ and X.7d the online Grand Prix done, awaiting the owner's test with friends. How
 
 `Render/Rain.swift`, only where it may rain (São Paulo), following the simulation's wetness live
 (`RaceSession.wetness`):
+
 - **Falling rain**: RealityKit particles (`ParticleEmitterComponent`, from its rain preset) in two
   layers carried with the camera (ahead of it by its speed): fine streaks close by, all falling the
   same height so each dies on the road and throws a splash (particles spawned at its death), and a
@@ -421,5 +499,6 @@ node --import ./01_tools/resolveTs.ts 01_tools/swiftExport/export.ts   # circuit
 node --import ./01_tools/resolveTs.ts 01_tools/swiftExport/fixtures.ts # parity fixtures
 cd 04_macos/AltF1Core && swift test                                    # the model's tests
 xcodebuild -project 04_macos/AltF1.xcodeproj -scheme AltF1 build       # the app
+xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 Play" build # the app, Release (to play)
 open 04_macos/AltF1.xcodeproj                                          # Xcode: ⌘R runs it
 ```

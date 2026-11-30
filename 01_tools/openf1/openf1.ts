@@ -29,10 +29,14 @@ export interface RawPoleLap {
 
 /** What fetch.ts saves from OpenStreetMap (`data/<id>.osm.json`): the circuit's road centreline. */
 export interface RawOsmCircuit {
-  readonly relation: number;
+  /** The type=circuit relation; absent when the circuit's ways were fetched by id (`osmWays`). */
+  readonly relation?: number;
   readonly name: string;
   readonly attribution: string;
-  /** The relation's ways except pit lane and penalty loops, each as [lat, lon] points. */
+  /**
+   * The relation's ways except pit lane and penalty loops (or the `osmWays` track ways), each as
+   * [lat, lon] points.
+   */
   readonly ways: readonly (readonly (readonly [number, number])[])[];
 }
 

@@ -104,7 +104,8 @@ every real circuit:
 - **Props**: the stands, pit buildings, pit lane and old raceways (if any); trees dense in the real
   woods (≤ 400 per wood, 2400 in all) and sparse in the open (500), kept off all of them.
 - **Walls**: `concrete` by the stands and the pit lane (15 m past each end), `tyres` where the
-  run-off is gravel, the look's `barrier` everywhere else (`armco` by default).
+  run-off is gravel, the look's `barrier` everywhere else (`armco` by default; Jeddah's
+  `concrete`: concrete walls all round the lap, as the real one, beside the gravel too).
 - **Town** layers when the layout has them (see below); the look can turn the trees in the open
   off (`parkTrees`).
 
@@ -336,3 +337,37 @@ sea drawn from its coastline. Its landmarks (f.2): the Flame Towers on the hill 
 and the Carpet Museum on the boulevard; the old town's walls (Icherisheher) along the castle
 section, from turn 8 up the climb, with battlements and round towers. Not drawn: the Baku Eye
 (the boulevard's Ferris wheel is not in OSM).
+
+## Jeddah theme (`themes/jeddah.ts`, step 2.4g)
+
+A night race (the night look above) on the Corniche: a deep navy sky with stars, floodlights every
+30 m, the Corniche's pale paving darkened by the night, red/white kerbs; **concrete walls with
+catch fences all round the lap** (`barrier: 'concrete'`, beside the gravel too: the real circuit
+has no guard rails). From OSM (`jeddahLayout.ts`, generated): its four grandstands (the main one,
+270 m, along the start straight), the real pit lane (on the left) and its garages along the
+straight, the towers along the shore within 600 m (among them the 432 m Diamond Tower, under
+construction, and the 264 m Sail Tower), the Red Sea, the lagoon inside the loop and the Yacht
+Club's marina with its yachts moored at its piers; the Corniche's palms in rows on both sides of
+the lap (`palmRows`: OSM maps no trees there). On the horizon (g.2), both fetched by their OSM id
+(`osmWay`, `osmNode`: OSM names them in Arabic): the **Jeddah Tower**, 10 km to the north, as high
+as OSM has it while it is built (376 m: three tapering wings, dark glass lit floor by floor, the
+unclad top floors floodlit, three cranes) and **King Fahd's Fountain**, 13 km to the south in the
+sea (its jet 312 m: a column, its crown, a veil drifting downwind, spray). Both lie beyond the
+camera's far plane: `onHorizon` pulls each in to a circle inside it (`viewDistance` 8000 for
+Jeddah, the stars' dome), scaled with it, so that it stands in its real direction and looks as tall
+as the real one from the track (~2°). Their lights (the tower's red aviation and white work lights,
+the lit jet) are points a few pixels wide whatever their distance, as the stars.
+
+## Lusail theme (`themes/lusail.ts`, step 2.4h)
+
+A night race in the desert (the night look above, floodlights every 30 m), **an open circuit**
+(owner's choice): no guard rails by the track, wide run-offs (20 m) **painted as the real one's**
+(after the owner's aerial photo: Qatar's maroon by the kerbs, an orange line, a band of Sadu
+diamonds in blue, green, purple, red and turquoise, each with a smaller one inside, on pale
+sand-coloured paint out to the barrier; no lettering, no sponsor): `TrackTheme.runoff`, a new option
+(`painted`: its texture once across the run-off, from the road's edge to the barrier, repeating
+every 20 m along), `createLusailRunoffTexture`, drawn as its own strip beside the road; the run-off
+still drives as grass (the physics unchanged); the desert's sand beyond (`createSandTexture`), the barrier far out a low tyre wall (`barrier: 'tyres'`; concrete by
+the stands and the pits), date palms scattered round the complex (`createPalms`, 160), the
+complex's buildings from OSM within 400 m lit window by window, OSM's main grandstand and the F1's
+stands at turns 1, 6, 10 and 16 placed by hand (`lusailLayout.ts`, generated).

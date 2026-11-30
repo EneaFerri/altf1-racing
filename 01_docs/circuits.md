@@ -1,6 +1,6 @@
 # Real circuits
 
-Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e) and Baku (2.4f) are the real circuits, built from open data by the
+Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g) and Lusail (2.4h) are the real circuits, built from open data by the
 tool in `01_tools/openf1/` (how to run it: its [README](../01_tools/openf1/README.md)). Owner's
 rules: **shape** faithful to the real track (the PNGs in `03_F1Circuits/` are the visual
 reference), **real widths** (Monza wide, Monaco narrow, varying along the lap), and **lap times
@@ -33,6 +33,9 @@ and speed from OpenF1**.
 
 1. `fetch`: the pole lap of the qualifying (OpenF1) and the circuit's OSM relation, saved in
    `01_tools/openf1/data/<id>.openf1.json` / `<id>.osm.json` (committed, rebuilds work offline).
+   Where OSM groups the circuit in no `type=circuit` relation (Jeddah), `osmWays` lists its own
+   ways by id instead: the lap's (the F1 layout only, not the other series' variants) and the pit
+   lane's; `fetch` and `scenery` read them as they would the relation's members.
 2. `profile` → `data/<id>.json`, real metres: the lap resampled every 5 m; the OSM ways registered
    onto it (iterative closest point) and each lap point moved onto the nearest OSM segment (within
    15 m); the lap's speed, its corners (speed minima) and the sector starts (where the car was at
@@ -90,9 +93,11 @@ the real one (4.4–6.5): overtaking stays as hard as in reality.
 | Las Vegas   | 6154 m      | 0.945  | 5.81 km     | 10–15          | 14–21          | 3 m     |
 | São Paulo   | 4288 m      | 1.048  | 4.49 km     | 10.6–16.3      | 14.8–22.8      | 10 m    |
 | Baku        | 5946 m      | 0.9517 | 5.65 km     | 7.6–15         | 9.1–18         | 3 m     |
+| Jeddah      | 6153 m      | 0.8997 | 5.58 km     | 12–15          | 14.4–18        | 3 m     |
+| Lusail      | 5408 m      | 0.9155 | 5.02 km     | 12–15          | 16.8–21        | 20 m    |
 
 Real lengths are the OSM centreline's (official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
-Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m).
+Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m).
 
 ### Widths (published, then per section)
 
@@ -130,6 +135,15 @@ within that range unless marked with their own source there.
   (the boulevard, start straight and the run to the line) and Azadliq Avenue, 12–13 m at turns 1–3
   and 16, 10–11 m through turns 4–7 and at the top of the old town, 8 m up the old town's climb
   (turns 9–10).
+- **Jeddah**: nothing published, no asphalt areas in OSM and no public roads' lanes to count (a
+  purpose-built street circuit). Estimated within 12–15 m: 12 m, the FIA's minimum for a new
+  Grade 1 circuit (Appendix O), through the turn 1–2 chicane, the esses (turns 4–12), along the
+  Corniche (turns 14–21, the turn 15–16 chicane included) and in turns 23–27; 13 m at the banked
+  turn 13; 14 m braking for turns 1–2; 15 m on the start straight and in the fast esses of turns
+  22–23 (where at 12 m the Hard and Medium bots put a wheel on the grass). Owner (2026-11-29):
+  the chicanes and the last corner as narrow as the minimum, to make them tricky.
+- **Lusail**: 12 m all round (motogp.com's circuit specs); the start straight estimated wider,
+  15 m (the grid), 14 m braking for turn 1.
 
 ### Monza (`layouts/monza.ts`, step 9b)
 
@@ -348,13 +362,84 @@ S3 is 12% slow: the 2.2 km flat-out run along the boulevard to the line (our car
 km/h, an F1 at ~350); the old town's corners in S1 and S2 win it back. The test's sector tolerance
 is 13% for this circuit, as São Paulo's.
 
+### Jeddah (`layouts/jeddah.ts`, step 2.4g)
+
+Shape from OSM's own ways (no `type=circuit` relation maps the circuit: `osmWays`, the F1 layout's
+nine ways, not the Formula E and WTCR variants nor the karting track); target: the 2025 pole,
+1:27.294 (car #1, OpenF1 session 10018). Anticlockwise, flat (the Corniche, at the sea's level; the
+banking of turn 13 is not modelled); `lineDirection` 215 (the owner's image: the start straight
+runs down-left, away from the loop of turns 27–1). Real widths × 1.2 (owner's choice, as Baku and
+Singapore). Run-off 3 m (a street circuit). The pit lane on the left of the start straight (811
+m, 80 km/h), taken 3 m further out than OSM draws it (`pitLaneOutset`: where OSM's line steps
+towards the track it came within the lane's wall) and joined at the edge; it rejoins inside turns
+1–2. The garages
+only along the start straight (`pitGarages`: round the lane's exit they stood against turn 1).
+**Corners you must brake for** (owner, 2026-11-29: "I can do the whole lap without braking"):
+OSM's smooth line let every corner be taken flat out. Rebuilt with `sharpCorners`: the turn 1–2
+chicane and the last corner (turn 27) as tight as the walls allow, turn 4 a little (`radius` 30 m:
+a new option of `sharpCorners`, the arc wider than the tightest), the turn 15–16 chicane in
+between (radius 22 m); turn 1's apex 13 m before OSM's, so that the pit lane's exit stays clear of
+its wall. The Hard bot now brakes to ~79 km/h at turns 1–2 (real 88), ~194 at turn 4 (184), ~132
+at turns 15–16 (198) and ~69 at turn 27 (107). A driver who never brakes now hits the wall head on
+at turns 1–2 (~48 m/s into it) and 27 (~60 m/s) and hard at turns 15–16 (~20 m/s): in the Grand
+Prix that wrecks the car (damage from 8 m/s). In Test and Time trial the walls stay the game's
+forgiving ones (they take away only the speed into them): such a lap is no slower
+([collisions.md](collisions.md)). The game's limits moved 62 stations, round the new corners.
+Scenery (g.2): the Corniche's palms in rows both sides of the
+lap (`palmRows`, OSM maps no trees there); the Jeddah Tower and King Fahd's Fountain fetched by
+their OSM id (`osmWay`, `osmNode`), drawn on the horizon ([themes.md](themes.md#jeddah-theme-themesjeddahts-step-24g)).
+
+| Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
+| --------- | ------ | ----- | ----- | ----- | ----- | --- |
+| Real pole | 87.29  | 31.51 | 27.76 | 28.03 |       |     |
+| Hard      | 87.38  | 31.37 | 28.23 | 27.78 | 0     | 0   |
+| Medium    | 88.98  | 31.92 | 28.77 | 28.30 | 0     | 0   |
+| Easy      | 104.77 | 39.30 | 33.42 | 32.05 | 0     | 0   |
+
+Every sector within 2% of the pole's since the corners must be braked for (before: S1 4.6% slow,
+the start straight at over 300 km/h in reality, won back in the Corniche's kinks taken flat out).
+
+### Lusail (`layouts/lusail.ts`, step 2.4h)
+
+Shape from OSM's own ways (`osmWays`: its relation, 21297662, holds the pit lane and MotoGP's long
+lap penalty loop as track ways without roles; the F1 lap's two ways, the F1 pit entry and the pit
+lane); target: the 2025 pole, 1:19.387 (car #81, OpenF1 session 9846). Clockwise, flat (4 m of
+height difference: not modelled); `lineDirection` 180 (the owner's image). Real widths × 1.4 (the
+default, owner's choice). **An open circuit** (owner, 2026-11-29: "in Qatar there are no walls, the
+track is open"): run-off 20 m (Monza and Barcelona 10, street circuits 3), the barrier far out
+([themes.md](themes.md#lusail-theme-themeslusailts-step-24h)).
+
+**Corners at the real speeds** (owner, 2026-11-29, with the 2026 qualifying's telemetry: "we must
+take the corners at the same speed; now I lap with the throttle always down, never braking"): the
+OSM line let a driver who never brakes lap faster than the braking Hard bot (79.27 s vs 79.55 s).
+Our car corners far harder than an F1, so each slow corner is rebuilt tighter than the real one
+(`sharpCorners` with a `radius`: the Hard bot ~4.6 km/h per metre of it), the longest (turns 1, 6, 7) as two arcs so that their legs stay within the real corner; and so that the 20 m run-off doesn't
+forbid such radii, its run-off narrows on each corner's inside (`narrowInsideRunoff`, a new option
+of the track model: [track.md](track.md#an-open-circuits-inside-run-off-trackdefinitionnarrowinsiderunoff-step-24h)).
+The Hard bot's minimum speeds vs the pole's: turn 1 180 (175), 2 184 (189), 4 212 (222), 6 94 (99),
+7 151–161 (154), 10 157 (159), 16 169 (174) km/h. A driver who never brakes now laps in 89.0 s
+(+9.7 s): into the gravel at turns 1, 10 and 16, stopped at turn 6. Scale 0.9155. The pit lane on
+the right (1028 m, 80 km/h), joined at the edge, 5 m further out than OSM draws it, smoothed 24
+times (its entry rounds turn 16's inside), the boxes by the line and the limiter round them
+(`pitBoxesAtLine`: its ends cross the far wall's line). Scenery: OSM's main grandstand, four by hand
+at turns 1, 6, 10 and 16, the complex's buildings within 400 m (`surroundings`).
+
+| Lap (s)   | Lap   | S1    | S2    | S3    | Walls | Off |
+| --------- | ----- | ----- | ----- | ----- | ----- | --- |
+| Real pole | 79.39 | 29.21 | 26.92 | 23.26 |       |     |
+| Hard      | 79.35 | 28.85 | 26.28 | 24.22 | 0     | 0   |
+| Medium    | 80.90 | 29.42 | 26.77 | 24.72 | 0     | 0   |
+| Easy      | 96.43 | 34.73 | 32.93 | 28.77 | 0     | 0   |
+
+Every sector within 5% of the pole's (before the corners were tightened: S2 7% fast, S3 7% slow).
+
 ## Adding a circuit
 
 One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is offered in every mode:
 
 1. The owner's PNG in `03_F1Circuits/` (shape and orientation).
 2. An entry in `CIRCUITS` (`01_tools/openf1/circuits.ts`): OpenF1 qualifying session
-   (`sessions?year=2025&country_name=…`; another year: `year`), the OSM `type=circuit` relation of the GP layout, widths
+   (`sessions?year=2025&country_name=…`; another year: `year`), the OSM `type=circuit` relation of the GP layout (none: its ways, `osmWays`), widths
    (published, else measured as Mexico City's), the width factor the owner chose, run-off,
    `lineDirection` from the PNG; sharp corners, stadiums, hand-placed grandstands, surroundings or
    town layers if it needs them; real heights with `elevation` (+ `dem: 'srtm30m'` outside Europe,

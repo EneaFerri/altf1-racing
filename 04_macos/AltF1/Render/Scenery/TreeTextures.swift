@@ -88,16 +88,25 @@ nonisolated enum TreeTextures {
     /// Plane-tree leaves: a 2 × 2 atlas of round clusters (fresh, deep, sunlit and blue-green),
     /// dense in the middle, ragged at the edge, the leaves on top lit, those underneath in shade.
     static func leaves(size: Int = 512) -> Foliage {
-        let tones: [SIMD3<Float>] = [
-            SIMD3(0.27, 0.42, 0.14), SIMD3(0.19, 0.33, 0.11), SIMD3(0.36, 0.46, 0.16), SIMD3(0.21, 0.37, 0.19),
-        ]
-        var canvas = Canvas(size, size, background: SIMD3(0.24, 0.38, 0.14))
-        var random = SceneryRandom(41)
+        clusters(
+            size: size,
+            tones: [SIMD3(0.27, 0.42, 0.14), SIMD3(0.19, 0.33, 0.11), SIMD3(0.36, 0.46, 0.16), SIMD3(0.21, 0.37, 0.19)],
+            background: SIMD3(0.24, 0.38, 0.14), seed: 41, count: 300, length: (10, 6), breadth: (6, 3))
+    }
+
+    /// A 2 × 2 atlas of round leaf clusters in `tones`, `count` leaves each, `length` and `breadth`
+    /// (base, random extra) in pixels of a 256 cell.
+    private static func clusters(
+        size: Int, tones: [SIMD3<Float>], background: SIMD3<Float>, seed: Int, count: Int, length: (Float, Float),
+        breadth: (Float, Float)
+    ) -> Foliage {
+        var canvas = Canvas(size, size, background: background)
+        var random = SceneryRandom(seed)
         let cell = Float(size / 2)
         for (k, tone) in tones.enumerated() {
             let (ox, oy) = (Float(k % 2) * cell, Float(k / 2) * cell)
             var leaves: [(Float, Float, Float, Float, Float)] = []
-            for _ in 0..<300 {
+            for _ in 0..<count {
                 let r = Float(random.next()).squareRoot() * cell * 0.44
                 let a = Float(random.next()) * 2 * .pi
                 let x = cos(a) * r
@@ -108,9 +117,81 @@ nonisolated enum TreeTextures {
             }
             for (x, y, angle, light, scale) in leaves.sorted(by: { $0.3 < $1.3 }) {
                 canvas.leaf(
-                    ox + cell / 2 + x, oy + cell / 2 + y, length: (10 + 6 * scale) * cell / 256,
-                    breadth: (6 + 3 * scale) * cell / 256, angle: angle, tone * light)
+                    ox + cell / 2 + x, oy + cell / 2 + y, length: (length.0 + length.1 * scale) * cell / 256,
+                    breadth: (breadth.0 + breadth.1 * scale) * cell / 256, angle: angle, tone * light)
             }
+        }
+        return canvas.foliage
+    }
+
+    // MARK: Mexico City's park
+
+    /// A Mexican ash's leaves: small pointed leaflets packed into round clusters, deep green.
+    static func ashLeaves(size: Int = 512) -> Foliage {
+        clusters(
+            size: size,
+            tones: [SIMD3(0.20, 0.34, 0.12), SIMD3(0.15, 0.28, 0.10), SIMD3(0.26, 0.40, 0.13), SIMD3(0.17, 0.31, 0.15)],
+            background: SIMD3(0.18, 0.31, 0.11), seed: 51, count: 420, length: (8, 4), breadth: (4, 2))
+    }
+
+    /// A Mexican cypress's sprays: tiny scale leaves massed into dense blue-green tufts.
+    static func cypressLeaves(size: Int = 512) -> Foliage {
+        clusters(
+            size: size,
+            tones: [SIMD3(0.14, 0.26, 0.18), SIMD3(0.11, 0.22, 0.16), SIMD3(0.17, 0.30, 0.20), SIMD3(0.13, 0.25, 0.20)],
+            background: SIMD3(0.12, 0.23, 0.16), seed: 53, count: 700, length: (5, 3), breadth: (3, 1.5))
+    }
+
+    /// Eucalyptus leaves: a 2 × 2 atlas of twigs, long narrow sickle leaves hanging from them,
+    /// grey-green, the sky between them.
+    static func eucalyptusLeaves(size: Int = 512) -> Foliage {
+        let tones: [SIMD3<Float>] = [SIMD3(0.36, 0.45, 0.33), SIMD3(0.30, 0.40, 0.30), SIMD3(0.42, 0.49, 0.36), SIMD3(0.33, 0.43, 0.35)]
+        var canvas = Canvas(size, size, background: SIMD3(0.33, 0.42, 0.31))
+        var random = SceneryRandom(55)
+        let cell = Float(size / 2)
+        let twig = SIMD3<Float>(0.42, 0.30, 0.22)
+        for (k, tone) in tones.enumerated() {
+            let (ox, oy) = (Float(k % 2) * cell, Float(k / 2) * cell)
+            for _ in 0..<9 {
+                // A twig across the cell, drooping; leaves hanging off it.
+                let a = SIMD2(ox + cell * Float(0.08 + random.next() * 0.3), oy + cell * Float(0.08 + random.next() * 0.5))
+                let b = a + SIMD2(cell * Float(0.35 + random.next() * 0.25), cell * Float(0.05 + random.next() * 0.2))
+                canvas.stroke(a, b, radius: 1.2 * cell / 256, twig)
+                for _ in 0..<22 {
+                    let t = Float(random.next())
+                    let p = a + (b - a) * t
+                    let length = Float(26 + random.next() * 14) * cell / 256
+                    let angle = Float.pi / 2 + Float(random.next() - 0.5) * 0.9
+                    let light = Float(0.75 + random.next() * 0.4)
+                    canvas.leaf(p.x + cos(angle) * length / 2, p.y + sin(angle) * length / 2, length: length,
+                        breadth: Float(4 + random.next() * 2) * cell / 256, angle: angle, tone * light)
+                }
+            }
+        }
+        return canvas.foliage
+    }
+
+    /// A fan palm's leaves: two round fans (the atlas' top cells), stiff green segments radiating
+    /// from the stalk's end, split and drooping at their tips.
+    static func fanLeaves(size: Int = 512) -> Foliage {
+        var canvas = Canvas(size, size, background: SIMD3(0.28, 0.40, 0.16))
+        var random = SceneryRandom(57)
+        let cell = Float(size / 2)
+        for k in 0..<2 {
+            let centre = SIMD2(Float(k) * cell + cell / 2, cell * 0.62)
+            let segments = 46
+            for j in 0..<segments {
+                // A fan of 260°, open upwards.
+                let a = Float.pi * 0.5 + (Float(j) / Float(segments - 1) - 0.5) * Float.pi * 1.45
+                let dir = SIMD2(cos(a), -sin(a))
+                let reach = cell * Float(0.40 + random.next() * 0.07)
+                let tone = SIMD3<Float>(0.27, 0.41, 0.15) * Float(0.8 + random.next() * 0.35)
+                canvas.stroke(centre + dir * cell * 0.04, centre + dir * reach * 0.82, radius: 3.2 * cell / 256, tone)
+                // The split tips droop.
+                let tip = centre + dir * reach * 0.82
+                canvas.stroke(tip, tip + (dir + SIMD2(0, 0.6)) * reach * 0.2, radius: 1.3 * cell / 256, tone * 0.9)
+            }
+            canvas.stroke(centre, centre + SIMD2(0, cell * 0.36), radius: 2.5 * cell / 256, SIMD3(0.45, 0.42, 0.25))
         }
         return canvas.foliage
     }
@@ -171,7 +252,7 @@ nonisolated enum TreeTextures {
         return canvas.foliage
     }
 
-    enum Bark: Sendable { case plane, pine, palm }
+    enum Bark: Sendable { case plane, pine, palm, ash, eucalyptus, fanPalm }
 
     /// Bark: the plane tree's peeling camouflage (cream, olive, grey patches), the pine's reddish
     /// plates between dark furrows, the palm's grey rings of old leaf bases.
@@ -187,6 +268,18 @@ nonisolated enum TreeTextures {
             case .palm:
                 let ring = (t * 6 + T.noise(s * 4, t * 4, period: 4, seed: 125) * 0.25).truncatingRemainder(dividingBy: 1)
                 return (ring < 0.16 ? 0.1 : 0.7) + T.fbm(s, t, period: 16, octaves: 2, seed: 126) * 0.2
+            case .ash:
+                // Interlacing ridges, a diamond pattern of furrows.
+                let wobble = T.fbm(s, t, period: 4, octaves: 2, seed: 131) * 0.6
+                let a = abs(sin((s * 5 + t * 2 + wobble) * .pi))
+                let b = abs(sin((s * 5 - t * 2 + wobble) * .pi))
+                return min(a, b) * 0.8 + T.fbm(s, t, period: 16, octaves: 3, seed: 132) * 0.2
+            case .eucalyptus:
+                // Smooth, peeling in long vertical strips.
+                return T.fbm(s * 4, t * 0.5, period: 8, octaves: 3, seed: 133)
+            case .fanPalm:
+                let ring = (t * 10 + T.noise(s * 4, t * 4, period: 4, seed: 135) * 0.2).truncatingRemainder(dividingBy: 1)
+                return (ring < 0.1 ? 0.3 : 0.6) + T.fbm(s, t, period: 16, octaves: 2, seed: 136) * 0.15
             }
         }
         let albedo = PixelImage.render(size, size) { x, y in
@@ -202,10 +295,16 @@ nonisolated enum TreeTextures {
                 c = h < 0.3 ? SIMD3(0.16, 0.11, 0.08) : SIMD3(0.44, 0.28, 0.19)
             case .palm:
                 c = h < 0.3 ? SIMD3(0.30, 0.26, 0.20) : SIMD3(0.52, 0.46, 0.36)
+            case .ash:
+                c = T.mix(SIMD3(0.24, 0.22, 0.20), SIMD3(0.50, 0.48, 0.44), h)
+            case .eucalyptus:
+                c = h < 0.42 ? SIMD3(0.62, 0.56, 0.48) : h < 0.55 ? SIMD3(0.80, 0.78, 0.70) : SIMD3(0.70, 0.70, 0.66)
+            case .fanPalm:
+                c = h < 0.35 ? SIMD3(0.33, 0.29, 0.24) : SIMD3(0.50, 0.46, 0.40)
             }
             return SIMD4(c * (0.88 + grain * 0.24), 1)
         }
         let roughness = PixelImage.render(size, size) { _, _ in T.gray(0.9) }
-        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: kind == .plane ? 2 : 4, height))
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: kind == .plane || kind == .eucalyptus ? 2 : 4, height))
     }
 }

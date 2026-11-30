@@ -3,7 +3,9 @@ import {
   BAKU,
   BARCELONA,
   buildTrack,
+  JEDDAH,
   LAS_VEGAS,
+  LUSAIL,
   locateOnTrack,
   MEXICO,
   MONACO,
@@ -99,6 +101,27 @@ import {
   BAKU_STANDS,
   BAKU_WOODS,
 } from './bakuLayout';
+import {
+  JEDDAH_CITY,
+  JEDDAH_OVAL,
+  JEDDAH_OVAL_WIDTH,
+  JEDDAH_PIT_BUILDINGS,
+  JEDDAH_PALMS,
+  JEDDAH_PIERS,
+  JEDDAH_PIT_LANE,
+  JEDDAH_SEA,
+  JEDDAH_STANDS,
+  JEDDAH_WOODS,
+} from './jeddahLayout';
+import {
+  LUSAIL_OVAL,
+  LUSAIL_OVAL_WIDTH,
+  LUSAIL_PIT_BUILDINGS,
+  LUSAIL_PIT_LANE,
+  LUSAIL_STANDS,
+  LUSAIL_SURROUNDINGS,
+  LUSAIL_WOODS,
+} from './lusailLayout';
 import {
   SINGAPORE_CITY,
   SINGAPORE_OVAL,
@@ -232,6 +255,35 @@ const CIRCUITS: readonly {
     minStands: 3,
     mainStand: 'Main Grandstand',
   },
+  {
+    definition: JEDDAH,
+    scenery: {
+      stands: JEDDAH_STANDS,
+      pitLane: JEDDAH_PIT_LANE,
+      pitBuildings: JEDDAH_PIT_BUILDINGS,
+      woods: JEDDAH_WOODS,
+      oval: JEDDAH_OVAL,
+      ovalWidth: JEDDAH_OVAL_WIDTH,
+    },
+    // OSM's four, unnamed: the main one along the start straight and three by the pits.
+    minStands: 3,
+    mainStand: 'Tribuna',
+  },
+  {
+    definition: LUSAIL,
+    scenery: {
+      stands: LUSAIL_STANDS,
+      pitLane: LUSAIL_PIT_LANE,
+      pitBuildings: LUSAIL_PIT_BUILDINGS,
+      woods: LUSAIL_WOODS,
+      oval: LUSAIL_OVAL,
+      ovalWidth: LUSAIL_OVAL_WIDTH,
+      surroundings: LUSAIL_SURROUNDINGS,
+    },
+    // OSM's main grandstand (unnamed), four by hand at the corners.
+    minStands: 4,
+    mainStand: 'Tribuna',
+  },
 ];
 
 describe.each(CIRCUITS.map((c) => [c.definition.name, c] as const))(
@@ -285,7 +337,8 @@ describe.each(CIRCUITS.map((c) => [c.definition.name, c] as const))(
       });
     });
 
-    it('plants trees in the woods, off the track', () => {
+    // Jeddah's Corniche has none in OSM.
+    it.skipIf(scenery.woods.length === 0)('plants trees in the woods, off the track', () => {
       const wood = scenery.woods.reduce((a, b) => (a.length > b.length ? a : b));
       const xs = wood.map((p) => p.x);
       const zs = wood.map((p) => p.z);
@@ -569,5 +622,43 @@ describe("Baku's landmarks and the old town's walls (2.4f)", () => {
       expect(spot[1]).toBeLessThan(0);
       expect(clearance(track, fromTrack(track, spot))).toBeGreaterThan(wall!.thickness / 2);
     }
+  });
+});
+
+describe("Jeddah's Corniche and its landmarks on the horizon (2.4g)", () => {
+  const track = buildTrack(JEDDAH);
+  const centre = (points: readonly { x: number; z: number }[]) => ({
+    x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+    z: points.reduce((sum, p) => sum + p.z, 0) / points.length,
+  });
+
+  it("places the Jeddah Tower to the north and King Fahd's Fountain to the south, kilometres away", () => {
+    const tower = JEDDAH_CITY.filter((b) => b.landmark === 'jeddahTower');
+    const fountain = JEDDAH_CITY.filter((b) => b.landmark === 'kingFahd');
+    expect(tower).toHaveLength(1);
+    expect(fountain).toHaveLength(1);
+    // OSM's height of the unfinished tower.
+    expect(tower[0]!.height).toBe(376);
+    const t = centre(tower[0]!.points);
+    const f = centre(fountain[0]!.points);
+    expect(clearance(track, t)).toBeGreaterThan(8000);
+    expect(clearance(track, f)).toBeGreaterThan(10000);
+    // On opposite sides of the circuit.
+    expect(Math.sign(t.x)).not.toBe(Math.sign(f.x));
+  });
+
+  it('plants the Corniche palms beyond the walls, on land, both sides of the lap', () => {
+    expect(JEDDAH_PALMS.length).toBeGreaterThan(200);
+    const sides = new Set<number>();
+    for (const p of JEDDAH_PALMS) {
+      expect(clearance(track, p)).toBeGreaterThanOrEqual(4);
+      expect(JEDDAH_SEA.some((ring) => insidePolygon(p, ring))).toBe(false);
+      sides.add(Math.sign(locateOnTrack(track, p).lateral));
+    }
+    expect(sides.size).toBe(2);
+  });
+
+  it("has the Yacht Club marina's piers, where the yachts moor", () => {
+    expect(JEDDAH_PIERS.length).toBeGreaterThan(0);
   });
 });

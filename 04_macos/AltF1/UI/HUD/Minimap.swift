@@ -69,7 +69,9 @@ struct Minimap: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TimelineView(.animation) { _ in
+            // 30 times a second: smooth enough for dots this small, half the work at 60 Hz, a
+            // quarter at 120 Hz (Q.4).
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
                 Canvas { context, _ in
                     context.stroke(road, with: .color(.white.opacity(0.85)), style: .init(lineWidth: roadWidth, lineCap: .round, lineJoin: .round))
                     for sector in yellowSectors(session.yellowFlags) where sector < sectors.count {

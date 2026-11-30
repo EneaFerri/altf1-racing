@@ -166,6 +166,7 @@ function compilePitLane(
       sectorPoints: undefined,
       runoffWidth: 0,
       runoffAreas: undefined,
+      narrowInsideRunoff: undefined,
     },
     route,
   );
@@ -340,13 +341,14 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
     }
   }
 
-  const extra = extraRunoff(def, samples, controlIndices, length);
+  const areas = extraRunoff(def, samples, controlIndices, length);
   // A run-off area is paved, as the real escape areas are.
   for (const side of ['left', 'right'] as const) {
-    extra?.[side].forEach((w, i) => {
+    areas?.[side].forEach((w, i) => {
       if (w > 0) runoff[side][i] = 'asphalt';
     });
   }
+  const extra = def.narrowInsideRunoff ? narrowInside(def, samples, areas) : areas;
   const walls = [
     ...buildWall(samples, def, 'left', route, extra?.left),
     ...buildWall(samples, def, 'right', route, extra?.right),
@@ -452,6 +454,40 @@ function buildWall(
       progress: samples[i]!.distance,
     };
   });
+}
+
+/**
+ * An open circuit's run-off per side and sample beyond `runoffWidth` (`areas` plus a narrowing,
+ * negative): on a corner's inside, the wall within `TRACK_RULES.insideRunoffShare` of its radius
+ * from the centreline, so it never folds; each narrowing eased out linearly over
+ * `insideRunoffRamp` m either side, the run-off never below `insideRunoffMin` m.
+ */
+function narrowInside(
+  def: TrackDefinition,
+  samples: readonly TrackSample[],
+  areas: Record<TrackSide, number[]> | null,
+): Record<TrackSide, number[]> {
+  const rules = TRACK_RULES;
+  const n = samples.length;
+  const reach = Math.round(rules.insideRunoffRamp / rules.sampleSpacing);
+  const narrowed = (side: TrackSide): number[] => {
+    const sign = side === 'right' ? 1 : -1;
+    // What each sample's run-off must give up on its corner's inside (0 or less).
+    const need = samples.map((s) => {
+      if (s.curvature * sign <= 0) return 0;
+      const room = rules.insideRunoffShare / Math.abs(s.curvature) - s.halfWidth - def.runoffWidth;
+      return Math.max(rules.insideRunoffMin - def.runoffWidth, Math.min(0, room));
+    });
+    return samples.map((_, i) => {
+      let cut = 0;
+      for (let k = -reach; k <= reach; k++) {
+        const j = (((i + k) % n) + n) % n;
+        cut = Math.min(cut, need[j]! * (1 - Math.abs(k) / (reach + 1)));
+      }
+      return (areas?.[side][i] ?? 0) + cut;
+    });
+  };
+  return { left: narrowed('left'), right: narrowed('right') };
 }
 
 /**

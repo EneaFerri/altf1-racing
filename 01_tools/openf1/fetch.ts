@@ -66,15 +66,23 @@ console.log(
 
 if (process.argv.includes('--no-osm')) process.exit(0);
 
-interface OverpassRelation {
-  readonly tags: Record<string, string>;
-  readonly members: readonly {
-    readonly type: string;
-    readonly role: string;
-    readonly geometry?: readonly { readonly lat: number; readonly lon: number }[];
-  }[];
+interface OverpassMember {
+  readonly type: string;
+  readonly role: string;
+  readonly geometry?: readonly { readonly lat: number; readonly lon: number }[];
 }
-const query = `[out:json][timeout:60];relation(${circuit.osmRelation});out geom;`;
+interface OverpassElement {
+  readonly type: string;
+  readonly id: number;
+  readonly tags?: Record<string, string>;
+  readonly members?: readonly OverpassMember[];
+  readonly geometry?: readonly { readonly lat: number; readonly lon: number }[];
+}
+// The circuit's relation, or (where OSM has none: Jeddah) its own track ways by id.
+const ways = circuit.osmWays?.track;
+const query = ways
+  ? `[out:json][timeout:60];way(id:${ways.join(',')});out geom;`
+  : `[out:json][timeout:60];relation(${circuit.osmRelation});out geom;`;
 const response = await fetch(OVERPASS, {
   method: 'POST',
   // Overpass refuses requests without a user agent.
@@ -85,14 +93,31 @@ const response = await fetch(OVERPASS, {
   body: `data=${encodeURIComponent(query)}`,
 });
 if (!response.ok) throw new Error(`Overpass: HTTP ${response.status}`);
-const relation = ((await response.json()) as { elements: OverpassRelation[] }).elements[0]!;
-const osm: RawOsmCircuit = {
-  relation: circuit.osmRelation,
-  name: relation.tags.name ?? circuit.name,
-  attribution: '© OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)',
-  ways: relation.members
-    .filter((m) => m.type === 'way' && m.geometry && !NOT_THE_TRACK.has(m.role))
-    .map((m) => m.geometry!.map((p): [number, number] => [p.lat, p.lon])),
-};
+const elements = ((await response.json()) as { elements: OverpassElement[] }).elements;
+const toPoints = (g: readonly { lat: number; lon: number }[]): [number, number][] =>
+  g.map((p): [number, number] => [p.lat, p.lon]);
+const attribution = '© OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)';
+let osm: RawOsmCircuit;
+if (ways) {
+  // In the configured order, every one of them found.
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  const missing = ways.filter((id) => !byId.get(id)?.geometry);
+  if (missing.length > 0) throw new Error(`Overpass: ways ${missing.join(', ')} not found`);
+  osm = {
+    name: byId.get(ways[0]!)!.tags?.['name:en'] ?? circuit.name,
+    attribution,
+    ways: ways.map((id) => toPoints(byId.get(id)!.geometry!)),
+  };
+} else {
+  const relation = elements[0]!;
+  osm = {
+    relation: circuit.osmRelation,
+    name: relation.tags?.name ?? circuit.name,
+    attribution,
+    ways: (relation.members ?? [])
+      .filter((m) => m.type === 'way' && m.geometry && !NOT_THE_TRACK.has(m.role))
+      .map((m) => toPoints(m.geometry!)),
+  };
+}
 writeFileSync(osmPath(circuit.id), JSON.stringify(osm) + '\n');
 console.log(`  OpenStreetMap: "${osm.name}", ${osm.ways.length} ways`);

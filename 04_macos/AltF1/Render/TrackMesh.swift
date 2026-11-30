@@ -61,9 +61,19 @@ enum TrackMesh {
     private static let gravelTile: Float = 5
     private static let kerbBlock: Float = 1.5
     private static let wallTile: Float = 3
+    /// A painted run-off's repeat along the track (m).
+    private static let paintRepeat: Float = 20
     /// Painted white line just inside each asphalt edge (m).
     private static let edgeLineWidth: Float = 0.4
     private static let wallHeight: Float = 1.1
+    /// A street circuit's wall (`WallStyle.streetWall`): its blocks' height and depth, one texture
+    /// repeat (four 3 m blocks), the debris fence's top and its lean towards the track, its posts.
+    private static let streetWallHeight: Float = 1.15
+    private static let streetWallDepth: Float = 0.6
+    private static let streetWallRepeat: Float = 12
+    private static let debrisFenceTop: Float = 4.2
+    private static let debrisFenceLean = SIMD2<Float>(0.6, 0.5)
+    private static let postSpacing: Float = 3
 
     /// `wallStyles`: how each wall
     /// is drawn (a circuit with its scenery); nil: tyres beside gravel, guard rails elsewhere.
@@ -79,7 +89,8 @@ enum TrackMesh {
 
     static func build(
         _ track: Track, _ m: RaceMaterials, wallStyles: [WallStyle]? = nil, groundPlane: Bool = true,
-        runoff runoffMaterial: (any RealityKit.Material)? = nil, kerbs paints: [KerbPaint] = []
+        runoff runoffMaterial: (any RealityKit.Material)? = nil, runoffPaint: (any RealityKit.Material)? = nil,
+        kerbs paints: [KerbPaint] = []
     ) throws -> Entity {
         let root = Entity()
         root.name = "track"
@@ -90,6 +101,7 @@ enum TrackMesh {
         var paintedKerbs = paints.map { _ in MeshBuilder() }
         var gravel = MeshBuilder()
         var runoff = MeshBuilder()
+        var paintedRunoff = MeshBuilder()
 
         ribbon(track, &asphalt, y: yAsphalt, tile: asphaltTile, across: asphaltTile) { s in (-s.halfWidth, s.halfWidth) }
         for side in [TrackSide.left, .right] {
@@ -108,6 +120,11 @@ enum TrackMesh {
             if track.elevated {
                 // Elevated tracks get their own grass beside the road (the land comes with the scenery).
                 ribbonAt(track, &runoff, y: yRunoff, tile: grassTile, across: grassTile) { s, i in
+                    (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
+                }
+            } else if runoffPaint != nil {
+                // A painted run-off (Lusail's): its texture once across, from the road to the barrier.
+                ribbonAt(track, &paintedRunoff, y: yRunoff, tile: paintRepeat) { s, i in
                     (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
                 }
             }
@@ -135,6 +152,7 @@ enum TrackMesh {
             (asphalt, m.asphalt, "asphalt"), (lines, m.line, "lines"), (lowKerbs, m.lowKerb, "kerbs"),
             (highKerbs, m.highKerb, "highKerbs"), (gravel, m.gravel, "gravel"), (runoff, runoffMaterial ?? m.grass, "runoff"),
         ]
+        if let runoffPaint, let entity = try paintedRunoff.entity(runoffPaint, name: "paintedRunoff") { root.addChild(entity) }
         for (builder, material, name) in parts {
             if let entity = try builder.entity(material, name: name) { root.addChild(entity) }
         }
@@ -274,12 +292,15 @@ enum TrackMesh {
     }
 
     /// The walls, each in its style: tyre stacks, guard rails (galvanised steel), a guard rail with a
-    /// tall catch fence, concrete with a fence on top.
+    /// tall catch fence, concrete with a fence on top, a street circuit's concrete blocks with a
+    /// debris fence on posts.
     private static func walls(_ track: Track, _ m: RaceMaterials, _ styles: [WallStyle]?) throws -> [ModelEntity] {
         var armco = MeshBuilder()
         var tyres = MeshBuilder()
         var concrete = MeshBuilder()
         var fence = MeshBuilder()
+        var street = MeshBuilder()
+        var posts = MeshBuilder()
         var along: Float = 0
         for (index, wall) in track.walls.enumerated() {
             let road = roadOf(track, wall.route)
@@ -314,12 +335,54 @@ enum TrackMesh {
             case .concrete:
                 strip(&concrete, 0, 1.1, tile: 3)
                 strip(&fence, 1.1, 3.3, tile: 2)
+            case .streetWall:
+                addStreetWall(&street, &fence, &posts, a, b, normal, from: along - length, length: length)
             }
         }
         return [
             try armco.entity(m.armco, name: "armco"), try tyres.entity(m.tyreWall, name: "tyres"),
             try concrete.entity(m.concrete, name: "concreteWalls"), try fence.entity(m.fence, name: "fences"),
+            try street.entity(m.streetWall, name: "streetWalls"), try posts.entity(m.fencePost, name: "fencePosts"),
         ].compactMap { $0 }
+    }
+
+    /// One segment a–b of a street circuit's wall (`from` m along its side): the concrete blocks'
+    /// face on the physics wall, their top and back (away from the track); the debris fence above,
+    /// its top leaning towards the track; a steel post every `postSpacing` m.
+    private static func addStreetWall(
+        _ street: inout MeshBuilder, _ fence: inout MeshBuilder, _ posts: inout MeshBuilder,
+        _ a: SIMD3<Float>, _ b: SIMD3<Float>, _ normal: SIMD3<Float>, from: Float, length: Float
+    ) {
+        let up = SIMD3<Float>(0, 1, 0)
+        let top = up * streetWallHeight
+        let back = -normal * streetWallDepth
+        let (u0, u1) = (from / streetWallRepeat, (from + length) / streetWallRepeat)
+        street.quad(a, a + top, b, b + top, normals: normal, normal, uv: SIMD2(u0, 1), SIMD2(u0, 0), SIMD2(u1, 1), SIMD2(u1, 0))
+        street.quad(
+            a + top, a + top + back, b + top, b + top + back, normals: up, up,
+            uv: SIMD2(u0, 0.01), SIMD2(u0, 0.04), SIMD2(u1, 0.01), SIMD2(u1, 0.04))
+        street.quad(
+            a + back, a + back + top, b + back, b + back + top, normals: -normal, -normal,
+            uv: SIMD2(u0, 1), SIMD2(u0, 0), SIMD2(u1, 1), SIMD2(u1, 0))
+        // The fence: its wires repeat every 3 m along, like its posts.
+        let (f0, f1) = (from / postSpacing, (from + length) / postSpacing)
+        let fenceTop = up * debrisFenceTop
+        let leanTop = fenceTop + up * debrisFenceLean.x + normal * debrisFenceLean.y
+        let v = (debrisFenceTop - streetWallHeight) / 2
+        fence.quad(a + top, a + fenceTop, b + top, b + fenceTop, normals: normal, normal, uv: SIMD2(f0, v), SIMD2(f0, 0), SIMD2(f1, v), SIMD2(f1, 0))
+        fence.quad(a + fenceTop, a + leanTop, b + fenceTop, b + leanTop, normals: normal, normal, uv: SIMD2(f0, 0.4), SIMD2(f0, 0), SIMD2(f1, 0.4), SIMD2(f1, 0))
+        let yaw = atan2(normal.x, normal.z)
+        let lean = atan2(debrisFenceLean.y, debrisFenceLean.x)
+        let armLength = simd_length(debrisFenceLean)
+        var at = (from / postSpacing).rounded(.up) * postSpacing
+        while at < from + length {
+            let foot = a + (b - a) * ((at - from) / length) - normal * 0.06
+            let post = debrisFenceTop - streetWallHeight
+            posts.box(placed(foot + up * (streetWallHeight + post / 2), yaw: yaw, scale: SIMD3(0.1, post, 0.1)))
+            posts.box(
+                placed(foot + fenceTop + (leanTop - fenceTop) / 2, yaw: yaw, pitch: lean, scale: SIMD3(0.08, armLength, 0.08)))
+            at += postSpacing
+        }
     }
 
     /// Chequered strip across the track on the start line.
