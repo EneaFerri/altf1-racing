@@ -125,6 +125,51 @@ export function createTrees(spots: readonly Vec2[], seed: number): THREE.Group {
 }
 
 /**
+ * The Ardennes' Norway spruces (instanced): a short trunk under three stacked dark cones, tall and
+ * narrow, a little different in height and shade each. Seeded, so the same spots always grow the
+ * same trees.
+ */
+export function createSpruces(spots: readonly Vec2[], seed: number): THREE.Group {
+  const random = seededRandom(seed);
+  const trunk = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.25, 0.4, 4, 5),
+    new THREE.MeshLambertMaterial({ color: '#4a3527', flatShading: true }),
+    spots.length,
+  );
+  const tiers = ['#1f3d27', '#24462c', '#2a5232'].map(
+    (color) =>
+      new THREE.InstancedMesh(
+        new THREE.ConeGeometry(1, 1, 7),
+        new THREE.MeshLambertMaterial({ color, flatShading: true }),
+        spots.length,
+      ),
+  );
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  spots.forEach((spot, i) => {
+    const size = 0.85 + random() * 0.55;
+    q.setFromAxisAngle(up, random() * Math.PI * 2);
+    m.compose(new THREE.Vector3(spot.x, 2 * size, spot.z), q, new THREE.Vector3(size, size, size));
+    trunk.setMatrixAt(i, m);
+    // From the widest at the bottom to the spire, each cone overlapping the one below.
+    tiers.forEach((tier, k) => {
+      const width = (3.4 - k * 0.95) * size;
+      const height = (8 - k * 1.6) * size;
+      m.compose(
+        new THREE.Vector3(spot.x, (3 + k * 4.4) * size + height / 2, spot.z),
+        q,
+        new THREE.Vector3(width, height, width),
+      );
+      tier.setMatrixAt(i, m);
+    });
+  });
+  const group = new THREE.Group();
+  group.add(trunk, ...tiers);
+  return group;
+}
+
+/**
  * Mediterranean umbrella pines (instanced): a tall bare trunk, leaning a little, under a wide flat
  * dark crown. Seeded, so the same spots always grow the same trees.
  */

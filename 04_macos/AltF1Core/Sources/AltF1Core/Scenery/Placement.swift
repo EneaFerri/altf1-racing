@@ -120,9 +120,12 @@ public func fitsBeside(_ track: Track, _ box: Footprint, _ reach: Reach) -> Bool
 
 /// Where to draw a stand: its own box when that fits beside the track, else pieces about
 /// `pieceLength` m long following the track at the footprint's nearest gap (those that fit).
-public func standPieces(_ track: Track, _ spots: [TrackSpot], _ reach: Reach, pieceLength: Double) -> [Footprint] {
+/// `stepped`: always in pieces (a stand along a slope, each piece on its own ground: Spa's).
+public func standPieces(
+    _ track: Track, _ spots: [TrackSpot], _ reach: Reach, pieceLength: Double, stepped: Bool = false
+) -> [Footprint] {
     let whole = footprintBox(track, spots)
-    if fitsBeside(track, whole, reach) { return [whole] }
+    if !stepped && fitsBeside(track, whole, reach) { return [whole] }
     let ats = spots.map(\.at)
     var from = ats.min()!
     var to = ats.max()!

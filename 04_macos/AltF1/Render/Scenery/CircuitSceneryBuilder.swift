@@ -14,8 +14,10 @@ struct CircuitSceneryResult {
     let hasGround: Bool
     /// The run-off's surface beside the road (the circuit's ground).
     let runoff: (any RealityKit.Material)?
-    /// A flat circuit's painted run-off (`CircuitLook.paintedRunoff`: Lusail's), once across it.
+    /// A painted run-off (`CircuitLook.runoffPaint`: Lusail's, Spa's), once across it; only by
+    /// the kerbs within `runoffPaintAtKerbs` m along the lap, when given.
     let runoffPaint: (any RealityKit.Material)?
+    let runoffPaintAtKerbs: Double?
     /// Kerbs in the circuit's own colours along their stretches (`CircuitLook.kerbs`).
     let kerbs: [TrackMesh.KerbPaint]
 }
@@ -46,10 +48,13 @@ enum CircuitSceneryBuilder {
             }
             root.addChild(entity)
         }
+        var runoffPaint: (any RealityKit.Material)?
+        if let paint = look.runoffPaint { runoffPaint = try await SceneryMaterials.runoffPaint(paint) }
         return CircuitSceneryResult(
             entity: root, wallStyles: result.parts.wallStyles, look: look, hasGround: result.ground != nil,
             runoff: m.material(.groundLow),
-            runoffPaint: look.paintedRunoff ? try await SceneryMaterials.lusailRunoff() : nil,
+            runoffPaint: runoffPaint,
+            runoffPaintAtKerbs: look.runoffPaintAtKerbs,
             kerbs: try await kerbs(look))
     }
 
@@ -188,15 +193,19 @@ struct SceneryMaterials {
         if look.landmarks == .baku { try await m.addBaku() }
         if look.landmarks == .mexico { try await m.addMexico() }
         if look.landmarks == .jeddah { try await m.addJeddah() }
-        if look.trees == .real || look.trees == .datePalms { try await m.addRealTrees() }
+        if look.trees == .real || look.trees == .datePalms || look.trees == .ardennes { try await m.addRealTrees() }
+        if look.trees == .ardennes { try await m.addSpruces() }
         if look.trees == .mexico { try await m.addMexicoTrees() }
         if look.night { try await m.addNight(sand: look.ground == .sand) }
         return m
     }
 
-    /// Lusail's painted run-off (paint on asphalt).
-    static func lusailRunoff() async throws -> PhysicallyBasedMaterial {
-        try await pbr(await Task.detached { SceneryTextures.lusailRunoff() }.value)
+    /// A painted run-off (paint on asphalt): Lusail's or Spa's.
+    static func runoffPaint(_ paint: CircuitLook.RunoffPaint) async throws -> PhysicallyBasedMaterial {
+        switch paint {
+        case .lusail: try await pbr(await Task.detached { SceneryTextures.lusailRunoff() }.value)
+        case .spa: try await pbr(await Task.detached { SceneryTextures.spaRunoff() }.value)
+        }
     }
 
     /// A night race's materials: lit windows, dark roofs, floodlights, the landmarks' lights.
@@ -418,6 +427,15 @@ struct SceneryMaterials {
         byPart[.barkPlane] = try await Self.pbr(plane)
         byPart[.barkPine] = try await Self.pbr(pine)
         byPart[.palmBark] = try await Self.pbr(palm)
+    }
+
+    /// Spa's Norway spruces (`Trees.addSpruce`): darker needles than the Eldar pine's, the tiers'
+    /// dark green, the pine's bark.
+    private mutating func addSpruces() async throws {
+        let needles = await Task.detached { TreeTextures.needles(
+                tone: SIMD3(0.10, 0.22, 0.13), background: SIMD3(0.09, 0.19, 0.11), seed: 49) }.value
+        byPart[.spruceNeedles] = try await Self.foliage(needles)
+        byPart[.spruceCore] = Self.plain(0x1F3A24, roughness: 0.95)
     }
 
     /// A cut-out surface: its colour, every pixel off its mask discarded (sharp leaf edges, shadows

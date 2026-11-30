@@ -31,6 +31,47 @@ public func raceForecast(
     return [ForecastPoint(tick: begins, wetness: turn.from), ForecastPoint(tick: ends, wetness: turn.to)]
 }
 
+/// How the weather looks at a moment (`race/forecast.ts`, view only: a variable GP's turn drawn
+/// smoothly): `cloud` how overcast and dark the sky (0 the clear one, 1 the rain's), `rain` how hard
+/// it falls (0 none … 1 the full rain), `wet` how wet the track is drawn.
+public struct WeatherStage: Hashable, Sendable {
+    public var cloud: Double
+    public var rain: Double
+    public var wet: Double
+
+    public init(cloud: Double, rain: Double, wet: Double) {
+        self.cloud = cloud
+        self.rain = rain
+        self.wet = wet
+    }
+}
+
+/// The look reads the forecast ahead (s): the clouds gather `cloudLead` before the track gets wet,
+/// the rain starts `rainLead` before; fully overcast from a wetness of `overcastAt` on.
+public enum WeatherLookParams {
+    public static let cloudLead = 45.0
+    public static let rainLead = 8.0
+    public static let overcastAt = 0.45
+}
+
+/// The weather's look at `tick` under `forecast` (`weatherStage`): the sky clouds over and darkens,
+/// then a few drops fall, harder and harder as the track gets wet; the reverse as it dries.
+public func weatherStage(_ forecast: Forecast, tick: Int) -> WeatherStage {
+    func ahead(_ seconds: Double) -> Double {
+        wetnessAt(forecast, tick + Int(jsRound(seconds * Double(tickRate))))
+    }
+    let clouds = ahead(WeatherLookParams.cloudLead)
+    let t = min(1, clouds / WeatherLookParams.overcastAt)
+    return WeatherStage(
+        cloud: t * t * (3 - 2 * t), rain: min(ahead(WeatherLookParams.rainLead), clouds),
+        wet: wetnessAt(forecast, tick))
+}
+
+/// The look of a track steadily `wetness` wet (Test, a constant forecast, the dev wetness).
+public func steadyWeatherStage(_ wetness: Double) -> WeatherStage {
+    weatherStage([ForecastPoint(tick: 0, wetness: wetness)], tick: 0)
+}
+
 private func between(_ range: [Double], _ t: Double) -> Double {
     range[0] + (range[1] - range[0]) * t
 }

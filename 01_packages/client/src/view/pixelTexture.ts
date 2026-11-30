@@ -652,6 +652,40 @@ export function createLusailRunoffTexture(size = 64): THREE.Texture {
   );
 }
 
+/**
+ * Spa's painted run-off (after the owner's photo of Eau Rouge), across from the kerb (u = 0) to the
+ * barrier: Belgium's colours in bands, red, yellow and red again, then the run-off's dark asphalt;
+ * thin white lines between them, a few tyre marks.
+ */
+export function createSpaRunoffTexture(size = 64): THREE.Texture {
+  return createPixelTexture(
+    size,
+    (ctx) => {
+      const random = seededRandom(107);
+      const bands: readonly (readonly [number, string])[] = [
+        [0.2, '#c8231b'],
+        [0.23, '#eeeeee'],
+        [0.43, '#f0c419'],
+        [0.46, '#eeeeee'],
+        [0.62, '#c8231b'],
+        [1, '#4b4c50'],
+      ];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = (x + 0.5) / size;
+          ctx.fillStyle = bands.find(([to]) => u < to)![1];
+          ctx.fillRect(x, y, 1, 1);
+          if (random() < 0.07) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    },
+    true,
+  );
+}
+
 /** Town ground: pale stone paving with darker joints. */
 export function createPavingTexture(size = 16): THREE.Texture {
   return createPixelTexture(

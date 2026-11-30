@@ -118,6 +118,10 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     highKerb: textured(createKerbTexture('#f5c400', '#151515')),
     gravel: textured(createGravelTexture()),
     runoff: textured((theme.runoff ?? theme.ground).texture(), (theme.runoff ?? theme.ground).tint),
+    // A run-off painted only by the kerbs (Spa's): the ground's grass on the rest.
+    ...(theme.runoff?.atKerbs !== undefined && {
+      runoffGrass: textured(theme.ground.texture(), theme.ground.tint),
+    }),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
   track.routes.forEach((road, route) => {
@@ -142,8 +146,12 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
   if (theme.gridBoxes) group.add(createGridBoxes(track));
   const pitLane = track.routes.find((road) => road.pit);
   if (pitLane) group.add(createPitMarkings(track, pitLane));
-  const { asphalt, line, lowKerb, highKerb, gravel, runoff } = materials;
-  return { object: group, road: [asphalt, line, lowKerb, highKerb], ground: [gravel, runoff] };
+  const { asphalt, line, lowKerb, highKerb, gravel, runoff, runoffGrass } = materials;
+  return {
+    object: group,
+    road: [asphalt, line, lowKerb, highKerb],
+    ground: [gravel, runoff, ...(runoffGrass ? [runoffGrass] : [])],
+  };
 }
 
 /** A pit box's painted frame: this long and wide (m), lines this thick. */
@@ -223,6 +231,8 @@ interface RoadMaterials {
   readonly highKerb: THREE.Material;
   readonly gravel: THREE.Material;
   readonly runoff: THREE.Material;
+  /** The run-off's grass where it isn't painted (`TrackTheme.runoff.atKerbs`). */
+  readonly runoffGrass?: THREE.Material;
 }
 
 /**
@@ -272,16 +282,31 @@ function createRoad(
       // The ground lies under the road there (GROUND_DROP): the run-off gets its own grass; so
       // does a circuit whose run-off differs from its ground (Lusail's, painted, on the sand).
       const painted = theme.runoff?.painted;
+      const runoffBand: Band = (s, i) => [
+        k * s.halfWidth,
+        k * (s.halfWidth + runoffAt(road, side, i) + 0.3),
+      ];
+      const byKerb = paintedByKerbs(road, side, theme.runoff?.atKerbs);
       meshes.push(
         ribbon(
           road,
-          (s, i) => [k * s.halfWidth, k * (s.halfWidth + runoffAt(road, side, i) + 0.3)],
+          runoffBand,
           Y_RUNOFF,
           materials.runoff,
           painted ?? theme.ground.tile,
-          painted ? { include } : { include, metresAcross: theme.ground.tile },
+          painted
+            ? { include: (i) => include(i) && byKerb(i) }
+            : { include, metresAcross: theme.ground.tile },
         ),
       );
+      if (materials.runoffGrass) {
+        meshes.push(
+          ribbon(road, runoffBand, Y_RUNOFF - 0.002, materials.runoffGrass, theme.ground.tile, {
+            include: (i) => include(i) && !byKerb(i),
+            metresAcross: theme.ground.tile,
+          }),
+        );
+      }
     }
     meshes.push(
       ribbon(
@@ -322,6 +347,26 @@ function createRoad(
     );
   }
   return meshes;
+}
+
+/**
+ * Whether the run-off at sample `i` of `side` is painted: everywhere without `reach`, else within
+ * `reach` m along the lap of one of that side's kerbs (`TrackTheme.runoff.atKerbs`).
+ */
+function paintedByKerbs(
+  road: Track,
+  side: TrackSide,
+  reach: number | undefined,
+): (i: number) => boolean {
+  if (reach === undefined) return () => true;
+  const { kerb } = road.sides[side];
+  const n = kerb.length;
+  const span = Math.round((reach / road.length) * n);
+  const painted = kerb.map((_, i) => {
+    for (let d = -span; d <= span; d++) if (kerb[(i + d + n) % n] !== 'none') return true;
+    return false;
+  });
+  return (i) => painted[i]!;
 }
 
 /** Vertical strips along the track's wall segments, one mesh per style (and layer) in use. */

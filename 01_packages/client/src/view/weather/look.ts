@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Weather } from '@altf1/shared';
+import type { Weather, WeatherStage } from '@altf1/shared';
 import type { TrackTheme } from '../themes/theme';
 
 /** What the weather changes in a track's look; the rest of its theme stays as it is. */
@@ -75,4 +75,37 @@ export function rainLook(theme: TrackTheme): WeatherLook {
 /** The look of `theme` in `weather`. */
 export function weatherLook(theme: TrackTheme, weather: Weather): WeatherLook {
   return weather === 'rain' ? rainLook(theme) : dryLook(theme);
+}
+
+/** The road looks fully wet from this wetness on (darker little by little up to it). */
+const WET_LOOK_FULL = 0.5;
+
+/**
+ * The look of `theme` at a stage of the weather (2.8, a variable GP's turn drawn smoothly): the
+ * sky, haze and light from the theme's own towards the rain's as it clouds over (`cloud`), the road
+ * and the ground darker as the track gets wet (`wet`). At 0 it is the dry look, at 1 the rain's.
+ */
+export function stageLook(theme: TrackTheme, stage: WeatherStage): WeatherLook {
+  const dry = dryLook(theme);
+  const rain = rainLook(theme);
+  const c = stage.cloud;
+  const w = Math.min(1, stage.wet / WET_LOOK_FULL);
+  const wet = w * w * (3 - 2 * w);
+  // Exactly either end at 0 and 1 (the dry and the rain GP look as before).
+  const color = (a: string, b: string, t: number): string =>
+    t <= 0 ? a : t >= 1 ? b : `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
+  const mix = (a: number, b: number, t: number): number =>
+    t <= 0 ? a : t >= 1 ? b : a + (b - a) * t;
+  return {
+    sky: color(dry.sky, rain.sky, c),
+    fog: { near: mix(dry.fog.near, rain.fog.near, c), far: mix(dry.fog.far, rain.fog.far, c) },
+    light: {
+      sky: color(dry.light.sky, rain.light.sky, c),
+      ground: color(dry.light.ground, rain.light.ground, c),
+      intensity: mix(dry.light.intensity, rain.light.intensity, c),
+      sun: mix(dry.light.sun, rain.light.sun, c),
+    },
+    road: color(dry.road, rain.road, wet),
+    ground: color(dry.ground, rain.ground, wet),
+  };
 }

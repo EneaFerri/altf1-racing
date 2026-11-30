@@ -310,14 +310,41 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   owner's photo: maroon, an orange line, Sadu diamonds), the sand beyond, the barrier far out (a low tyre wall); widths × 1.4; pole 2025 (Piastri 1:19.387); OSM's
   own ways (`osmWays`); scale 0.9913, Hard bot 79.55 s, every level clean; pit lane on the right,
   boxes by the line. Web (`TrackTheme.runoff`, sand) and the Mac (`GroundKind.sand`,
-  `paintedRunoff`, date palms; X.5g) in one go (owner's choice)
+  `runoffPaint`, date palms; X.5g) in one go (owner's choice)
   ([circuits.md](circuits.md#lusail-layoutslusailts-step-24h)). Owner (after the 2026 qualifying's
   telemetry): the corners at the real speeds, no lap flat out: each slow corner rebuilt with its
   own `radius`, the inside run-off narrowing on tight corners (`narrowInsideRunoff`, a new option
   of the track model, web and Mac); scale 0.9155; a never-braking lap +9.7 s, into the gravel.
   Awaiting the owner's review.
 
-After 2.4h: more circuits whenever the owner wants one.
+- 2.4i **Spa-Francorchamps** (owner 2026-11-30: "as realistic as possible", its real heights, a very
+  realistic landscape, coloured kerbs; photos of the satellite view and of Eau Rouge) — the 2025 pole
+  (Norris 1:40.562); with its real heights (EU-DEM: 102.3 m, Raidillon +14.5%); widths estimated
+  (12–15 m) × 1.4; run-off 10 m narrowing inside the tight corners; corners at the real speeds
+  (`sharpCorners`: La Source, Les Combes, Bruxelles, Les Fagnes, Campus, the Bus Stop); scale
+  0.9382, Hard bot 100.65 s, every level clean, every sector within 2%; pit lane on the right, cut
+  before La Source (`pitLaneEnd`, a new opt-in option: its real U-turn round the hairpin folded the
+  walls). Web: red and yellow kerbs, the run-off painted by the corners (`runoff.atKerbs`), the
+  Ardennes' spruce forest (`forest`); Mac (X.5h): the same look, PBR, Norway spruces. In every mode,
+  web and Mac ([circuits.md](circuits.md#spa-francorchamps-layoutsspats-step-24i)).
+  - i.2 Owner (2026-11-30, after the first test): the stands towards Eau Rouge stepped down the
+    slope (`steppedStands`, web and Mac; OSM's "Tribune RX" left out); the slow corners slower (La
+    Source and the Bus Stop narrower and as tight as the walls allow, the others at the real speed ×
+    0.85: Les Combes 132 km/h, Bruxelles 93, Les Fagnes 158, Campus 136); scale 0.8959. Found: a
+    driver who never brakes still loses only ~3 s, on Spa as anywhere, because the car scrubs speed
+    by turning nearly as well as by braking (`lateralGrip`): a change of the car for every circuit,
+    the owner's call ([circuits.md](circuits.md#spa-francorchamps-layoutsspats-step-24i)).
+  - i.3 Owner (2026-11-30: "don't change the car: narrow the track, make the corners more acute"):
+    widths × 1.2, La Source, Bruxelles and the Bus Stop as tight as the walls allow, Les Combes and
+    Campus 16 m, Les Fagnes 19 m (the Hard bot 78–114 km/h in them); scale 0.8579; the pit
+    straight's run-off paved (no grass by the pit lane). Awaiting the owner's review.
+- Jeddah, owner (2026-11-30): the palms off the Grand Prix's pit lane (the tool's row palms checked
+  against the drivable lane: 23 gone). Awaiting the owner's review.
+- 2.8, owner (2026-11-30): a variable GP's turn of weather drawn smoothly, web and Mac: the sky
+  clouds over and darkens first, then a drizzle, harder and harder (`weatherStage`,
+  [weather.md](weather.md#the-turn-smoothly-owner-2026-11-30)). Awaiting the owner's review.
+
+After 2.4i: more circuits whenever the owner wants one.
 
 ### 2.5 — Lap records
 

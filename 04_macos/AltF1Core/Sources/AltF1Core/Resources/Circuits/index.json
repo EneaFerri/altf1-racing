@@ -58,5 +58,11 @@
     "name": "Lusail",
     "elevated": false,
     "length": 5015.7
+  },
+  {
+    "id": "spa",
+    "name": "Spa-Francorchamps",
+    "elevated": true,
+    "length": 6015
   }
 ]

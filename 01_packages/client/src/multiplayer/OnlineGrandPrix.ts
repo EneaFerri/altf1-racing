@@ -4,6 +4,8 @@ import {
   safetyCarWet,
   TYRE_COMPOUNDS,
   WEATHERS,
+  steadyWeatherStage,
+  weatherStage,
   wetnessAt,
   damageInPhase,
   offersRain,
@@ -72,7 +74,7 @@ export class OnlineGrandPrix {
     /** The view: the own pit box marked, the flag marshal at the line, the weather. */
     private readonly scene: Pick<
       SceneView,
-      'markPitBox' | 'showFlagMarshal' | 'setWetness' | 'setSafetyCar' | 'setYellowFlags'
+      'markPitBox' | 'showFlagMarshal' | 'setWeatherStage' | 'setSafetyCar' | 'setYellowFlags'
     >,
     /** The room's track, with its pit lane: who is in it is shown in the panel. */
     private readonly track: Track,
@@ -209,8 +211,10 @@ export class OnlineGrandPrix {
   /** The start lights and who is in the pit lane, in the (predicted) world `state`; once per frame. */
   render(state: GameState): void {
     this.lights.update(lightsOn(state.tick, this.info?.hold ?? null));
-    // The track as wet as the forecast says now (a variable GP's weather turns live).
-    this.scene.setWetness(this.info ? wetnessAt(this.info.forecast, state.tick) : 0);
+    // The weather as the forecast says now (a variable GP's turns live, smoothly).
+    this.scene.setWeatherStage(
+      this.info ? weatherStage(this.info.forecast, state.tick) : steadyWeatherStage(0),
+    );
     this.showSafetyCar(state);
     const pits = new Map<CarId, PitBadge>();
     for (const car of state.cars) {

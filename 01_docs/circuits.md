@@ -1,6 +1,6 @@
 # Real circuits
 
-Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g) and Lusail (2.4h) are the real circuits, built from open data by the
+Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g), Lusail (2.4h) and Spa-Francorchamps (2.4i) are the real circuits, built from open data by the
 tool in `01_tools/openf1/` (how to run it: its [README](../01_tools/openf1/README.md)). Owner's
 rules: **shape** faithful to the real track (the PNGs in `03_F1Circuits/` are the visual
 reference), **real widths** (Monza wide, Monaco narrow, varying along the lap), and **lap times
@@ -95,9 +95,10 @@ the real one (4.4–6.5): overtaking stays as hard as in reality.
 | Baku        | 5946 m      | 0.9517 | 5.65 km     | 7.6–15         | 9.1–18         | 3 m     |
 | Jeddah      | 6153 m      | 0.8997 | 5.58 km     | 12–15          | 14.4–18        | 3 m     |
 | Lusail      | 5408 m      | 0.9155 | 5.02 km     | 12–15          | 16.8–21        | 20 m    |
+| Spa         | 6959 m      | 0.8579 | 6.02 km     | 11–15          | 13.2–18        | 10 m    |
 
 Real lengths are the OSM centreline's (official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
-Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m).
+Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m).
 
 ### Widths (published, then per section)
 
@@ -144,6 +145,12 @@ within that range unless marked with their own source there.
   the chicanes and the last corner as narrow as the minimum, to make them tricky.
 - **Lusail**: 12 m all round (motogp.com's circuit specs); the start straight estimated wider,
   15 m (the grid), 14 m braking for turn 1.
+- **Spa-Francorchamps**: nothing published (searched: FIA, the circuit, F1 guides), no asphalt
+  areas in OSM. Estimated as Jeddah's: 12 m (the FIA's minimum) in the tight corners (Les Combes,
+  Malmedy, Speaker's Corner, Les Fagnes, Campus, Paul Frère) and on the Kemmel straight; 13 m at
+  Eau Rouge and Raidillon, Bruxelles, Pouhon and Blanchimont; 14 m braking for La Source, Les
+  Combes and the chicane; 15 m on the grid; La Source and the Bus Stop 11 m (owner's choice,
+  2026-11-30: narrower, so that they can be tighter still). In the game × 1.2 (owner).
 
 ### Monza (`layouts/monza.ts`, step 9b)
 
@@ -432,6 +439,68 @@ at turns 1, 6, 10 and 16, the complex's buildings within 400 m (`surroundings`).
 | Easy      | 96.43 | 34.73 | 32.93 | 28.77 | 0     | 0   |
 
 Every sector within 5% of the pole's (before the corners were tightened: S2 7% fast, S3 7% slow).
+
+### Spa-Francorchamps (`layouts/spa.ts`, step 2.4i)
+
+Owner (2026-11-30): "as realistic as possible", with its real heights, a very realistic landscape
+round it and coloured kerbs (two photos: the satellite view, the red and yellow run-offs of Eau
+Rouge). Shape from OSM relation 284560; target: the 2025 pole, 1:40.562 (car #4, OpenF1 session
+9935). Clockwise; `lineDirection` 225 (the owner's `spa carbon.tiff`: the start straight runs
+down-left into La Source). **With its real heights** (EU-DEM 25 m: 102.3 m of height difference,
+[elevation.md](elevation.md#spa-francorchamps-24i)). Real widths × 1.2 (owner, 2026-11-30: "narrow the
+track", the real car-to-road ratio as Monaco, Baku and Jeddah; × 1.4 at first). Run-off 10 m
+(a permanent circuit), narrowing on the inside of the tight corners (`narrowInsideRunoff`, as
+Lusail's), so that La Source and the Bus Stop can be as tight as the real ones are slow.
+
+**Slow corners slow** (owner, 2026-11-30, after the first test: "I must brake very hard at turn 1,
+at the chicane after…; now I can lap with the throttle always down"): OSM's round line let the Hard
+bot take La Source at 133 km/h (real 84), the Bus Stop at 125 (76), Bruxelles at 181 (127), Les
+Fagnes at 231 (192), Les Combes at 200 (174) and Campus at 197 (170). Rebuilt with `sharpCorners`,
+each with its own radius: La Source and the Bus Stop as tight as the walls allow (and narrower, 11
+m), the others at the real speed × 0.85 (our car tops out at ~283 km/h, an F1 at ~335 there: the
+same braking from the straights, relatively): Les Combes's two corners 23 m, Bruxelles as two arcs
+of 18 m, Les Fagnes 28 m, Campus 25 m. Hard bot, minimum speed (km/h), first build → now: La
+Source 95 → 91, Les Combes 179 → 132, Bruxelles 132 → 93, Les Fagnes 199 → 158, Campus 169 → 136,
+the Bus Stop 81 → 82. Then (owner, the same day: "don't change the car: narrow the track and make
+the corners more acute") the road × 1.2, so the walls allow tighter arcs still: La Source, Bruxelles
+and the Bus Stop as tight as they allow, Les Combes and Campus 16 m, Les Fagnes 19 m. Hard bot now:
+La Source 90, Les Combes 87, Malmedy 100, Bruxelles 78, Les Fagnes 114, Campus 91, the Bus Stop
+79 km/h. Eau Rouge and Raidillon, Pouhon and Blanchimont stay flat out, as in reality. The game's
+limits moved 95 stations, round the new corners. The pit straight's run-off is paved from the
+lane's entry to its exit (owner: no grass between the track and the pit lane; a run-off area 0.1 m
+wider: `runoffAreas`, paved).
+
+**Never braking, measured**: a scripted driver who never brakes (full throttle, steering at the
+centreline ahead, the best of 18 lookaheads and gains: a human's way, unlike the bot's line, on
+which it stalls against La Source's wall) laps in 103.4 s, only **+2.8 s** on the braking Hard
+bot. No layout changes that: with every slow corner as tight as the walls allow (Les Combes,
+Fagnes and Campus at ~80 km/h) it is still +2–3 s, with a closer wall it gets faster (it rides the
+wall round the corner), with wider gravel +3–6 s. The cause is the car (shared, the frozen baseline
+v3): turning, it pitches sideways and its lateral speed fades at `lateralGrip` 6/s whatever the
+speed, a deceleration of ~24 m/s² at 280 km/h, nearly the brakes' 30: steering scrubs speed as well
+as braking does, on every circuit. A trial (not kept) capping the tyres' lateral force at 45 m/s²
+(4.6 g) made the never-braking lap +7.9 s and La Source 71 km/h by itself, but the bots then
+touched the walls (to be re-tuned) and every circuit would change: the owner's call.
+
+The pit lane (on the right, between the start straight and the run down to Eau Rouge, 559 m):
+the real one rounds La Source's inside, a U-turn tighter than its own width in the game's tighter
+hairpin (its walls folded). So it is cut where it reaches La Source's braking zone
+(`pitLaneEnd: 290`, a new opt-in option of the tool: [pitlane.md](pitlane.md)) and rejoins the
+track's edge there, on the inside, limited; joined at the edge (`pitLaneAtEdge`), the boxes by the
+line and the limiter round them (`pitBoxesAtLine`: its last point would otherwise be its
+limiter's end). Scenery: OSM's grandstands (the F1's main one, Raidillon's, …; not its "Tribune
+RX", a 180 m deep outline of the rallycross's spectator bank: `notStands`), the pit buildings, 74
+woods.
+
+| Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
+| --------- | ------ | ----- | ----- | ----- | ----- | --- |
+| Real pole | 100.56 | 30.00 | 42.58 | 27.98 |       |     |
+| Hard      | 100.60 | 28.63 | 45.42 | 26.55 | 0     | 0   |
+| Medium    | 102.35 | 29.23 | 46.15 | 26.97 | 0     | 0   |
+| Easy      | 120.10 | 32.87 | 56.70 | 30.53 | 0     | 0   |
+
+S2, the twisty middle with its sharper corners, is 6.7% slow, won back on the straights of S1 and
+S3; the test's sector tolerance is 10% for this circuit.
 
 ## Adding a circuit
 

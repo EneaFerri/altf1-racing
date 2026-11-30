@@ -54,6 +54,11 @@ final class GrandPrixSession: RaceSession {
     var track: Track { room.track }
     var current: GameState { room.state }
     var wetness: Double { trackWetness(room.sim.weather, room.state.tick) }
+    /// The weather's look by the forecast, ahead of the wetness (the clouds gather before the rain).
+    var weatherStage: WeatherStage {
+        guard let forecast = room.sim.weather?.forecast else { return steadyWeatherStage(wetness) }
+        return AltF1Core.weatherStage(forecast, tick: room.state.tick)
+    }
     var mayRain: Bool { weather != .dry }
     var ownPitBox: Int? { teamBoxes(seats)[Self.playerId] }
     var playerTeam: TeamId { seats.first { $0.kind == .player }!.team }

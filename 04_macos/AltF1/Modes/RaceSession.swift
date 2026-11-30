@@ -30,6 +30,8 @@ protocol RaceSession: AnyObject {
     var yellowFlags: [YellowFlag] { get }
     /// How wet the track is now (0 dry … 1 soaked; a Grand Prix's weather, 2.8).
     var wetness: Double { get }
+    /// How the weather looks now (`weatherStage`: the clouds and the rain ahead of the wetness).
+    var weatherStage: WeatherStage { get }
     /// Whether this circuit may be wet at all (its rain's look is made ready).
     var mayRain: Bool { get }
 }
@@ -41,6 +43,8 @@ extension RaceSession {
     var yellowFlags: [YellowFlag] { [] }
     /// Dry outside a Grand Prix.
     var wetness: Double { 0 }
+    /// A steady look at the track's wetness, unless the session reads its forecast ahead.
+    var weatherStage: WeatherStage { steadyWeatherStage(wetness) }
     var mayRain: Bool { false }
 
     /// Every car between the last two ticks (a car new since the last tick drawn where it is).

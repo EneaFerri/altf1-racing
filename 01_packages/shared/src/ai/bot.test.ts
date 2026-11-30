@@ -27,6 +27,7 @@ import {
   MONZA,
   SAO_PAULO,
   SINGAPORE,
+  SPA,
   TEST_TRACK,
   GP_TRACKS,
 } from '../track/layouts';
@@ -105,6 +106,7 @@ const saoPaulo = runsByTrack.find((t) => t.name === SAO_PAULO.name)!.runs;
 const baku = runsByTrack.find((t) => t.name === BAKU.name)!.runs;
 const jeddah = runsByTrack.find((t) => t.name === JEDDAH.name)!.runs;
 const lusail = runsByTrack.find((t) => t.name === LUSAIL.name)!.runs;
+const spa = runsByTrack.find((t) => t.name === SPA.name)!.runs;
 
 /**
  * Real pole laps (OpenF1, 2025; Las Vegas 2024; see 01_docs/circuits.md): the Hard bot's targets.
@@ -191,6 +193,15 @@ const REAL_POLES = [
     lap: 79.387,
     sectors: [29.209, 26.919, 23.259],
     sectorTolerance: 0.07,
+  },
+  {
+    // With its real heights; narrow, its slow corners sharper than the real ones (`sharpCorners`):
+    // S2, the twisty middle, is slower, won back on the straights of S1 and S3.
+    name: SPA.name,
+    runs: spa,
+    lap: 100.562,
+    sectors: [30.005, 42.579, 27.978],
+    sectorTolerance: 0.1,
   },
 ];
 

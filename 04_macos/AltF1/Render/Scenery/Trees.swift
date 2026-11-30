@@ -118,6 +118,55 @@ nonisolated extension SceneryGeometry {
         }
     }
 
+    /// One of Spa's Ardennes trees at `base`: a Norway spruce, or (one in six) a broadleaf tree.
+    /// `close`: by the walls, seen from near: the spruce's branches drawn too (needle sprays round
+    /// its tiers); in the woods beyond, its tiers only (thousands of them: few triangles, no cut-outs).
+    static func addArdennesTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, close: Bool) {
+        let size = Float(0.85 + random.next() * 0.45)
+        if close && random.next() < 1.0 / 6 {
+            addPlaneTree(&parts, base, size, &random)
+        } else {
+            addSpruce(&parts, base, size, &random, branches: close)
+        }
+    }
+
+    /// A Norway spruce (the Ardennes' own): a straight trunk 18–25 m tall under a narrow dark cone
+    /// in five overlapping tiers, wide at the foot, a spire on top; with `branches`, needle sprays
+    /// drooping round each tier's skirt.
+    private static func addSpruce(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, branches: Bool
+    ) {
+        let height = Float(18 + random.next() * 7) * size
+        let turn = Float(random.next()) * 2 * .pi
+        parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), base + SIMD3(0, height * 0.35, 0), 0.32 * size, 0.2 * size, sides: 6) }
+        let tiers = 5
+        let foot = Float(2.6 + random.next() * 0.6) * size
+        var skirts: [(y: Float, reach: Float)] = []
+        parts.edit(.spruceCore) { core in
+            for k in 0..<tiers {
+                let t = Float(k) / Float(tiers)
+                let y = height * (0.1 + 0.62 * t)
+                let reach = foot * (1 - 0.78 * t)
+                let tall = height - y
+                core.prism(placed(base + SIMD3(0, y, 0), yaw: turn + Float(k) * 0.7), sides: 8, bottom: reach, top: 0, height: min(tall, height * 0.34))
+                skirts.append((y, reach))
+            }
+        }
+        guard branches else { return }
+        let axis = base + SIMD3(0, height * 0.5, 0)
+        parts.edit(.spruceNeedles) { needles in
+            for (k, skirt) in skirts.enumerated() {
+                let sprays = 6 - k
+                for j in 0..<sprays {
+                    let a = turn + Float(k) * 0.9 + Float(j) / Float(sprays) * 2 * .pi
+                    let root = base + SIMD3(0, skirt.y + skirt.reach * 0.5, 0)
+                    let tip = root + SIMD3(cos(a), 0, sin(a)) * skirt.reach * 1.15 - SIMD3(0, skirt.reach * 0.55, 0)
+                    needles.spray(root, tip, width: skirt.reach * 0.9, around: axis)
+                }
+            }
+        }
+    }
+
     /// A plane tree: a mottled trunk forking at 3 m into four limbs, a rounded crown of nine leaf
     /// clumps (each a lumpy core and three crossed cards) round one big core.
     private static func addPlaneTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {

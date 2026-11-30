@@ -358,6 +358,31 @@ Jeddah, the stars' dome), scaled with it, so that it stands in its real directio
 as the real one from the track (~2°). Their lights (the tower's red aviation and white work lights,
 the lit jet) are points a few pixels wide whatever their distance, as the stars.
 
+## Spa-Francorchamps theme (`themes/spa.ts`, step 2.4i)
+
+A day race in the Ardennes on the real land (`spaLand.ts`, EU-DEM; `groundUnderRoutes`, as São
+Paulo's): a bright grey-blue sky, green grass, Belgium's **red and yellow kerbs**, and by the corners
+the run-off **painted in bands of red and yellow** (after the owner's photo of Eau Rouge: red by the
+kerb, yellow, red again, thin white lines between them, then the run-off's dark asphalt;
+`createSpaRunoffTexture`): `TrackTheme.runoff` with `atKerbs` (a new opt-in option: painted only
+within 25 m along the lap of a kerb, the ground's grass on the rest of the run-off; Lusail's stays
+painted all round), drawn over the elevated track's run-off grass; the physics unchanged (it drives
+as grass). **The forest**: Norway spruces (`createSpruces`: a trunk under three stacked dark cones),
+one tree in four a broadleaf (`createTrees`), dense in OSM's 74 woods and all round up to the
+barriers (`forest`, a new opt-in option of `RealCircuitLook`: up to 9000 trees in the woods, 1500 in
+each, instead of 2400 and 400; `parkTrees` 7000). Guard rails, OSM's grandstands, the pit lane and
+pit buildings (`spaLayout.ts`, generated). **Stepped stands** (owner, 2026-11-30: the stands after
+La Source towards Eau Rouge): each stand drawn as one box on the lowest ground under it sank its
+uphill end into the slope (Silver 1, 117 m long, 7 m; Raidillon's 10 m), so they are drawn in 15 m
+pieces along the track, each on its own ground (`steppedStands`, a new opt-in option;
+`standPieces(…, stepped)`): at most 1–2 m under one. OSM's "Tribune RX" left out (a 180 m deep
+outline: a huge block on the hillside).
+
+Jeddah's palms in rows keep off the Grand Prix's drivable pit lane too (owner, 2026-11-30: palms
+stood in it along the start straight): the tool now also checks each row palm against the drivable
+lane's centreline (`pitLaneOf`, as `layout` builds it) for the circuits with `palmRows` (Jeddah only):
+23 of them gone, nothing else in its scenery or layout changed.
+
 ## Lusail theme (`themes/lusail.ts`, step 2.4h)
 
 A night race in the desert (the night look above, floodlights every 30 m), **an open circuit**

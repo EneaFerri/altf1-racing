@@ -126,6 +126,16 @@ export interface RealCircuitScenery {
 export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
   readonly trees: (spots: readonly Vec2[], seed: number) => THREE.Object3D;
   readonly parkTrees?: number;
+  /**
+   * A forest circuit (Spa's Ardennes): the woods as dense as this, more trees than the others'
+   * (MAX_WOOD_TREES, MAX_TREES_PER_WOOD) in all and in each wood.
+   */
+  readonly forest?: { readonly trees: number; readonly perWood: number };
+  /**
+   * Grandstands along a slope drawn in steps (STAND_PIECE pieces, each on its own ground: Spa's,
+   * down to Eau Rouge and up the Raidillon), not as one box on the lowest ground under it.
+   */
+  readonly steppedStands?: boolean;
   readonly barrier?: WallStyle;
   /** Far scenery placed by compass (with surroundings): the track's centre and north. */
   readonly backdrop?: (centre: Vec2, north: Vec2) => THREE.Object3D;
@@ -142,7 +152,16 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
  * walls by place, drawn with `look`. See 01_docs/themes.md.
  */
 export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitLook): TrackTheme {
-  const { trees, parkTrees = PARK_TREES, barrier = 'armco', backdrop, night, ...theme } = look;
+  const {
+    trees,
+    parkTrees = PARK_TREES,
+    forest = { trees: MAX_WOOD_TREES, perWood: MAX_TREES_PER_WOOD },
+    steppedStands = false,
+    barrier = 'armco',
+    backdrop,
+    night,
+    ...theme
+  } = look;
   // On the real land (São Paulo), the park's lakes sunk into it; the water drawn at their levels.
   const dry = theme.groundHeight;
   const lakes = scenery.surroundings?.lakes ?? [];
@@ -158,7 +177,8 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         track,
         scenery,
         trees,
-        parkTrees,
+        { park: parkTrees, ...forest },
+        steppedStands,
         backdrop,
         ground,
         night !== undefined,
@@ -260,7 +280,8 @@ function buildScenery(
   track: Track,
   scenery: RealCircuitScenery,
   trees: RealCircuitLook['trees'],
-  parkTrees: number,
+  treeCounts: { readonly park: number; readonly trees: number; readonly perWood: number },
+  steppedStands: boolean,
   backdrop: RealCircuitLook['backdrop'],
   ground: Ground,
   night: boolean,
@@ -281,7 +302,13 @@ function buildScenery(
     elevated ? liftInstances(object, ground) : object;
 
   for (const stand of scenery.stands) {
-    for (const box of standPieces(track, stand.footprint, GRANDSTAND_REACH, STAND_PIECE)) {
+    for (const box of standPieces(
+      track,
+      stand.footprint,
+      GRANDSTAND_REACH,
+      STAND_PIECE,
+      steppedStands,
+    )) {
       objects.push(standOn(placeOn(createGrandstand(box.length), box), box));
       keepClear.push(cover(box));
     }
@@ -441,7 +468,7 @@ function buildScenery(
     .flatMap((wood, i) => {
       const bounds = polygonBounds(wood);
       const area = (bounds.maxX - bounds.minX) * (bounds.maxZ - bounds.minZ);
-      const count = Math.min(MAX_TREES_PER_WOOD, Math.round((area * 0.5) / WOOD_SPACING ** 2));
+      const count = Math.min(treeCounts.perWood, Math.round((area * 0.5) / WOOD_SPACING ** 2));
       return scatter(track, count, bounds, {
         ...options,
         seed: 101 + i,
@@ -449,8 +476,8 @@ function buildScenery(
         inside: wood,
       });
     })
-    .slice(0, MAX_WOOD_TREES);
-  const inPark = scatter(track, parkTrees, trackBounds(track, 350), {
+    .slice(0, treeCounts.trees);
+  const inPark = scatter(track, treeCounts.park, trackBounds(track, 350), {
     ...options,
     seed: 7,
     spacing: PARK_SPACING,

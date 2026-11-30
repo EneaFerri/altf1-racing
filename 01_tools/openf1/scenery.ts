@@ -23,7 +23,7 @@ import { circuitById, type Landmark, type PalmRow } from './circuits.ts';
 import { elevationOf } from './elevation.ts';
 import { generate, toGame } from './generate.ts';
 import { realLocator } from './locate.ts';
-import { PIT_LANE_WIDTH, PIT_WALL, realPitLane, wrapped } from './pitLane.ts';
+import { PIT_LANE_WIDTH, PIT_WALL, pitLaneOf, realPitLane, wrapped } from './pitLane.ts';
 import { chain, type Point } from './geometry.ts';
 import {
   osmPath,
@@ -368,10 +368,22 @@ function writeLayout(): void {
   const raw = readJson<RawScenery>(sceneryPath(circuit.id));
   const toProfile = osmToProfile(profile.osmFrame);
   const toWorld = toGame(profile, circuit, circuit.scale);
-  const track = buildTrack(
-    generate(profile, circuit, circuit.scale, elevationOf(circuit, profile)).definition,
-  );
+  const definition = generate(
+    profile,
+    circuit,
+    circuit.scale,
+    elevationOf(circuit, profile),
+  ).definition;
+  const track = buildTrack(definition);
   const n = profile.stations.length;
+  // The palms in rows keep off the Grand Prix's drivable pit lane too (Jeddah's, owner
+  // 2026-11-30: palms stood in it), not only off the decorative one: its centreline.
+  const drivableLane: Point[] = circuit.palmRows
+    ? pitLaneOf(circuit, profile, raw, track, definition).definition.points.map((p) => [
+        p.at.x,
+        p.at.z,
+      ])
+    : [];
 
   const relative = realLocator(profile, circuit, FOOTPRINT_REACH);
 
@@ -614,6 +626,7 @@ function writeLayout(): void {
         circuit.landmarks ?? [],
         circuit.townReach !== undefined ? circuit.townReach * circuit.scale : CITY_REACH,
         palmRowSpots(circuit.palmRows ?? [], profile.length),
+        drivableLane,
       )
     : null;
 
@@ -910,6 +923,7 @@ function townLayers(
   landmarks: readonly Landmark[],
   reach: number,
   palmSpots: readonly Spot[],
+  drivableLane: readonly Point[],
 ): Town {
   const world = (f: SceneryFeature): Point[] => f.points.map((p) => toWorld(p));
   const loc = ([x, z]: Point) => locateOnTrack(track, vec2(x, z));
@@ -1078,11 +1092,12 @@ function townLayers(
     .map((f) => world(f)[0]!)
     .filter((p) => clearance(track, p) >= TREE_GAP)
     .filter((p) => !city.some((b) => insidePolygon(p, b.points)));
-  // The rows placed by hand: on land, off the buildings, stands and pits.
+  // The rows placed by hand: on land, off the buildings, stands and pits (the drivable lane too).
   const rowPalms = palmSpots
     .map((spot) => fromSpot(track, spot))
     .filter((p) => clearance(track, p) >= TREE_GAP)
     .filter((p) => !onOccupied(p))
+    .filter((p) => polylineDistance(p, drivableLane) >= laneReach / 2)
     .filter((p) => ![...sea, ...city.map((b) => b.points)].some((ring) => insidePolygon(p, ring)));
 
   return {
@@ -1094,6 +1109,19 @@ function townLayers(
     palms: [...palms, ...rowPalms],
     tunnel,
   };
+}
+
+/** Distance from `p` to the polyline `line` (Infinity when it has no segment). */
+function polylineDistance([x, z]: Point, line: readonly Point[]): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1]!;
+    const [bx, bz] = line[i]!;
+    const len2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / len2));
+    best = Math.min(best, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t));
+  }
+  return best;
 }
 
 /** The spots of the palms in rows (`palmRows`), from real metres to lap fractions. */

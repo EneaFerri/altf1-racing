@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { TrackTheme } from '../themes/theme';
-import { dryLook, rainLook, weatherLook } from './look';
+import { dryLook, rainLook, stageLook, weatherLook } from './look';
 
 const theme = (sky: string, sun = 1.2): TrackTheme =>
   ({
@@ -47,5 +47,24 @@ describe('weatherLook', () => {
     expect(weatherLook(day, 'dry')).toEqual(dryLook(day));
     expect(dryLook(day)).toMatchObject({ sky: day.sky, fog: day.fog, road: '#ffffff' });
     expect(weatherLook(day, 'rain')).toEqual(rainLook(day));
+  });
+});
+
+describe('stageLook', () => {
+  const day = theme('#a9cce6');
+
+  it('is the dry look at 0 and the rain look at 1', () => {
+    expect(stageLook(day, { cloud: 0, rain: 0, wet: 0 })).toEqual(dryLook(day));
+    expect(stageLook(day, { cloud: 1, rain: 1, wet: 1 })).toEqual(rainLook(day));
+  });
+
+  it('darkens the sky as it clouds over, the road as it gets wet', () => {
+    const half = stageLook(day, { cloud: 0.5, rain: 0, wet: 0 });
+    expect(hsl(half.sky).s).toBeLessThan(hsl(day.sky).s);
+    expect(hsl(half.sky).s).toBeGreaterThan(hsl(rainLook(day).sky).s);
+    expect(half.road).toBe('#ffffff');
+    const damp = stageLook(day, { cloud: 1, rain: 0.2, wet: 0.2 });
+    expect(hsl(damp.road).l).toBeLessThan(1);
+    expect(hsl(damp.road).l).toBeGreaterThan(hsl(rainLook(day).road).l);
   });
 });

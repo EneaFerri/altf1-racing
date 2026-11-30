@@ -12,6 +12,7 @@ import {
   MONZA,
   SAO_PAULO,
   SINGAPORE,
+  SPA,
   type TrackDefinition,
 } from '@altf1/shared';
 import {
@@ -135,6 +136,14 @@ import {
   SINGAPORE_STANDS,
   SINGAPORE_WOODS,
 } from './singaporeLayout';
+import {
+  SPA_OVAL,
+  SPA_OVAL_WIDTH,
+  SPA_PIT_BUILDINGS,
+  SPA_PIT_LANE,
+  SPA_STANDS,
+  SPA_WOODS,
+} from './spaLayout';
 
 /** Every real circuit's generated scenery, with what it must contain. */
 const CIRCUITS: readonly {
@@ -283,6 +292,20 @@ const CIRCUITS: readonly {
     // OSM's main grandstand (unnamed), four by hand at the corners.
     minStands: 4,
     mainStand: 'Tribuna',
+  },
+  {
+    definition: SPA,
+    scenery: {
+      stands: SPA_STANDS,
+      pitLane: SPA_PIT_LANE,
+      pitBuildings: SPA_PIT_BUILDINGS,
+      woods: SPA_WOODS,
+      oval: SPA_OVAL,
+      ovalWidth: SPA_OVAL_WIDTH,
+    },
+    // OSM's eight: the F1's main one on the start straight, Raidillon's, the others round the lap.
+    minStands: 6,
+    mainStand: 'Tribune F1',
   },
 ];
 

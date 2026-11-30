@@ -138,16 +138,18 @@ export function fitsBeside(track: Track, box: Footprint, reach: Reach): boolean 
 /**
  * Where to draw a stand on `spots`: its own box when that fits beside the track; else (a long stand
  * on a bend, whose straight box would cut into the track) pieces about `pieceLength` m long that
- * follow the track at the footprint's nearest gap, leaving out those that don't fit.
+ * follow the track at the footprint's nearest gap, leaving out those that don't fit. `stepped`:
+ * always in pieces (a stand along a slope, each piece on its own ground: Spa's).
  */
 export function standPieces(
   track: Track,
   spots: readonly TrackSpot[],
   reach: Reach,
   pieceLength: number,
+  stepped = false,
 ): Footprint[] {
   const whole = footprintBox(track, spots);
-  if (fitsBeside(track, whole, reach)) return [whole];
+  if (!stepped && fitsBeside(track, whole, reach)) return [whole];
   const ats = spots.map(([at]) => at);
   let from = Math.min(...ats);
   let to = Math.max(...ats);

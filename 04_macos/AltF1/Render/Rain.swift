@@ -17,9 +17,8 @@ import RealityKit
 @MainActor
 final class RainEffects {
     let root = Entity()
-    /// Wetness from which the sky is overcast (back to the sun below `clearBelow`).
+    /// Wetness from which it counts as raining: the cars' rain light flashes (`CarEntity.setWet`).
     static let overcastFrom = 0.3
-    static let clearBelow = 0.2
     /// Standing water shows from this wetness and is full from `puddlesFull` (a full-wet track).
     static let puddlesFrom = 0.45
     static let puddlesFull = 0.75
@@ -66,9 +65,11 @@ final class RainEffects {
         for child in entity.children { wets(child) }
     }
 
-    /// One frame at `wetness`: the camera at `camera`, the road under the followed car at `road`
-    /// (m), `seconds` since the last frame.
-    func update(wetness: Double, camera: SIMD3<Float>, road: Float, seconds: Double) {
+    /// One frame at `stage`: the drops as hard as its `rain` (from a drizzle), the track as wet as
+    /// its `wet`; the camera at `camera`, the road under the followed car at `road` (m), `seconds`
+    /// since the last frame.
+    func update(_ stage: WeatherStage, camera: SIMD3<Float>, road: Float, seconds: Double) {
+        let wetness = stage.wet
         // The drops are carried ahead of the camera by its speed: they land where it will be.
         let velocity = lastCamera.map { (camera - $0) / Float(max(seconds, 1.0 / 240)) } ?? .zero
         lastCamera = camera
@@ -79,7 +80,7 @@ final class RainEffects {
         let w = Float(wetness)
         for (entity, rate) in [(near, Self.nearRate), (far, Self.farRate)] {
             guard var emitter = entity.components[ParticleEmitterComponent.self] else { continue }
-            let birth = rate * w
+            let birth = rate * Float(stage.rain)
             emitter.isEmitting = birth > 1
             emitter.mainEmitter.birthRate = birth
             entity.components.set(emitter)

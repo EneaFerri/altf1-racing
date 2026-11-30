@@ -1,6 +1,6 @@
 # Elevation (Phase 3)
 
-**Two maps with heights: Monaco and São Paulo (2.4e)**, in single player and in every online mode. Built in Phase 3 as
+**Maps with heights: Monaco, São Paulo (2.4e), Baku (2.4f) and Spa-Francorchamps (2.4i)**, in single player and in every online mode. Built in Phase 3 as
 "Monaco v2" beside the flat Monaco; since step 2.4b it is the only Monaco (the flat one removed,
 v2 renamed: below). Every other track stays flat and untouched; São Paulo is the second
 elevated circuit (2.4e, [below](#são-paulo-24e)). Plan and status: [roadmap.md](roadmap.md#phase-3--elevation-monaco-v2-).
@@ -236,3 +236,22 @@ land is as before. Heights aligned by the median gap to the land: OpenF1 + 36.0 
 | Steepest descent (50 m) | −9.5 % from 3731 m, turn 15                     | the drop back to the boulevard |
 | Under the land          | 180 m from 855 m, Azadliq Avenue                | SRTM's roofs beside the avenue |
 | Land for the client     | 253 × 188 heights, 12.5 m apart (`bakuLand.ts`) |                                |
+
+## Spa-Francorchamps (2.4i)
+
+The fourth elevated circuit, on **EU-DEM 25 m** (Europe) as Monaco. Heights aligned by the median
+gap to the land: OpenF1 + 4.2 m.
+
+| What                    | Value                                          | Reference                                           |
+| ----------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Height difference       | 102.3 m                                        | ~102 m, the figure commonly cited for Spa           |
+| Highest point           | 472.0 m at 2584 m, past Les Combes             | the top of the lap, by Malmedy                      |
+| Lowest point            | 369.8 m at 5094 m, Paul Frère                  | the bottom of the descent to Stavelot               |
+| Start line              | 418.1 m                                        |                                                     |
+| Steepest climb (50 m)   | +14.5 % from 1115 m, Raidillon                 | Eau Rouge and Raidillon, the lap's famous climb     |
+| Steepest descent (50 m) | −8.7 % from 3319 m, from Speaker's Corner      | down to Pouhon                                      |
+| Under the land          | 405 m from 6274 m, braking for the chicane     | EU-DEM counts the forest's canopy (a surface model) |
+| Land for the client     | 225 × 188 heights, 12.5 m apart (`spaLand.ts`) |                                                     |
+
+Real metres, like the others: the track is 0.858 × the real one, so its gradients are a little
+steeper in the game (Raidillon ~17%).

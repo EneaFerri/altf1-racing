@@ -78,6 +78,10 @@ final class OnlineSession: RaceSession {
     var current: GameState { predictor.current ?? Self.empty }
     /// How wet the track is now: the server's forecast at the predicted tick.
     var wetness: Double { info.map { wetnessAt($0.forecast, current.tick) } ?? 0 }
+    /// The weather's look by the server's forecast, ahead of the wetness.
+    var weatherStage: WeatherStage {
+        info.map { AltF1Core.weatherStage($0.forecast, tick: current.tick) } ?? steadyWeatherStage(0)
+    }
     var mayRain: Bool { canRain }
     var ownPitBox: Int? { info?.boxes[playerId] }
 

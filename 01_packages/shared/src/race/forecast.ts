@@ -6,6 +6,7 @@ import {
   type Forecast,
   type ForecastParams,
   type Weather,
+  wetnessAt,
 } from '../config/weather';
 
 /**
@@ -54,6 +55,53 @@ export function raceForecast(
     { tick: begins, wetness: turn.from },
     { tick: ends, wetness: turn.to },
   ];
+}
+
+/**
+ * How the weather looks at a moment (view only, 2.8: a variable GP's turn drawn smoothly, owner
+ * 2026-11-30): `cloud` how overcast and dark the sky (0 the theme's own, 1 the rain's), `rain` how
+ * hard it falls (0 none … 1 the full rain's drops), `wet` how wet the track is drawn.
+ */
+export interface WeatherStage {
+  readonly cloud: number;
+  readonly rain: number;
+  readonly wet: number;
+}
+
+/**
+ * The look reads the forecast ahead (s): the clouds gather `cloudLead` before the track gets wet
+ * (and clear before it dries), the rain starts `rainLead` before; fully overcast from a wetness of
+ * `overcastAt` on.
+ */
+export const WEATHER_LOOK_PARAMS = { cloudLead: 45, rainLead: 8, overcastAt: 0.45 } as const;
+
+/**
+ * The weather's look at `tick` under `forecast`: the sky clouds over and darkens, then a few drops
+ * fall, harder and harder as the track gets wet (the reverse as it dries: the rain eases with the
+ * clouds clearing ahead of the track). A steady forecast gives a steady look (a rain GP: 1, 1, 1).
+ */
+export function weatherStage(
+  forecast: Forecast,
+  tick: number,
+  p: typeof WEATHER_LOOK_PARAMS = WEATHER_LOOK_PARAMS,
+): WeatherStage {
+  const ahead = (seconds: number): number =>
+    wetnessAt(forecast, tick + Math.round(seconds * TICK_RATE));
+  const clouds = ahead(p.cloudLead);
+  return {
+    cloud: smoothstep(Math.min(1, clouds / p.overcastAt)),
+    rain: Math.min(ahead(p.rainLead), clouds),
+    wet: wetnessAt(forecast, tick),
+  };
+}
+
+/** The look of a track steadily `wetness` wet (Test's dev rain, a constant forecast). */
+export function steadyWeatherStage(wetness: number): WeatherStage {
+  return weatherStage([{ tick: 0, wetness }], 0);
+}
+
+function smoothstep(t: number): number {
+  return t * t * (3 - 2 * t);
 }
 
 function between([min, max]: readonly [number, number], t: number): number {

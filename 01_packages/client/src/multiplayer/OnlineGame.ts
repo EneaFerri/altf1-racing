@@ -85,7 +85,7 @@ export class OnlineGame {
             {
               markPitBox: (box) => this.view.markPitBox(box),
               showFlagMarshal: (on) => this.view.showFlagMarshal(on),
-              setWetness: (wetness) => this.view.setWetness(wetness),
+              setWeatherStage: (stage) => this.view.setWeatherStage(stage),
               setSafetyCar: (info) => this.view.setSafetyCar(info),
               // The crashes' debris and marshals, and their sectors yellow on the map.
               setYellowFlags: (flags) => {

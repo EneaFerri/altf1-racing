@@ -293,10 +293,23 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   ripples, stones; its night tint warm), the wide run-offs (20 m) painted as the real one's (after the
   owner's photo: maroon by the kerbs, an orange line, Sadu diamonds on pale paint, the asphalt's
   grain and wear through it; `SceneryTextures.lusailRunoff`) drawn once across as their own strip
-  on the flat track (`CircuitLook.paintedRunoff` → `TrackMesh.build(runoffPaint:)`),
+  on the flat track (`CircuitLook.runoffPaint` → `TrackMesh.build(runoffPaint:)`),
   the far barrier a low tyre wall (concrete by the stands and the pits), lifelike date palms
   scattered round the complex (`Trees.datePalms` with `parkTrees` 160), the complex's buildings lit
   window by window, the stands.
+- **Spa-Francorchamps** (X.5h, 2026-11-30; owner: "as realistic as possible", photos of the
+  satellite view and of Eau Rouge): `CircuitLook` "spa", on the real land (EU-DEM): the grass,
+  Belgium's red and yellow kerbs all round (`kerbs`), the run-off painted by the corners in bands of
+  red and yellow with the asphalt's grain and wear through them (`SceneryTextures.spaRunoff`;
+  `runoffPaint: .spa` with `runoffPaintAtKerbs` 25 m: drawn over the elevated track's run-off grass
+  only within 25 m of a kerb, as the web's `atKerbs`), guard rails, OSM's stands and pits; **the
+  Ardennes' forest** (`Trees.ardennes`, `Trees.addArdennesTree`): Norway spruces 18–25 m tall,
+  dense in the woods (`CircuitLook.forest`: 5000 trees, 1000 a wood; `parkTrees` 2500) as five
+  overlapping dark tiers (few triangles, no cut-outs: with needle cards on all of them the frame
+  rate fell to 14 fps on the Kemmel straight; now ~120), and a line of them behind the walls drawn
+  with their branches (drooping needle sprays round each tier, `TreeTextures.needles` in a darker
+  tone; Baku's unchanged), one in six there a broadleaf tree. The stands stepped down the slopes
+  (`CircuitLook.steppedStands`, `standPieces(…, stepped:)`), as the web's.
 
 ## Online (X.7)
 
@@ -407,8 +420,14 @@ and X.7d the online Grand Prix done, awaiting the owner's test with friends. How
   into an irregular pool with a soft edge (`RainTextures.puddleShapes`, four shapes), mirror-smooth
   and nearly black, the drops' rings spreading on it (`RainTextures.ripples`: 8 normal-map frames
   at 14 fps).
-- **Sky**: overcast from 0.3 (`ProceduralTextures.overcastSky`, also the lighting), back to the sun
-  below 0.2; the sun dims with the cloud.
+- **The turn, smoothly** (owner, 2026-11-30; `weatherStage`, as the web's: [weather.md](weather.md#the-turn-smoothly-owner-2026-11-30)):
+  `RaceSession.weatherStage` reads the forecast ahead (the Grand Prix's, online the server's). The
+  sky: the overcast sky (`ProceduralTextures.overcastSky`) on a dome round the camera (4.6 km, inside
+  the far plane, beyond São Paulo's skyline), as opaque as it is cloudy, over the clear skybox; the
+  scene lit by the overcast sky from half cloud on; once the dome is all but opaque (0.97) the
+  overcast skybox takes its place behind it, unseen, and the dome goes when fully overcast (the
+  rain GP's look as before; the dome a shade darker, 96%, to match it: measured). The sun dims with
+  the cloud. The drops by `rain` (from a drizzle), the wet track and the puddles by `wet`.
 - **Cars**: spray from the rear tyres (particles, by speed and wetness), the rain light flashing.
 - **Tyres**: the sidewall bands of all four compounds; the tyre panel offers 1–4 in the box.
 - Dev: `ALTF1_WEATHER=rain|variable`, `ALTF1_WETNESS=<0…1>` (the look at that wetness).

@@ -58,6 +58,11 @@ ambiguous.
    `spacing` m apart, centred where the lane passes the start line (found from the points'
    positions on the track), and the limit lines `margin` m before the first and after the last,
    instead of 4–5.
+9. **Cut short** (`pitLaneEnd`, Spa-Francorchamps: 290 m): OSM's lane is cut where it reaches that
+   far along the lap and rejoins the track's edge there (with `pitLaneAtEdge`). Spa's real exit
+   rounds La Source's inside to the run down to Eau Rouge: a U-turn tighter than the lane's own
+   width inside the game's tighter hairpin (its walls folded), so it rejoins on the inside of La
+   Source's braking zone instead.
 
 Checks: the tool reports any lane point too close to another stretch (none now) and any of its
 walls folding back (a turn tighter than its half-width: none now), and draws

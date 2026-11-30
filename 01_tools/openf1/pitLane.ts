@@ -100,6 +100,12 @@ export function realPitLane(
     if (i > 0 && wrapped(r.at - last) < -0.002) keep[i] = false;
     else last = r.at;
   });
+  // Cut where it reaches `pitLaneEnd` along the lap (Spa's, before it rounds La Source's inside).
+  const end = circuit.pitLaneEnd;
+  if (end !== undefined) {
+    const cut = located.findIndex((r, i) => i > 0 && wrapped(r.at - end / profile.length) > 0);
+    if (cut > 0) keep.fill(false, cut);
+  }
   const kept = located.filter((_, i) => keep[i]);
   return {
     points: ordered.filter((_, i) => keep[i]),

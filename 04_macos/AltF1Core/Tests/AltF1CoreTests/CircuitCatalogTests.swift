@@ -4,18 +4,18 @@ import Testing
 @testable import AltF1Core
 
 @Suite struct CircuitCatalogTests {
-    @Test func listsTheTenCircuitsInMenuOrder() throws {
+    @Test func listsTheElevenCircuitsInMenuOrder() throws {
         let names = try CircuitCatalog.entries().map(\.name)
         #expect(
             names == [
                 "Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas",
-                "São Paulo", "Baku", "Jeddah", "Lusail",
+                "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps",
             ])
     }
 
-    @Test func onlyMonacoSaoPauloAndBakuAreElevated() throws {
+    @Test func onlyMonacoSaoPauloBakuAndSpaAreElevated() throws {
         let elevated = try CircuitCatalog.entries().filter(\.elevated).map(\.id)
-        #expect(elevated == ["monaco", "saoPaulo", "baku"])
+        #expect(elevated == ["monaco", "saoPaulo", "baku", "spa"])
     }
 
     @Test func everyCircuitHasItsData() throws {

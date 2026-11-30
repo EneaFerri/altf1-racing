@@ -23,8 +23,10 @@ struct CircuitLook: Sendable {
     /// `real`: lifelike plane trees, Eldar pines and date palms, and a line of trees behind the
     /// walls (Baku: `SceneryGeometry.addRealTree`); `mexico`: Mexico City's park, lifelike too:
     /// ash trees, eucalyptus, Mexican cypresses and fan palms (`SceneryGeometry.addMexicoTree`);
-    /// `datePalms`: lifelike date palms only, where the layout plants them (Jeddah's Corniche).
-    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms }
+    /// `datePalms`: lifelike date palms only, where the layout plants them (Jeddah's Corniche);
+    /// `ardennes`: Spa's forest of Norway spruces, a line of them behind the walls with their
+    /// branches and a few broadleaf trees among them (`SceneryGeometry.addArdennesTree`).
+    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms, ardennes }
 
     var ground: GroundKind
     var trees: Trees
@@ -52,9 +54,19 @@ struct CircuitLook: Sendable {
     var seaTint: UInt32? = nil
     /// A circuit's own landmarks' materials (Baku's limestone, glass, carpet).
     var landmarks: Landmarks? = nil
-    /// A flat circuit whose run-off is painted on its ground (Lusail's: maroon, an orange line,
-    /// Sadu diamonds; `SceneryTextures.lusailRunoff`): drawn as its own strip beside the road.
-    var paintedRunoff: Bool = false
+    /// A run-off painted on its ground, drawn as its own strip beside the road: Lusail's (maroon, an
+    /// orange line, Sadu diamonds; `SceneryTextures.lusailRunoff`), all round its flat lap; Spa's
+    /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) by the kerbs only (`runoffPaintAtKerbs`).
+    var runoffPaint: RunoffPaint? = nil
+    /// The paint only within this many metres along the lap of a kerb (Spa's corners), the grass on
+    /// the rest of the run-off; nil: all round (Lusail's). The web's `TrackTheme.runoff.atKerbs`.
+    var runoffPaintAtKerbs: Double? = nil
+    /// A forest circuit (Spa's Ardennes): its woods denser than the others' (2400 trees in all, 400
+    /// in each wood), as the web's `RealCircuitLook.forest`.
+    var forest: Forest? = nil
+    /// Grandstands along a slope drawn in steps (15 m pieces, each on its own ground: Spa's, down to
+    /// Eau Rouge and up the Raidillon), not as one box on the lowest ground under it.
+    var steppedStands: Bool = false
     /// The camera's far plane when not `defaultFarPlane` (m): Jeddah's, so that its landmarks 10–13
     /// km away stand on the horizon beyond the track's ends (`SceneryGeometry.horizon`).
     var farPlane: Float? = nil
@@ -64,6 +76,14 @@ struct CircuitLook: Sendable {
 
     enum Landmarks: Sendable { case baku, mexico, jeddah }
 
+    enum RunoffPaint: Sendable { case lusail, spa }
+
+    /// How many trees at most in the woods, in all and in each wood.
+    struct Forest: Sendable {
+        var trees: Int
+        var perWood: Int
+    }
+
     /// A stretch of kerbs in their own colours, blocks in turn.
     struct KerbPaint: Sendable {
         var from: Double
@@ -72,7 +92,7 @@ struct CircuitLook: Sendable {
     }
 
     /// The circuits whose scenery is done: Monaco (X.5a), Singapore (X.5b), São Paulo (X.5c), Baku
-    /// (X.5d), Mexico City (X.5e), Jeddah (X.5f). Others
+    /// (X.5d), Mexico City (X.5e), Jeddah (X.5f), Lusail (X.5g), Spa-Francorchamps (X.5h). Others
     /// are added one at a time.
     static func of(_ circuitId: String) -> CircuitLook? {
         switch circuitId {
@@ -151,7 +171,19 @@ struct CircuitLook: Sendable {
             // complex, its buildings lit window by window, the main grandstand and the F1's stands.
             CircuitLook(
                 ground: .sand, trees: .datePalms, parkTrees: 160, barrier: .tyres, hills: false,
-                highland: nil, night: true, flatRoofs: 1, paintedRunoff: true)
+                highland: nil, night: true, flatRoofs: 1, runoffPaint: .lusail)
+        case "spa":
+            // Spa-Francorchamps in the Ardennes, on its real land (Eau Rouge, Raidillon, the descent
+            // to Stavelot): a dense forest of lifelike Norway spruces with a few broadleaf trees, up
+            // to the walls all round; Belgium's red and yellow kerbs and, by the corners, the run-off
+            // painted in bands of red and yellow (after the owner's photo of Eau Rouge); guard
+            // rails, OSM's grandstands, pit lane and buildings.
+            CircuitLook(
+                ground: .grass, trees: .ardennes, parkTrees: 2500, barrier: .armco, hills: false,
+                highland: nil, night: false,
+                kerbs: [KerbPaint(from: 0, to: .infinity, colors: [SIMD3(0.85, 0.12, 0.08), SIMD3(0.95, 0.76, 0.02)])],
+                runoffPaint: .spa, runoffPaintAtKerbs: 25, forest: Forest(trees: 5000, perWood: 1000),
+                steppedStands: true)
         default:
             nil
         }

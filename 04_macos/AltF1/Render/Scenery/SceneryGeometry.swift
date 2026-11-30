@@ -14,6 +14,8 @@ nonisolated struct SceneryParts: Sendable {
         case palmTrunk, palmFronds, treeTrunk, treeCrown
         /// Lifelike trees (`CircuitLook.Trees.real`): leaf and needle cards, their cores, bark.
         case leaves, leafCore, needles, needleCore, barkPlane, barkPine, palmLeaf, palmDry, palmBark
+        /// Spa's Norway spruces (`CircuitLook.Trees.ardennes`): their darker needles and cores.
+        case spruceNeedles, spruceCore
         case standCrowd, standConcrete, standRoof, pitConcrete, pitGarage, pitLane
         case tunnelInside, tunnelOutside, tunnelLights
         case hills
@@ -105,7 +107,7 @@ nonisolated enum SceneryGeometry {
 
         parts.wallStyles = wallStyles(track, scenery, look.barrier)
         var keepClear: [Circle] = []
-        addStands(&parts, track, scenery, ground, &keepClear)
+        addStands(&parts, track, scenery, look, ground, &keepClear)
         addPit(&parts, track, scenery, ground, &keepClear)
         if let stadiums = scenery.stadiums { addStadiums(&parts, track, stadiums, &keepClear) }
         var town = scenery.city ?? []
@@ -227,15 +229,15 @@ nonisolated enum SceneryGeometry {
 
     /// Grandstands: seven stepped rows of spectators, a back wall, a roof sloping towards the track.
     private static func addStands(
-        _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ ground: (Vec2) -> Double,
-        _ keepClear: inout [Circle]
+        _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ look: CircuitLook,
+        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle]
     ) {
         let rows = 7
         let rowDepth: Float = 1.4
         let rowRise: Float = 0.9
         let reach = Reach(back: Double(Float(rows) * rowDepth) + 0.6, roof: 3)
         for stand in scenery.stands {
-            for box in standPieces(track, stand.footprint, reach, pieceLength: 15) {
+            for box in standPieces(track, stand.footprint, reach, pieceLength: 15, stepped: look.steppedStands) {
                 let y = Float(track.elevated ? box.corners.map(ground).min()! : 0)
                 let frame = placed(
                     SIMD3(Float(box.front.x), y, Float(box.front.z)), yaw: Float(atan2(box.towardsTrack.x, box.towardsTrack.z)))
@@ -690,12 +692,13 @@ nonisolated enum SceneryGeometry {
             }
         }
         var spots: [Vec2] = []
+        let forest = look.forest ?? CircuitLook.Forest(trees: 2400, perWood: 400)
         for (i, wood) in scenery.woods.enumerated() {
             let b = polygonBounds(wood)
-            let count = min(400, Int(jsRound((b.maxX - b.minX) * (b.maxZ - b.minZ) * 0.5 / 81)))
+            let count = min(forest.perWood, Int(jsRound((b.maxX - b.minX) * (b.maxZ - b.minZ) * 0.5 / 81)))
             spots += scatter(track, count: count, area: b, seed: 101 + i, margin: 8, spacing: 9, avoid: keepClear, inside: wood)
         }
-        spots = Array(spots.prefix(2400))
+        spots = Array(spots.prefix(forest.trees))
         let inWoods = spots.count
         if look.parkTrees > 0 {
             spots += scatter(track, count: look.parkTrees, area: trackBounds(track, margin: 350), seed: 7, margin: 8, spacing: 24, avoid: keepClear)
@@ -720,7 +723,18 @@ nonisolated enum SceneryGeometry {
                 addMexicoTree(&parts, base, &random, palms: i >= inWoods)
             case .datePalms:
                 addRealPalm(&parts, base, &random)
+            case .ardennes:
+                addArdennesTree(&parts, base, &random, close: false)
             }
+        }
+        if case .ardennes = look.trees {
+            // The forest up to the walls all round: a line of trees behind them too.
+            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
+            var wallRandom = SceneryRandom(17)
+            for spot in behind {
+                addArdennesTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, close: true)
+            }
+            return
         }
         if case .mexico = look.trees {
             // A line of trees behind the walls too, wherever the ground is free.

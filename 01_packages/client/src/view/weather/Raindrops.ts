@@ -72,6 +72,8 @@ uniform float uSpeed;
 uniform vec2 uWind;
 uniform float uLength;
 attribute float aEnd;
+attribute float aRank;
+uniform float uDensity;
 varying float vEye;
 varying float vAcross;
 void main() {
@@ -82,7 +84,8 @@ void main() {
   // The streak's tail trails up and back along the fall.
   p += normalize(vec3(-uWind.x, 1.0, -uWind.y)) * uLength * aEnd;
   vec4 eye = modelViewMatrix * vec4(p, 1.0);
-  vEye = length(eye.xyz);
+  // Only the share uDensity of the drops falls: a drizzle, then harder and harder.
+  vEye = aRank < uDensity ? length(eye.xyz) : -1.0;
   vAcross = length(p.xz - uCamera.xz) / (uBox.x * 0.5);
   gl_Position = projectionMatrix * eye;
 }
@@ -97,6 +100,7 @@ varying float vEye;
 varying float vAcross;
 void main() {
   // None in the face; fading out towards the box's sides, so no drop pops in or out.
+  if (vEye < 0.0) discard;
   float alpha = uOpacity * smoothstep(uNear, uNear + uFadeIn, vEye) * (1.0 - smoothstep(0.6, 0.95, vAcross));
   if (alpha <= 0.0) discard;
   gl_FragColor = vec4(uColor, alpha);
@@ -118,16 +122,20 @@ export class Raindrops {
     const random = seededRandom(SEED);
     const base: number[] = [];
     const end: number[] = [];
+    const rank: number[] = [];
     for (let i = 0; i < params.count; i++) {
       const x = random() * params.width;
       const y = random() * params.height;
       const z = random() * params.width;
+      const r = random();
       base.push(x, y, z, x, y, z);
       end.push(0, 1);
+      rank.push(r, r);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(base, 3));
     geometry.setAttribute('aEnd', new THREE.Float32BufferAttribute(end, 1));
+    geometry.setAttribute('aRank', new THREE.Float32BufferAttribute(rank, 1));
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -143,6 +151,7 @@ export class Raindrops {
         uLength: { value: 0 },
         uColor: { value: new THREE.Color(COLOR) },
         uOpacity: { value: 0 },
+        uDensity: { value: 1 },
         uNear: { value: 0 },
         uFadeIn: { value: 0 },
       },
@@ -150,6 +159,16 @@ export class Raindrops {
     this.object = new THREE.LineSegments(geometry, this.material);
     this.object.frustumCulled = false; // it is always round the camera
   }
+
+  /**
+   * How hard it rains (0 … 1): that share of the drops falls, fainter when few (a drizzle). 1: the
+   * full rain, as the params say.
+   */
+  setIntensity(intensity: number): void {
+    this.intensity = Math.max(0, Math.min(1, intensity));
+  }
+
+  private intensity = 1;
 
   /** Call every frame it is shown: the drops fall on round `camera`. */
   update(camera: THREE.Camera, frameSeconds: number): void {
@@ -164,7 +183,8 @@ export class Raindrops {
     u.uSpeed!.value = p.speed;
     (u.uWind!.value as THREE.Vector2).set(p.windX, p.windZ);
     u.uLength!.value = p.length;
-    u.uOpacity!.value = p.opacity;
+    u.uOpacity!.value = p.opacity * (0.5 + 0.5 * this.intensity);
+    u.uDensity!.value = this.intensity;
     u.uNear!.value = p.nearClear;
     u.uFadeIn!.value = p.fadeIn;
   }

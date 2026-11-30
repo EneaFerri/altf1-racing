@@ -62,7 +62,7 @@ import Testing
         return try buildTrack(CircuitCatalog.definition(entry.id), pitLane: true)
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps"])
     func compilesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)
@@ -70,7 +70,7 @@ import Testing
         #expect(diffs.isEmpty, "\(name): \(diffs.joined(separator: "\n"))")
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps"])
     func locatesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)

@@ -224,6 +224,13 @@ export interface CircuitConfig {
    */
   readonly pitLaneOutset?: number;
   /**
+   * OSM's lane is cut where it reaches this far along the lap (m, real, from the line), and rejoins
+   * the track's edge there (needs `pitLaneAtEdge`): Spa's real exit rounds La Source's inside to
+   * the run down to Eau Rouge, where the game's tighter hairpin leaves it no room. Default: the
+   * whole lane.
+   */
+  readonly pitLaneEnd?: number;
+  /**
    * The boxes `spacing` m apart, centred where the lane passes the start line, and the limiter only
    * `margin` m before the first and after the last (São Paulo's lane is 1350 m long). Default: the
    * limit lines where the lane is fully beside the track, the boxes over the garages or spread.
@@ -324,6 +331,12 @@ const FIA_MINIMUM = 'FIA Appendix O: 12 m, the minimum of a new Grade 1 circuit'
 const JEDDAH_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 /** Lusail: the official figure, the same all round (MotoGP's circuit specs). */
 const MOTOGP_LUSAIL = 'motogp.com circuit specs: 12 m';
+/**
+ * Spa: no width published, no asphalt areas in OSM: the FIA's minimum (12 m) in the tight corners,
+ * La Source and the Bus Stop narrower (11 m, owner's choice: tighter still), wider on the straights,
+ * the grid and the fast sweepers, within 11–15 m.
+ */
+const SPA_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
 
 const MONACO: CircuitConfig = {
@@ -879,6 +892,77 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { name: 'Turn 10 Grandstand', at: 3139, length: 100, depth: 14, side: 'right' },
       { name: 'Turn 16 Grandstand', at: 4953, length: 120, depth: 14, side: 'left' },
     ],
+  },
+  {
+    id: 'spa',
+    constName: 'SPA',
+    name: 'Spa-Francorchamps',
+    qualifying: 9935,
+    osmRelation: 284560,
+    widthRange: [11, 15],
+    widthSource: SPA_WIDTHS,
+    widths: [
+      { at: 0, width: 15, place: 'start/finish straight (the grid)' },
+      { at: 300, width: 14, place: 'braking for La Source' },
+      // Owner (2026-11-30: "brake hard at turn 1, the chicane…"): the hairpins narrower than the
+      // FIA's minimum, so that they can be tighter still.
+      { at: 390, width: 11, place: 'La Source (turn 1)' },
+      { at: 700, width: 13, place: 'the run down to Eau Rouge' },
+      { at: 1000, width: 13, place: 'Eau Rouge (turns 2–3)' },
+      { at: 1150, width: 13, place: 'Raidillon (turn 4)' },
+      { at: 1500, width: 12, place: 'Kemmel straight', source: FIA_MINIMUM },
+      { at: 2250, width: 14, place: 'braking for Les Combes' },
+      { at: 2420, width: 12, place: 'Les Combes (turns 5–6)', source: FIA_MINIMUM },
+      { at: 2560, width: 12, place: 'Malmedy (turn 7)', source: FIA_MINIMUM },
+      { at: 3000, width: 13, place: 'Bruxelles (turn 8)' },
+      { at: 3110, width: 12, place: "Speaker's Corner (turn 9)", source: FIA_MINIMUM },
+      { at: 3750, width: 13, place: 'Pouhon (Double Gauche, turns 10–11)' },
+      { at: 4450, width: 12, place: 'Les Fagnes (turns 12–13)', source: FIA_MINIMUM },
+      { at: 4900, width: 12, place: 'Campus (turn 14)', source: FIA_MINIMUM },
+      { at: 5050, width: 12, place: 'Paul Frère (turn 15)', source: FIA_MINIMUM },
+      { at: 5600, width: 13, place: 'Blanchimont (turns 16–17)' },
+      { at: 6500, width: 14, place: 'braking for the chicane' },
+      { at: 6720, width: 11, place: 'the Bus Stop chicane (turns 18–19)' },
+      { at: 6900, width: 15, place: 'start/finish straight (the grid)' },
+    ],
+    // Owner (2026-11-30): a narrow track, the real car-to-road ratio as Monaco, Baku and Jeddah.
+    widthFactor: 1.2,
+    scale: 0.8579,
+    lineDirection: 225,
+    runoffWidth: 10,
+    // Its wide asphalt run-offs narrow on the inside of the tight corners (as Lusail's), so that
+    // La Source and the Bus Stop can be as tight as the real ones are slow.
+    narrowInsideRunoff: true,
+    // Slow corners slow and sharp (owner, 2026-11-30: "brake very hard at turn 1, at the chicane
+    // after…", then "narrow the track, make the corners more acute"): each rebuilt with its own
+    // radius (game m), the long ones as two arcs; La Source, Bruxelles and the Bus Stop as tight as
+    // the walls allow, Les Combes, Les Fagnes and Campus nearly so.
+    sharpCorners: [
+      { at: 362, span: 50, place: 'La Source (turn 1)' },
+      { at: 2392, span: 30, radius: 16, place: 'Les Combes (turn 5)' },
+      { at: 2465, span: 30, radius: 16, place: 'Les Combes (turn 6)' },
+      { at: 2990, span: 40, place: 'Bruxelles (turn 8, entry)' },
+      { at: 3075, span: 40, place: 'Bruxelles (turn 8, exit)' },
+      { at: 4475, span: 45, radius: 19, place: 'Les Fagnes (turn 12)' },
+      { at: 4905, span: 40, radius: 16, place: 'Campus (turn 14)' },
+      { at: 6680, span: 25, place: 'the Bus Stop (turn 18)' },
+      { at: 6745, span: 25, place: 'the Bus Stop (turn 19)' },
+    ],
+    kerbs: 'corners',
+    pitLaneAtEdge: true,
+    // Its real exit rounds La Source's inside to the run down to Eau Rouge: no room for it inside
+    // the game's tighter hairpin, so it rejoins on the inside of the braking zone.
+    pitLaneEnd: 290,
+    // The garages face the start line: the boxes there, the limiter round them.
+    pitBoxesAtLine: { spacing: 20, margin: 60 },
+    // Owner (2026-11-30): no grass between the track and the pit lane, as the real pit straight:
+    // its run-off paved from the lane's entry to its exit (a run-off area 0.1 m wider: paved).
+    runoffAreas: [{ at: 25, length: 600, side: 'right', width: 0.1, place: 'the pit straight' }],
+    // OSM's "Tribune RX" (the rallycross's spectator bank above the run to Eau Rouge) is a 180 m
+    // deep outline, no grandstand: drawn as one it stood on the hillside as a huge block.
+    notStands: ['Tribune RX'],
+    // Its real heights (Eau Rouge, Raidillon, the descent to Stavelot), on EU-DEM.
+    elevation: true,
   },
 ];
 

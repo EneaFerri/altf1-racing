@@ -17,7 +17,9 @@ import {
   type Punctures,
   type SafetyCarInfo,
   type Track,
+  steadyWeatherStage,
   type Weather,
+  type WeatherStage,
   type YellowFlag,
 } from '@altf1/shared';
 import { CameraRig } from './cameras/CameraRig';
@@ -30,7 +32,7 @@ import { LIVERIES, type Livery } from './pixelTexture';
 import { elevatedGround, gridHeightAt, trackGroundHeight } from './scenery/ground';
 import { trackBounds } from './scenery/placement';
 import type { TrackTheme } from './themes/theme';
-import { weatherLook } from './weather/look';
+import { stageLook } from './weather/look';
 import { createPuddles } from './weather/puddles';
 import { Raindrops, RAINDROP_PARAMS } from './weather/Raindrops';
 
@@ -47,8 +49,13 @@ import { createOwnBoxMark, createTrackView } from './TrackView';
 import { FlagMarshal } from './FlagMarshal';
 import { bindResize, createRenderer } from './renderer';
 
-/** From this wetness on the track is drawn wet (`setWetness`). */
-const RAIN_LOOK_FROM = 0.3;
+/** From this wetness on the cars show their wet tyres' bands (`setWeatherStage`). */
+const WET_TYRES_FROM = 0.3;
+/** The puddles show from this wetness and are full from `PUDDLES_FULL`. */
+const PUDDLES_FROM = 0.35;
+const PUDDLES_FULL = 0.75;
+/** The rear lights are lit from this much cloud (for visibility, owner). */
+const LIGHTS_FROM_CLOUD = 0.5;
 
 /** Owns the Three.js scene and draws it. Reads game state, never writes it. */
 export class SceneView {
@@ -121,18 +128,11 @@ export class SceneView {
   /** The falling rain, built the first time it rains; shown in the rain unless switched off (N). */
   private raindrops: Raindrops | null = null;
   private raining = false;
+  /** The weather's stage last drawn (nothing redone while it hardly moves). */
+  private stage: WeatherStage | null = null;
   private dropsOn = true;
   /** How the drops look; the dev panel edits it live. */
   readonly raindropParams = { ...RAINDROP_PARAMS };
-
-  /**
-   * The look for a track `wetness` wet (2.8, a variable GP's weather turning): the rain's from
-   * `RAIN_LOOK_FROM` on, else the dry one; nothing redrawn while it stays the same.
-   */
-  setWetness(wetness: number): void {
-    const weather = wetness >= RAIN_LOOK_FROM ? 'rain' : 'dry';
-    if (weather !== (this.raining ? 'rain' : 'dry')) this.setWeather(weather);
-  }
 
   /**
    * Draws the track in `weather` from now on: the theme's own look when dry; in the rain an
@@ -141,7 +141,28 @@ export class SceneView {
    * (01_docs/weather.md).
    */
   setWeather(weather: Weather): void {
-    const look = weatherLook(this.theme, weather);
+    this.setWeatherStage(steadyWeatherStage(weather === 'rain' ? 1 : 0));
+  }
+
+  /**
+   * Draws the weather at `stage` (`weatherStage`: a variable GP's turn, smoothly; 01_docs/weather.md):
+   * the sky clouding over and darkening, the haze nearer and the light dimmer with `cloud`; the
+   * drops from a drizzle to the full rain with `rain`; the road and the ground darker, then the
+   * puddles, with `wet`. Nothing redone while it hardly moves.
+   */
+  setWeatherStage(stage: WeatherStage): void {
+    const last = this.stage;
+    if (
+      last &&
+      Math.abs(last.cloud - stage.cloud) < 0.002 &&
+      Math.abs(last.rain - stage.rain) < 0.002 &&
+      Math.abs(last.wet - stage.wet) < 0.002 &&
+      (last.rain === 0) === (stage.rain === 0)
+    ) {
+      return;
+    }
+    this.stage = stage;
+    const look = stageLook(this.theme, stage);
     this.sky.set(look.sky);
     this.fog.color.set(look.sky);
     this.fog.near = look.fog.near;
@@ -157,26 +178,37 @@ export class SceneView {
     };
     tint(this.road, look.road);
     tint(this.ground, look.ground);
-    if (weather === 'rain' && !this.puddles) {
+    const puddles = Math.min(
+      1,
+      Math.max(0, (stage.wet - PUDDLES_FROM) / (PUDDLES_FULL - PUDDLES_FROM)),
+    );
+    if (puddles > 0 && !this.puddles) {
       this.puddles = createPuddles(this.track, placePuddles(this.track));
       this.scene.add(this.puddles);
     }
-    // The rain lights the cars' rear lights, for visibility (owner); a night race always has them.
-    this.carLights = (this.theme.carLights ?? false) || weather === 'rain';
-    this.wetTyres = weather === 'rain';
-    for (const view of [...this.cars.values(), this.ghostView]) {
-      view?.setRearLights(this.carLights);
-      view?.setWetTyres(this.wetTyres);
+    // The clouds light the cars' rear lights, for visibility (owner); a night race always has them.
+    const lights = (this.theme.carLights ?? false) || stage.cloud >= LIGHTS_FROM_CLOUD;
+    const wetTyres = stage.wet >= WET_TYRES_FROM;
+    if (lights !== this.carLights || wetTyres !== this.wetTyres || !last) {
+      this.carLights = lights;
+      this.wetTyres = wetTyres;
+      for (const view of [...this.cars.values(), this.ghostView]) {
+        view?.setRearLights(this.carLights);
+        view?.setWetTyres(this.wetTyres);
+      }
     }
-    this.raining = weather === 'rain';
+    this.raining = stage.rain > 0;
     if (this.raining && !this.raindrops) {
       this.raindrops = new Raindrops(this.raindropParams);
       this.scene.add(this.raindrops.object);
     }
+    this.raindrops?.setIntensity(stage.rain);
     this.showRaindrops();
     if (this.puddles) {
-      this.puddles.visible = weather === 'rain';
-      (this.puddles.material as THREE.MeshBasicMaterial).color.set(look.sky);
+      this.puddles.visible = puddles > 0;
+      const material = this.puddles.material as THREE.MeshBasicMaterial;
+      material.color.set(look.sky);
+      material.opacity = puddles;
     }
   }
 

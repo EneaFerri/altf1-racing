@@ -18,7 +18,9 @@ import {
   teamBoxes,
   teamLineup,
   TYRE_COMPOUNDS,
+  steadyWeatherStage,
   trackWetness,
+  weatherStage,
   yellowSectors,
   type BotLevel,
   type CarId,
@@ -256,8 +258,13 @@ export class SinglePlayerGrandPrix {
     this.view.follow(own ? PLAYER_SEAT_ID : (this.spectate(state) ?? PLAYER_SEAT_ID));
     this.hud.setVisible(own !== undefined);
     this.lights.update(lightsOn(state.tick, this.room.hold));
-    // The track as wet as the forecast says now (a variable GP's weather turns live).
-    this.view.setWetness(trackWetness(this.room.sim.weather, state.tick));
+    // The weather as the forecast says now (a variable GP's turns live, smoothly).
+    const weather = this.room.sim.weather;
+    this.view.setWeatherStage(
+      weather?.forecast
+        ? weatherStage(weather.forecast, state.tick)
+        : steadyWeatherStage(trackWetness(weather, state.tick)),
+    );
     this.showPits(state);
     this.view.setLookBack(this.controller.isHeld('lookBack'));
     this.view.render(this.prevState, state, alpha, frameSeconds);

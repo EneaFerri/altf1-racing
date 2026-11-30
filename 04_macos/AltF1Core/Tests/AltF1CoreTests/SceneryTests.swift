@@ -65,7 +65,7 @@ extension SceneryTests {
 }
 
 extension SceneryTests {
-    @Test(arguments: ["monza", "barcelona", "monaco", "mexico", "singapore", "lasVegas", "saoPaulo", "baku", "jeddah", "lusail"])
+    @Test(arguments: ["monza", "barcelona", "monaco", "mexico", "singapore", "lasVegas", "saoPaulo", "baku", "jeddah", "lusail", "spa"])
     func everyCircuitsSceneryDecodes(_ id: String) throws {
         let (scenery, _) = try CircuitCatalog.scenery(id)
         #expect(!scenery.stands.isEmpty)

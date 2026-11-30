@@ -197,10 +197,14 @@ nonisolated enum TreeTextures {
     }
 
     /// An Eldar pine's spray: a twig along the texture (left: the trunk, right: the tip), side
-    /// twigs reaching forward, dense blue-green needles on them.
-    static func needles(size: Int = 256) -> Foliage {
-        var canvas = Canvas(size, size, background: SIMD3(0.19, 0.32, 0.18))
-        var random = SceneryRandom(43)
+    /// twigs reaching forward, dense blue-green needles on them; `tone` and `background`: the
+    /// needles' own shades (Spa's spruces, darker).
+    static func needles(
+        size: Int = 256, tone: SIMD3<Float> = SIMD3(0.19, 0.33, 0.19),
+        background: SIMD3<Float> = SIMD3(0.19, 0.32, 0.18), seed: Int = 43
+    ) -> Foliage {
+        var canvas = Canvas(size, size, background: background)
+        var random = SceneryRandom(seed)
         let s = Float(size)
         let wood = SIMD3<Float>(0.32, 0.22, 0.15)
         canvas.stroke(SIMD2(0, s / 2), SIMD2(s * 0.96, s / 2), radius: 2, wood)
@@ -215,7 +219,7 @@ nonisolated enum TreeTextures {
                 while t < 1 {
                     let p = a + (b - a) * t
                     for flank: Float in [-1, 1] {
-                        let tone = SIMD3<Float>(0.19, 0.33, 0.19) * Float(0.8 + random.next() * 0.5)
+                        let tone = tone * Float(0.8 + random.next() * 0.5)
                         let l = Float(7 + random.next() * 5) * s / 256
                         let dir = simd_normalize(b - a)
                         let n = SIMD2(-dir.y, dir.x) * flank

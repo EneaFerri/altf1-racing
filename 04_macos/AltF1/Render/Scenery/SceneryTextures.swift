@@ -137,6 +137,31 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
     }
 
+    /// Spa's painted run-off (after the owner's photo of Eau Rouge), once across (s: the road's edge
+    /// → the barrier) by 20 m along (t): Belgium's colours in bands, red, yellow and red again, thin
+    /// white lines between them, then the run-off's dark asphalt; the asphalt's grain and wear
+    /// through the paint, most by the kerb.
+    static func spaRunoff(size: Int = 1024) -> SurfaceMaps {
+        let red = SIMD3<Float>(0.78, 0.12, 0.09)
+        let yellow = SIMD3<Float>(0.94, 0.75, 0.08)
+        let white = SIMD3<Float>(0.92, 0.92, 0.9)
+        let asphalt = SIMD3<Float>(0.24, 0.24, 0.25)
+        let bands: [(Float, SIMD3<Float>)] = [(0.2, red), (0.23, white), (0.43, yellow), (0.46, white), (0.62, red), (1.01, asphalt)]
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 5, seed: 193) }
+        let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 8, octaves: 4, seed: 194) }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = (Float(x) + 0.5) / Float(size)
+            var c = bands.first { s < $0.0 }!.1
+            let g = grain[y * size + x]
+            let worn = max(0, wear[y * size + x] - 0.62) * 2.5 * (s < 0.3 ? 1 : 0.4)
+            c = c * (0.9 + g * 0.16)
+            c = c + (asphalt - c) * min(0.6, worn)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.55 + grain[y * size + x] * 0.2) }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
+    }
+
     /// The desert (Lusail): pale golden sand rippled by the wind, a few darker stones, soft and
     /// matt. One repeat: 8 m.
     static func sand(size: Int = 512) -> SurfaceMaps {

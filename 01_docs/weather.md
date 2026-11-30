@@ -147,8 +147,31 @@ in the wet the car slides round.
   77.8 s, intermediates 80.6 s, slicks 115.4 s; damp (0.4) intermediates 73.8 s, slicks 82.2 s;
   dry on full wets 74.8 s. Full throttle at full lock on full wets in full rain: a spin (98° of
   slip at 35 m/s); lifting: a 50° slide.
-- **Web look**: the rain's look from wetness 0.3 (`SceneView.setWetness`), the sidewall bands of
-  every compound (inters green, wets blue). The Mac's: [macos.md](macos.md#rain-28).
+- **Web look**: the sidewall bands of every compound (inters green, wets blue); the weather's turn
+  drawn smoothly (below). The Mac's: [macos.md](macos.md#rain-28).
+
+### The turn, smoothly (owner, 2026-11-30)
+
+"When the weather is variable, the change from sun to rain very smooth and visible: the sky clouds
+over, darker and darker, then it starts to rain a little… harder and harder". Before, the look
+switched at a wetness of 0.3 (web) and the Mac's sky at 0.3 too. Now one pure function, both
+clients (`weatherStage` in `race/forecast.ts`, ported in `Race/Forecast.swift`, the same numbers
+tested): the look at a tick reads the forecast **ahead**, three values 0 … 1:
+
+- `cloud`: the forecast's wetness 45 s ahead (`WEATHER_LOOK_PARAMS.cloudLead`), smoothstepped to full
+  at 0.45: the sky clouds over and darkens before the track gets wet, and clears before it dries;
+- `rain`: the wetness 8 s ahead (`rainLead`), never more than the clouds': a few drops just before
+  the track gets wet, harder and harder as it does; easing with the clouds as it dries;
+- `wet`: the wetness now: the road and ground darken little by little (fully wet from 0.5), the
+  puddles fade in from 0.35 to 0.75.
+
+A steady forecast gives a steady look: dry 0/0/0, a rain GP 1/1/1, exactly the looks as before.
+**Web**: `SceneView.setWeatherStage` blends the theme's look into the rain's (`stageLook`: sky, haze,
+light and sun by `cloud`; road and ground by `wet`), the drops by `rain` (`Raindrops.setIntensity`:
+that share of the 1500 drops falls, fainter when few), the rear lights from half cloud, the wet
+tyres' bands from a wetness of 0.3. Seen on São Paulo with a turn over 100 s: blue sky, hazy, grey,
+the first drops, a darker road and harder rain, the puddles.
+**Mac**: [macos.md](macos.md#rain-28).
 
 ## Dev
 

@@ -44,9 +44,11 @@ export function createPuddles(track: Track, puddles: readonly Puddle[]): THREE.M
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
+  // Its pixels either water or not; the whole fades in as the track gets wet (`opacity`).
   const material = new THREE.MeshBasicMaterial({
     map: createPuddleTexture(),
-    alphaTest: 0.5,
+    alphaTest: 0.01,
+    transparent: true,
     side: THREE.DoubleSide,
   });
   return new THREE.Mesh(geometry, material);

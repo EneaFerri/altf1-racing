@@ -90,7 +90,7 @@ enum TrackMesh {
     static func build(
         _ track: Track, _ m: RaceMaterials, wallStyles: [WallStyle]? = nil, groundPlane: Bool = true,
         runoff runoffMaterial: (any RealityKit.Material)? = nil, runoffPaint: (any RealityKit.Material)? = nil,
-        kerbs paints: [KerbPaint] = []
+        runoffPaintAtKerbs: Double? = nil, kerbs paints: [KerbPaint] = []
     ) throws -> Entity {
         let root = Entity()
         root.name = "track"
@@ -122,9 +122,12 @@ enum TrackMesh {
                 ribbonAt(track, &runoff, y: yRunoff, tile: grassTile, across: grassTile) { s, i in
                     (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
                 }
-            } else if runoffPaint != nil {
-                // A painted run-off (Lusail's): its texture once across, from the road to the barrier.
-                ribbonAt(track, &paintedRunoff, y: yRunoff, tile: paintRepeat) { s, i in
+            }
+            if runoffPaint != nil && (!track.elevated || runoffPaintAtKerbs != nil) {
+                // A painted run-off: its texture once across, from the road to the barrier; all round
+                // (Lusail's) or by the kerbs only (Spa's), over the grass there.
+                let byKerb = paintedByKerbs(track, side, runoffPaintAtKerbs)
+                ribbonAt(track, &paintedRunoff, y: track.elevated ? yRunoff + 0.002 : yRunoff, tile: paintRepeat, include: byKerb) { s, i in
                     (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
                 }
             }
@@ -182,6 +185,17 @@ enum TrackMesh {
     }
 
     /// `ribbon` with a band that may vary per sample (its index too: a run-off area).
+    /// Whether the run-off at sample `i` of `side` is painted: everywhere without `reach`, else
+    /// within `reach` m along the lap of one of that side's kerbs (the web's `paintedByKerbs`).
+    private static func paintedByKerbs(_ track: Track, _ side: TrackSide, _ reach: Double?) -> (Int) -> Bool {
+        guard let reach else { return { _ in true } }
+        let kerb = track.sides[side].kerb
+        let n = kerb.count
+        let span = Int((reach / track.length * Double(n)).rounded())
+        let painted = (0..<n).map { i in (-span...span).contains { d in kerb[((i + d) % n + n) % n] != .none } }
+        return { painted[$0] }
+    }
+
     private static func ribbonAt(
         _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil,
         include: (Int) -> Bool = { _ in true }, _ band: (TrackSample, Int) -> (Double, Double)

@@ -11,6 +11,8 @@ struct RaceAssets {
     let sky: EnvironmentResource
     /// A rainy day's sky (2.8); nil where it never rains.
     var overcast: EnvironmentResource? = nil
+    /// The same sky on the clouds' dome, fading in over the clear one as it clouds over.
+    var overcastDome: TextureResource? = nil
 
     /// `night`: a night race's dark sky (Singapore); `rain`: the overcast sky too (São Paulo).
     static func load(night: Bool = false, rain: Bool = false) async throws -> RaceAssets {
@@ -18,11 +20,13 @@ struct RaceAssets {
         let skyImage = await Task.detached { (night ? ProceduralTextures.nightSky() : ProceduralTextures.sky()).cgImage }.value
         let sky = try await environment(skyImage)
         var overcast: EnvironmentResource?
+        var dome: TextureResource?
         if rain {
             let image = await Task.detached { ProceduralTextures.overcastSky().cgImage }.value
             overcast = try await environment(image)
+            dome = try await TextureResource(image: image, options: .init(semantic: .color))
         }
-        return RaceAssets(materials: try await materials, sky: sky, overcast: overcast)
+        return RaceAssets(materials: try await materials, sky: sky, overcast: overcast, overcastDome: dome)
     }
 
     private static func environment(_ image: CGImage) async throws -> EnvironmentResource {
@@ -91,9 +95,14 @@ final class RaceRenderer {
     private var markedBox: Int?
     /// The rain (2.8): only where it may rain.
     private var rain: RainEffects?
-    /// The skies: clear and, where it may rain, overcast; which one is up.
+    /// The skies: clear and, where it may rain, overcast; which one is up, and which one lights.
     private var assets: RaceAssets?
     private var overcastShown = false
+    private var overcastLighting = false
+    /// The clouds coming over (2.8): the overcast sky on a dome round the camera, as opaque as it is
+    /// cloudy (the cloud last drawn).
+    private var cloudDome: ModelEntity?
+    private var domeCloud = -1.0
 
     init(session: any RaceSession, cameraRig: CameraRig, hud: TimingHud, debug: DebugOverlay) {
         self.session = session
@@ -130,7 +139,7 @@ final class RaceRenderer {
         if let track = try? TrackMesh.build(
             session.track, assets.materials, wallStyles: scenery?.wallStyles,
             groundPlane: !(scenery?.hasGround ?? false), runoff: scenery?.runoff, runoffPaint: scenery?.runoffPaint,
-            kerbs: scenery?.kerbs ?? [])
+            runoffPaintAtKerbs: scenery?.runoffPaintAtKerbs, kerbs: scenery?.kerbs ?? [])
         {
             anchor.addChild(track)
             // The grass to the horizon casts no shadow: the sun's shadows fit what casts them, and
@@ -179,19 +188,55 @@ final class RaceRenderer {
         ownBoxMark = mark
     }
 
-    /// The sky and the sun for a track `wetness` wet: overcast from `RainEffects.overcastFrom` (clear
-    /// again below `clearBelow`), the sun dimmed by the cloud.
-    private func showWeather(_ wetness: Double) {
+    /// The sky and the sun at `stage` (2.8, smoothly: owner 2026-11-30): the overcast sky fades in on
+    /// a dome round the camera as it clouds over, the sun dims with it; the scene is lit by the
+    /// overcast sky from half cloud on, and once the dome is all but opaque the overcast skybox takes
+    /// its place behind it (unseen), the dome put away when fully overcast: the rain's look as before.
+    private func showWeather(_ stage: WeatherStage, camera: SIMD3<Float>) {
         guard let view, let assets, let overcast = assets.overcast, !night else { return }
-        let want = overcastShown ? wetness >= RainEffects.clearBelow : wetness >= RainEffects.overcastFrom
-        if want != overcastShown {
-            overcastShown = want
-            let sky = want ? overcast : assets.sky
-            view.environment.background = .skybox(sky)
-            view.environment.lighting.resource = sky
-            view.environment.lighting.intensityExponent = want ? 0.45 : 0.15
+        let cloud = stage.cloud
+        let lighting = overcastLighting ? cloud >= 0.45 : cloud >= 0.5
+        if lighting != overcastLighting {
+            overcastLighting = lighting
+            view.environment.lighting.resource = lighting ? overcast : assets.sky
+            view.environment.lighting.intensityExponent = lighting ? 0.45 : 0.15
         }
-        sun.light.intensity = Float(14000 * (1 - 0.82 * min(1, wetness / 0.6)))
+        let behind = overcastShown ? cloud >= 0.95 : cloud >= 0.97
+        if behind != overcastShown {
+            overcastShown = behind
+            view.environment.background = .skybox(behind ? overcast : assets.sky)
+        }
+        sun.light.intensity = Float(14000 * (1 - 0.82 * cloud))
+        // The dome: shown between clear and fully overcast, as opaque as it is cloudy.
+        let showDome = cloud > 0.001 && cloud < 0.999
+        if showDome, cloudDome == nil, let texture = assets.overcastDome {
+            let dome = ModelEntity(mesh: .generateSphere(radius: Self.domeRadius))
+            // Seen from inside: mirrored, so that its faces turn in.
+            dome.scale = SIMD3(-1, 1, 1)
+            dome.components.set(DynamicLightShadowComponent(castsShadow: false))
+            dome.model?.materials = [Self.domeMaterial(texture, opacity: 0)]
+            anchor.addChild(dome)
+            cloudDome = dome
+        }
+        guard let dome = cloudDome, let texture = assets.overcastDome else { return }
+        dome.isEnabled = showDome
+        dome.position = camera
+        if showDome, abs(cloud - domeCloud) > 0.004 {
+            domeCloud = cloud
+            dome.model?.materials = [Self.domeMaterial(texture, opacity: Float(cloud))]
+        }
+    }
+
+    /// The clouds' dome: inside the camera's far plane, beyond the scenery (São Paulo's skyline).
+    private static let domeRadius: Float = 4600
+
+    private static func domeMaterial(_ texture: TextureResource, opacity: Float) -> UnlitMaterial {
+        var material = UnlitMaterial(applyPostProcessToneMap: true)
+        // A shade darker: drawn on the dome the overcast sky comes out a little brighter than as the
+        // skybox that takes its place (measured: ~4%).
+        material.color = .init(tint: NSColor(white: 0.96, alpha: 1), texture: .init(texture))
+        material.blending = .transparent(opacity: .init(floatLiteral: opacity))
+        return material
     }
 
     private func addSafetyCar() -> SafetyCarEntity {
@@ -218,10 +263,11 @@ final class RaceRenderer {
     private func frame(_ deltaTime: Double) {
         let (alpha, seconds) = session.advance(deltaTime)
         markOwnBox()
-        var wetness = session.wetness
+        var stage = session.weatherStage
         #if DEBUG
-            if let dev = DevOptions.wetness { wetness = dev }
+            if let dev = DevOptions.wetness { stage = steadyWeatherStage(dev) }
         #endif
+        let wetness = stage.wet
         var poses = session.poses(alpha: alpha)
         #if DEBUG
             if let ahead = DevOptions.safetyCarAhead, var shown = poses[session.followed] {
@@ -288,9 +334,9 @@ final class RaceRenderer {
         let direction = night ? simd_normalize(SIMD3<Float>(0.15, 1, 0.1)) : ProceduralTextures.sunDirection
         sun.look(at: pose.worldPosition, from: pose.worldPosition + direction * 50, relativeTo: nil)
         if let rain {
-            rain.update(
-                wetness: wetness, camera: cameraRig.camera.position(relativeTo: nil), road: Float(pose.y), seconds: seconds)
-            showWeather(wetness)
+            let camera = cameraRig.camera.position(relativeTo: nil)
+            rain.update(stage, camera: camera, road: Float(pose.y), seconds: seconds)
+            showWeather(stage, camera: camera)
         }
         frames += 1
         if frames == 60, let view {
