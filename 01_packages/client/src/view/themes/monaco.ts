@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createPavingTexture } from '../pixelTexture';
+import { pavingSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createPines } from '../scenery/nature';
 import {
@@ -60,12 +60,11 @@ const MONACO_LOOK: RealCircuitLook = {
   viewDistance: 2800,
   light: { sky: '#fffaf0', ground: '#8a7f6a', intensity: 2.4, sun: 1.3 },
   ground: {
-    texture: createPavingTexture,
+    surface: pavingSurface,
     tile: 6,
     margin: 900,
     highland: { from: 55, to: 95, color: '#86956f' },
   },
-  asphalt: createAsphaltTexture,
   kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
   edgeLineInset: 0,
   trees: createPines,

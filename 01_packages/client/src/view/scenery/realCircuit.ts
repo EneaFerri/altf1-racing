@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { Track, Vec2 } from '@altf1/shared';
-import { createAsphaltTexture, createConcreteTexture } from '../pixelTexture';
+import { createConcreteTexture } from '../pixelTexture';
 import { polylineRibbon, surfaceBetween } from '../ribbon';
+import { surfaceMaterial } from '../textures/surface';
+import { asphaltSurface } from '../textures/track';
 import { alongTrack, clearance, type TrackSpot } from './placement';
 
 // Builders for the real circuits' surroundings (data from OpenStreetMap, see 01_docs/themes.md).
 
-const ASPHALT_TILE = 12;
+const ASPHALT_TILE = 8;
 const CONCRETE_TILE = 3;
 const Y_PIT_LINE = 0.015;
 const Y_PIT_LANE = 0.02;
@@ -40,7 +42,7 @@ export function createPitLane(
       points,
       width - 2 * PIT_LINE,
       Y_PIT_LANE,
-      new THREE.MeshLambertMaterial({ map: createAsphaltTexture() }),
+      surfaceMaterial(asphaltSurface()),
       ASPHALT_TILE,
     ),
   );
@@ -68,10 +70,7 @@ export function createOldRaceway(
     map: createConcreteTexture(),
     side: THREE.DoubleSide,
   });
-  const deckMaterial = new THREE.MeshLambertMaterial({
-    map: createAsphaltTexture(),
-    side: THREE.DoubleSide,
-  });
+  const deckMaterial = surfaceMaterial(asphaltSurface(), { side: THREE.DoubleSide });
   const group = new THREE.Group();
   for (const piece of pieces) {
     const { left, right } = edges(piece, width);

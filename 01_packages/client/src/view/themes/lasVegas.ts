@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createPavingTexture } from '../pixelTexture';
+import { pavingSurface } from '../textures/grounds';
 import { createTrees } from '../scenery/nature';
 import {
   LAS_VEGAS_CITY,
@@ -49,8 +49,7 @@ export const LAS_VEGAS_THEME = realCircuitTheme(
     viewDistance: 2800,
     // Floodlights: a bright, slightly cool white from above, little from the dark ground.
     light: { sky: '#eef1ff', ground: '#2a2f45', intensity: 2.1, sun: 0.7 },
-    ground: { texture: createPavingTexture, tile: 6, margin: 1200, tint: '#4a4f5c' },
-    asphalt: createAsphaltTexture,
+    ground: { surface: pavingSurface, tile: 6, margin: 1200, tint: '#4a4f5c' },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

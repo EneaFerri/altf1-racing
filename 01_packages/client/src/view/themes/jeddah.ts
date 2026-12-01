@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createPavingTexture } from '../pixelTexture';
+import { pavingSurface } from '../textures/grounds';
 import { createTrees } from '../scenery/nature';
 import {
   JEDDAH_CITY,
@@ -53,8 +53,7 @@ export const JEDDAH_THEME = realCircuitTheme(
     // Floodlights: a bright, slightly cool white from above, little from the dark ground.
     light: { sky: '#eef1ff', ground: '#2a2f45', intensity: 2.1, sun: 0.7 },
     // The Corniche's pale stone paving, darkened by the night.
-    ground: { texture: createPavingTexture, tile: 6, margin: 1200, tint: '#5c5a55' },
-    asphalt: createAsphaltTexture,
+    ground: { surface: pavingSurface, tile: 6, margin: 1200, tint: '#5c5a55' },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

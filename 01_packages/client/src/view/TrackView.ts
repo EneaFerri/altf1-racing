@@ -19,18 +19,19 @@ import {
   type TrackSide,
   type Vec2,
 } from '@altf1/shared';
-import {
-  createArmcoTexture,
-  createChainFenceTexture,
-  createCheckerTexture,
-  createConcreteTexture,
-  createGravelTexture,
-  createKerbTexture,
-  createSectorBoardTexture,
-  createTyreWallTexture,
-  createWoodFenceTexture,
-} from './pixelTexture';
+import { createSectorBoardTexture } from './pixelTexture';
 import { ribbon, type Band } from './ribbon';
+import { surfaceMaterial, type Surface } from './textures/surface';
+import {
+  armcoSurface,
+  asphaltSurface,
+  chainFenceSurface,
+  checkerSurface,
+  concreteSurface,
+  gravelSurface,
+  kerbSurface,
+  tyreWallSurface,
+} from './textures/track';
 import type { TrackTheme, WallStyle } from './themes/theme';
 
 // Heights above the grass, stacked to avoid z-fighting between overlapping layers.
@@ -47,9 +48,8 @@ const Y_SECTOR_LINE = 0.035;
 const Y_GRID_BOX = 0.035;
 const Y_HIGH_KERB = 0.12;
 const WALL_HEIGHT = 1;
-/** Wooden fence: two rails on posts, see-through between them. */
-const FENCE_HEIGHT = 1.4;
-const FENCE_REPEAT = 3;
+/** A tyre wall's repeat along it (four stacks). */
+const TYRE_REPEAT = 3;
 /** Concrete wall with a chain-link fence on top (grandstand stretches). */
 const CONCRETE_HEIGHT = 1.1;
 const CHAIN_HEIGHT = 2.2;
@@ -61,10 +61,9 @@ const ARMCO_REPEAT = 2.5;
 /** Street circuit (Monaco): a tall catch fence on top of the guard rail. */
 const CATCH_FENCE_HEIGHT = 3.3;
 
-/** Metres covered by one texture repeat along the track. */
-const ASPHALT_TILE = 12; // also across: the asphalt is textured in world metres, so pixels stay square
-const GRAVEL_REPEAT = 6;
-const WALL_REPEAT = 2;
+/** Metres covered by one texture repeat along the track (as the macOS app's). */
+const ASPHALT_TILE = 8; // also across: the asphalt is textured in world metres, so it keeps its grain
+const GRAVEL_REPEAT = 5;
 /** Painted white line just inside each asphalt edge (m). */
 const EDGE_LINE_WIDTH = 0.4;
 
@@ -74,6 +73,8 @@ const BOARD_HEIGHT = 1.6;
 /** Length of one board tile (m): the 16×8 texture keeps square pixels. */
 const BOARD_TILE = BOARD_HEIGHT * 2;
 const POST_SIZE = 0.4;
+/** The start line's chequer along the track (m): two rows of squares. */
+const START_LINE_DEPTH = 2;
 /** Painted line across the asphalt at sector starts (m, along the track). */
 const SECTOR_LINE_DEPTH = 0.6;
 
@@ -90,8 +91,12 @@ const GRID_LINE = 0.3;
 const SIDES: readonly TrackSide[] = ['left', 'right'];
 const sign = (side: TrackSide): number => (side === 'right' ? 1 : -1);
 
-const textured = (texture: THREE.Texture, color = '#ffffff'): THREE.MeshLambertMaterial =>
-  new THREE.MeshLambertMaterial({ map: texture, color, side: THREE.DoubleSide });
+const textured = (surface: Surface, color = '#ffffff'): THREE.MeshLambertMaterial =>
+  surfaceMaterial(surface, { color, side: THREE.DoubleSide });
+
+/** A barrier with see-through gaps (a guard rail's, a fence's). */
+const cutout = (surface: Surface): THREE.MeshLambertMaterial =>
+  surfaceMaterial(surface, { side: THREE.DoubleSide, alphaTest: 0.5 });
 
 /** The circuit's meshes, and the materials the weather darkens when wet (`SceneView.setWeather`). */
 export interface TrackViewObjects {
@@ -112,15 +117,15 @@ export interface TrackViewObjects {
 export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjects {
   const group = new THREE.Group();
   const materials = {
-    asphalt: textured(theme.asphalt()),
+    asphalt: textured(asphaltSurface()),
     line: new THREE.MeshLambertMaterial({ color: '#e8e8e8', side: THREE.DoubleSide }),
-    lowKerb: textured(createKerbTexture(...theme.kerb.colors)),
-    highKerb: textured(createKerbTexture('#f5c400', '#151515')),
-    gravel: textured(createGravelTexture()),
-    runoff: textured((theme.runoff ?? theme.ground).texture(), (theme.runoff ?? theme.ground).tint),
+    lowKerb: textured(kerbSurface(theme.kerb.colors)),
+    highKerb: textured(kerbSurface(['#f5c400', '#151515'])),
+    gravel: textured(gravelSurface()),
+    runoff: textured((theme.runoff ?? theme.ground).surface(), (theme.runoff ?? theme.ground).tint),
     // A run-off painted only by the kerbs (Spa's): the ground's grass on the rest.
     ...(theme.runoff?.atKerbs !== undefined && {
-      runoffGrass: textured(theme.ground.texture(), theme.ground.tint),
+      runoffGrass: textured(theme.ground.surface(), theme.ground.tint),
     }),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
@@ -382,37 +387,25 @@ function paintedByKerbs(
 function createWalls(track: Track, styleOf: (index: number) => WallStyle): THREE.Mesh[] {
   const indices = (style: WallStyle): number[] =>
     track.walls.map((_, i) => i).filter((i) => styleOf(i) === style);
-  const cutout = (texture: THREE.Texture): THREE.Material =>
-    new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide, alphaTest: 0.5 });
   const meshes: THREE.Mesh[] = [];
   const tyres = indices('tyres');
   if (tyres.length > 0) {
-    meshes.push(
-      wallStrip(track, tyres, 0, WALL_HEIGHT, textured(createTyreWallTexture()), WALL_REPEAT),
-    );
-  }
-  const fence = indices('fence');
-  if (fence.length > 0) {
-    meshes.push(
-      wallStrip(track, fence, 0, FENCE_HEIGHT, cutout(createWoodFenceTexture()), FENCE_REPEAT),
-    );
+    meshes.push(wallStrip(track, tyres, 0, WALL_HEIGHT, textured(tyreWallSurface()), TYRE_REPEAT));
   }
   const armco = indices('armco');
   if (armco.length > 0) {
-    meshes.push(
-      wallStrip(track, armco, 0, ARMCO_HEIGHT, cutout(createArmcoTexture()), ARMCO_REPEAT),
-    );
+    meshes.push(wallStrip(track, armco, 0, ARMCO_HEIGHT, cutout(armcoSurface()), ARMCO_REPEAT));
   }
   const armcoFence = indices('armcoFence');
   if (armcoFence.length > 0) {
     meshes.push(
-      wallStrip(track, armcoFence, 0, ARMCO_HEIGHT, cutout(createArmcoTexture()), ARMCO_REPEAT),
+      wallStrip(track, armcoFence, 0, ARMCO_HEIGHT, cutout(armcoSurface()), ARMCO_REPEAT),
       wallStrip(
         track,
         armcoFence,
         ARMCO_HEIGHT,
         ARMCO_HEIGHT + CATCH_FENCE_HEIGHT,
-        cutout(createChainFenceTexture()),
+        cutout(chainFenceSurface()),
         CHAIN_REPEAT,
         CHAIN_REPEAT,
       ),
@@ -421,20 +414,13 @@ function createWalls(track: Track, styleOf: (index: number) => WallStyle): THREE
   const concrete = indices('concrete');
   if (concrete.length > 0) {
     meshes.push(
-      wallStrip(
-        track,
-        concrete,
-        0,
-        CONCRETE_HEIGHT,
-        textured(createConcreteTexture()),
-        CONCRETE_REPEAT,
-      ),
+      wallStrip(track, concrete, 0, CONCRETE_HEIGHT, textured(concreteSurface()), CONCRETE_REPEAT),
       wallStrip(
         track,
         concrete,
         CONCRETE_HEIGHT,
         CONCRETE_HEIGHT + CHAIN_HEIGHT,
-        cutout(createChainFenceTexture()),
+        cutout(chainFenceSurface()),
         CHAIN_REPEAT,
         CHAIN_REPEAT,
       ),
@@ -499,22 +485,21 @@ function wallStrip(
   return new THREE.Mesh(geometry, material);
 }
 
-/** Chequered strip across the track at sample 0. */
+/** Chequered strip across the track at sample 0: two rows of 1 m squares. */
 function createStartLine(track: Track): THREE.Mesh {
   const start = track.samples[0]!;
-  const texture = createCheckerTexture(16, '#ffffff', '#111111');
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.repeat.set(start.halfWidth / 2, 0.5);
-  const line = new THREE.Mesh(
-    new THREE.PlaneGeometry(start.halfWidth * 2, 2),
-    new THREE.MeshLambertMaterial({ map: texture }),
-  );
+  const width = start.halfWidth * 2;
+  const geometry = new THREE.PlaneGeometry(width, START_LINE_DEPTH);
+  // The chequer's texture is shared: its repeat across (eight squares each) goes in the UVs.
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * width) / 8);
+  const line = new THREE.Mesh(geometry, surfaceMaterial(checkerSurface()));
   line.rotation.x = -Math.PI / 2;
   // After lying flat the plane's width runs along X; turn it so it spans the track.
   line.rotation.z = Math.atan2(-start.normal.z, start.normal.x);
   line.position.set(
     start.position.x,
-    start.height + slopeLift(start, 2) + Y_START_LINE,
+    start.height + slopeLift(start, START_LINE_DEPTH) + Y_START_LINE,
     start.position.z,
   );
   return line;

@@ -1,6 +1,6 @@
 import type { Vec2 } from '@altf1/shared';
 import * as THREE from 'three';
-import { createAsphaltTexture, createParkGrassTexture } from '../pixelTexture';
+import { grassSurface } from '../textures/grounds';
 import { createMountains, createTrees, createVolcanoes } from '../scenery/nature';
 import {
   MEXICO_OVAL,
@@ -75,8 +75,7 @@ export const MEXICO_THEME = realCircuitTheme(
     fog: { near: 380, far: 1900 },
     viewDistance: 2800,
     light: { sky: '#fff6e8', ground: '#5a6440', intensity: 2.3, sun: 1.2 },
-    ground: { texture: createParkGrassTexture, tile: 16, margin: 1500 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('park'), tile: 16, margin: 1500 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

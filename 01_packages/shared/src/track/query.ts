@@ -68,17 +68,17 @@ export function roadOf(track: Track, route: number): Track {
  */
 export function locateOnLoop(track: Track, p: Vec2): TrackLocation {
   const n = track.samples.length;
-  const reach = track.maxHalfWidth + (track.maxRunoffWidth ?? track.runoffWidth) + 10;
-  const nearby = track.centerGrid.query(p, reach);
-  const candidates = nearby.length > 0 ? nearby : track.samples.map((_, i) => i);
-
-  let best = { index: 0, t: 0, point: track.samples[0]!.position, dist: Infinity };
-  for (const i of candidates) {
-    const a = track.samples[i]!;
-    const b = track.samples[(i + 1) % n]!;
-    const { t, point } = closestPointOnSegment(p, a.position, b.position);
-    const dist = distance(p, point);
-    if (dist < best.dist) best = { index: i, t, point, dist };
+  // A segment closer than the nearest one found within `near` would itself lie within `near`: a
+  // car on the road needs only this small search, the same answer as the wide one (2.6d).
+  const near = track.maxHalfWidth + NEAR_MARGIN;
+  let best = closestSegment(track, p, (visit) => track.centerGrid.forEachNear(p, near, visit));
+  if (best.dist > near) {
+    const reach = track.maxHalfWidth + (track.maxRunoffWidth ?? track.runoffWidth) + 10;
+    best = closestSegment(track, p, (visit) => track.centerGrid.forEachNear(p, reach, visit));
+    // Far from the road: every segment.
+    if (best.dist === Infinity) {
+      best = closestSegment(track, p, (visit) => track.samples.forEach((_, i) => visit(i)));
+    }
   }
 
   const a = track.samples[best.index]!;
@@ -97,6 +97,31 @@ export function locateOnLoop(track: Track, p: Vec2): TrackLocation {
     height: a.height + (b.height - a.height) * best.t,
     grade: a.grade + (b.grade - a.grade) * best.t,
   };
+}
+
+/** How far past the widest road `locateOnLoop` looks first (m). */
+const NEAR_MARGIN = 4;
+
+/**
+ * The closest to `p` of `road`'s centreline segments that `candidates` visits (in any order, maybe
+ * twice); on a tie the lowest index, as a scan in ascending order would pick.
+ */
+function closestSegment(
+  road: Track,
+  p: Vec2,
+  candidates: (visit: (index: number) => void) => void,
+): { index: number; t: number; point: Vec2; dist: number } {
+  const n = road.samples.length;
+  let best = { index: 0, t: 0, point: road.samples[0]!.position, dist: Infinity };
+  candidates((i) => {
+    const a = road.samples[i]!;
+    const b = road.samples[(i + 1) % n]!;
+    const { t, point } = closestPointOnSegment(p, a.position, b.position);
+    const dist = distance(p, point);
+    if (dist < best.dist || (dist === best.dist && i < best.index))
+      best = { index: i, t, point, dist };
+  });
+  return best;
 }
 
 /** The run-off (m) beside sample `index` of `road` on `side`: wider in a run-off area. */

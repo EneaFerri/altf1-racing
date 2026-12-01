@@ -50,6 +50,7 @@ import type { TrackTheme } from '../view/themes/theme';
 import { GameLoop } from '../core/GameLoop';
 import { Ghost } from './ghost';
 import type { LocalRecords } from './localRecords';
+import { qualitySettings } from '../view/quality';
 
 /**
  * The single-player modes this game runs (the Grand Prix is `SinglePlayerGrandPrix`): time trial
@@ -235,7 +236,7 @@ export class SinglePlayerGame {
   }
 
   start(): void {
-    this.loop.start();
+    this.loop.start(qualitySettings().maxFps);
   }
 
   private tick(): void {

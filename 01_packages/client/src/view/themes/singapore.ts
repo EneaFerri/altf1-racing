@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createParkGrassTexture } from '../pixelTexture';
+import { grassSurface } from '../textures/grounds';
 import { createTrees } from '../scenery/nature';
 import {
   SINGAPORE_CITY,
@@ -48,8 +48,7 @@ export const SINGAPORE_THEME = realCircuitTheme(
     viewDistance: 2800,
     // Floodlights: a bright, slightly cool white from above, little from the dark ground.
     light: { sky: '#eef1ff', ground: '#2a2f45', intensity: 2.1, sun: 0.7 },
-    ground: { texture: createParkGrassTexture, tile: 16, margin: 1200, tint: '#4f5a66' },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('park'), tile: 16, margin: 1200, tint: '#4f5a66' },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

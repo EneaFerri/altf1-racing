@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createPavingTexture } from '../pixelTexture';
+import { pavingSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
 import {
@@ -60,8 +60,7 @@ const BAKU_LOOK: RealCircuitLook = {
   fog: { near: 500, far: 2400 },
   viewDistance: 2800,
   light: { sky: '#fff6e6', ground: '#8f8169', intensity: 2.4, sun: 1.3 },
-  ground: { texture: createPavingTexture, tile: 6, margin: 900 },
-  asphalt: createAsphaltTexture,
+  ground: { surface: pavingSurface, tile: 6, margin: 900 },
   kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
   edgeLineInset: 0,
   trees: createTrees,

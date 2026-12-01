@@ -269,8 +269,27 @@ hazy ridges round the rest of the valley.
    (a dynamic import, so it gets its own chunk).
 2. Put prop positions in a plain-data `themes/<track>Layout.ts` and generate it with
    `01_tools/openf1/scenery.ts`, like Monza's, and test it in `realCircuitLayouts.test.ts`.
-3. Reuse the builders in `scenery/` (`nature.ts`, `buildings.ts`, `town.ts`, ...) and the textures in
-   `view/pixelTexture.ts` (tiny canvas textures, nearest filtering: the pixel look).
+3. Reuse the builders in `scenery/` (`nature.ts`, `buildings.ts`, `town.ts`, ...), the surfaces in
+   `view/textures/` ([Surfaces](#surfaces)) and, for scenery not yet redrawn, the textures in
+   `view/pixelTexture.ts`.
+
+## Surfaces
+
+G.1 (owner 2026-12-01): the track and the ground are drawn as the macOS app draws them
+(`ProceduralTextures.swift`, `SceneryTextures.swift`), ported to `view/textures/`: tileable fractal
+noise → a colour image and, for bumpy surfaces, a normal map; smooth filtering, mipmaps,
+anisotropy. Materials stay `MeshLambertMaterial` (normal maps per pixel) under the themes' own
+lights: no lighting change (owner). The Mac's PBR colours are too dark under the web's brighter
+Lambert lights, so the colours are set for the web (grass keeps the web's greens).
+
+- `surface(key, full, draw)` draws each once per page at the quality's size and shares it; a mesh
+  sets its repeat in its UVs, never in the shared texture (`texture.repeat`).
+- One repeat (as the Mac's `TrackMesh.swift`): asphalt 8 m (also across, world metres), gravel 5 m,
+  kerb blocks as the theme's `kerb.block`, guard rail 2.5 m, tyre wall 3 m, concrete 3 m, catch
+  fence 2 m, start line 1 m squares (two rows).
+- Themes pick `ground.surface` (park or dry grass, mown grass, sand, paving) and `runoff.surface`
+  (Lusail, Spa, Silverstone); the asphalt is the same everywhere. The kerbs take the theme's colours.
+- The wet look still multiplies the materials' colours (`SceneView.setWeather`).
 
 ## Singapore theme (`themes/singapore.ts`, step 2.4c)
 

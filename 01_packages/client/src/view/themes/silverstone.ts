@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { locateOnTrack, roadOf, type Track } from '@altf1/shared';
-import {
-  createAsphaltTexture,
-  createMownGrassTexture,
-  createSilverstoneRunoffTexture,
-} from '../pixelTexture';
+import { mownGrassSurface, silverstoneRunoffSurface } from '../textures/grounds';
 import { createPitBuilding } from '../scenery/buildings';
 import { createSilverstoneWing } from '../scenery/landmarks';
 import { createTrees } from '../scenery/nature';
@@ -59,9 +55,8 @@ export const SILVERSTONE_THEME = realCircuitTheme(
     viewDistance: 2600,
     // Overcast: a bright, even light from the clouds, a weak sun.
     light: { sky: '#f1f3f5', ground: '#55663f', intensity: 2.4, sun: 0.6 },
-    ground: { texture: createMownGrassTexture, tile: 16, margin: 900 },
-    runoff: { texture: createSilverstoneRunoffTexture, painted: 10, atKerbs: 25, across: 8 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: mownGrassSurface, tile: 16, margin: 900 },
+    runoff: { surface: silverstoneRunoffSurface, painted: 10, atKerbs: 25, across: 8 },
     kerb: { colors: ['#f2f2f2', '#262b38'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

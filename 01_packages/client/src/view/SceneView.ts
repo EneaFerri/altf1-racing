@@ -29,6 +29,7 @@ import { NameTag } from './NameTag';
 import { SafetyCarView } from './SafetyCarView';
 import { TrackDebris } from './TrackDebris';
 import { LIVERIES, type Livery } from './pixelTexture';
+import { surfaceMaterial } from './textures/surface';
 import { elevatedGround, gridHeightAt, trackGroundHeight } from './scenery/ground';
 import { trackBounds } from './scenery/placement';
 import type { TrackTheme } from './themes/theme';
@@ -512,14 +513,12 @@ function createGround(
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const texture = theme.ground.texture();
   const group = new THREE.Group();
   group.add(
     flat,
     new THREE.Mesh(
       geometry,
-      new THREE.MeshLambertMaterial({
-        map: texture,
+      surfaceMaterial(theme.ground.surface(), {
         color: theme.ground.tint ?? '#ffffff',
         vertexColors: true,
       }),
@@ -531,14 +530,18 @@ function createGround(
 function createFlatGround(track: Track, theme: TrackTheme): THREE.Mesh {
   const bounds = trackBounds(track, theme.ground.margin);
   const size = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
-  const texture = theme.ground.texture();
-  texture.repeat.set(size / theme.ground.tile, size / theme.ground.tile);
   // Split into ~GROUND_CELL m cells: one huge quad loses depth precision near the camera and can
   // hide the track's surfaces just above it.
   const cells = Math.ceil(size / GROUND_CELL);
+  const geometry = new THREE.PlaneGeometry(size, size, cells, cells);
+  // One texture repeat every `tile` m (the surface's textures are shared, so in the UVs).
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (uv.getX(i) * size) / theme.ground.tile, (uv.getY(i) * size) / theme.ground.tile);
+  }
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(size, size, cells, cells),
-    new THREE.MeshLambertMaterial({ map: texture, color: theme.ground.tint ?? '#ffffff' }),
+    geometry,
+    surfaceMaterial(theme.ground.surface(), { color: theme.ground.tint ?? '#ffffff' }),
   );
   ground.rotation.x = -Math.PI / 2; // PlaneGeometry is vertical by default
   ground.position.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);

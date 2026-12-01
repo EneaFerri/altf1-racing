@@ -56,6 +56,7 @@ import { rememberedNickname } from '../view/menu/NicknameScreen';
 import { TEAM_LIVERIES } from '../view/pixelTexture';
 import { SceneView } from '../view/SceneView';
 import type { TrackTheme } from '../view/themes/theme';
+import { qualitySettings } from '../view/quality';
 
 /** The bots' qualifying times spread up to this share above their class's lap (random per bot). */
 const QUALIFYING_SPREAD = 0.01;
@@ -142,7 +143,7 @@ export class SinglePlayerGrandPrix {
   }
 
   start(): void {
-    this.loop.start();
+    this.loop.start(qualitySettings().maxFps);
   }
 
   /** A Grand Prix from the start: the bots' qualifying given, the player out on track to qualify. */

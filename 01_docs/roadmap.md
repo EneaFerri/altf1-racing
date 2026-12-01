@@ -395,6 +395,15 @@ packets, little bandwidth). Design: [multiplayer.md](multiplayer.md#rooms-21e--2
 - 2.6c ✅ **Smoother opponents** — the other cars' corrections glide unless bigger than what the
   car covers in 0.35 s (was a fixed 4 m: a late snapshot made a car at speed teleport), and fade
   slower (6/s instead of 10/s); the own car unchanged.
+- 2.6d ✅ **A lighter replay on the web** (owner 2026-12-01: the browser lagged on a poor
+  connection, the Mac didn't) — every snapshot replays the ticks the server hasn't run (about a
+  round trip and the jitter buffer: 15–25 ticks at 200 ms), 30 times a second, and on a poor
+  connection several snapshots arrive together. The circuits' wide run-offs and pit lanes had made
+  JavaScript's tick ~0.2–0.3 ms (10 cars), so the main thread lost tens of ms in a burst (Swift
+  runs the same in a fraction). Now `locateOnLoop` searches near the car first (the same answer,
+  bit for bit: the Mac's parity fixtures unchanged) and walks the grid without sorting: ~3× faster
+  (0.07–0.1 ms), the server's ticks too; and the client replays only the newest snapshot, once per
+  tick. Protocol unchanged.
 
 ### 2.7 — Weather: rain
 
@@ -752,6 +761,20 @@ The app asks the GPU for everything, every frame: 120 Hz, full Retina, four shad
   ([macos.md](macos.md)).
 - Q.1 (next) a 60 fps cap (Balanced) · Q.2 a render scale of ~0.75 (Balanced) · Q.3 two shadow
   cascades to ~150 m (Balanced) · Q.4 the minimap and timing at ~30 Hz.
+
+## G — The web's graphics like the Mac's (owner, 2026-12-01)
+
+The web as close as it can be to the macOS app's look, light enough not to lag, with a High /
+Balanced setting. Web only (the Mac untouched); every circuit at once (owner's exception to "one
+circuit at a time"); no lighting and no tree changes (owner). A stop for review after each step.
+
+- G.1 ✅ (awaiting the owner's review) **Graphics quality and surfaces** — High / Balanced on the
+  start screen ([architecture.md](architecture.md#graphics-quality)); the Mac's procedural surfaces
+  with normal maps: asphalt, gravel, kerbs, armco, tyre walls, concrete, catch fences, start line,
+  grass, sand, paving, the painted run-offs ([themes.md](themes.md#surfaces)); the wood fence wall
+  style (unused) removed.
+- G.2 the car and the safety car (the Mac's lofted car) · G.3 scenery (no trees) · G.4 rain ·
+  G.5 glass menus and HUD.
 
 ## Later
 

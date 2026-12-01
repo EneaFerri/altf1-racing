@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT } from '@altf1/shared';
-import { GameLoop, MAX_FRAME_SECONDS } from './GameLoop';
+import { frameDue, GameLoop, MAX_FRAME_SECONDS } from './GameLoop';
 
 function createLoop() {
   const calls = { ticks: 0, alphas: [] as number[] };
@@ -54,5 +54,20 @@ describe('GameLoop.advance', () => {
   it('ignores negative frame times', () => {
     const { loop } = createLoop();
     expect(loop.advance(-1)).toBe(0);
+  });
+});
+
+describe('frameDue', () => {
+  it('draws every frame without a cap', () => {
+    expect(frameDue(1, null)).toBe(true);
+  });
+
+  it("skips a 120 Hz display's every other frame under a 60 fps cap", () => {
+    expect(frameDue(1000 / 120, 60)).toBe(false);
+    expect(frameDue(2000 / 120, 60)).toBe(true);
+  });
+
+  it("draws a 60 Hz display's frames even a little early", () => {
+    expect(frameDue(1000 / 60 - 1, 60)).toBe(true);
   });
 });

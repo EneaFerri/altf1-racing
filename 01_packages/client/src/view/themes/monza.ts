@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createParkGrassTexture } from '../pixelTexture';
+import { grassSurface } from '../textures/grounds';
 import { createTrees } from '../scenery/nature';
 import {
   MONZA_OVAL,
@@ -29,8 +29,7 @@ export const MONZA_THEME = realCircuitTheme(
     fog: { near: 450, far: 2200 },
     viewDistance: 2600,
     light: { sky: '#ffffff', ground: '#4a5a3a', intensity: 2.2, sun: 1 },
-    ground: { texture: createParkGrassTexture, tile: 16, margin: 1500 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('park'), tile: 16, margin: 1500 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

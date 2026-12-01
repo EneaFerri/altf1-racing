@@ -38,6 +38,23 @@ export class SegmentGrid {
     return [...found].sort((a, b) => a - b);
   }
 
+  /**
+   * Every segment index in the cells the circle's bounding box overlaps, in no set order and maybe
+   * more than once: `query` without its cost, for callers whose answer doesn't depend on order.
+   */
+  forEachNear(center: Vec2, radius: number, visit: (index: number) => void): void {
+    const x0 = Math.floor((center.x - radius) / this.cellSize);
+    const x1 = Math.floor((center.x + radius) / this.cellSize);
+    const z0 = Math.floor((center.z - radius) / this.cellSize);
+    const z1 = Math.floor((center.z + radius) / this.cellSize);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const cell = this.cells.get(cellKey(cx, cz));
+        if (cell) for (let i = 0; i < cell.length; i++) visit(cell[i]!);
+      }
+    }
+  }
+
   private forEachCell(
     minX: number,
     minZ: number,

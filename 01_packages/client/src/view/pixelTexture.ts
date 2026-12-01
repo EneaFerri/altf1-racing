@@ -49,14 +49,6 @@ export function createCheckerTexture(size: number, colorA: string, colorB: strin
   });
 }
 
-/**
- * A wet-weather tyre's sidewall, for a wheel's flat ends (a cylinder cap: a disc centred in the
- * texture): black rubber with the blue band of F1's full wets round it, a dark hub in the middle.
- */
-export function createWetSidewallTexture(size = 16): THREE.Texture {
-  return createBandSidewallTexture(TYRE_BANDS.wet, size);
-}
-
 /** The sidewall bands: F1's full wets blue, intermediates green, softs red, mediums yellow. */
 export const TYRE_BANDS = {
   wet: '#1e6fe0',
@@ -65,28 +57,12 @@ export const TYRE_BANDS = {
   medium: '#f5c518',
 } as const;
 
-/** A tyre's sidewall with its compound's coloured band (see `createWetSidewallTexture`). */
-export function createBandSidewallTexture(band: string, size = 16): THREE.Texture {
-  return createPixelTexture(size, (ctx) => {
-    const c = (size - 1) / 2;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const r = Math.hypot(x - c, y - c) / (size / 2);
-        ctx.fillStyle = r < 0.3 ? '#3a3a3e' : r >= 0.6 && r < 0.8 ? band : '#1a1a1a';
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  });
-}
-
-/** Body colour and the darker pixels sprinkled on it; optionally a stripe colour and a sponsor. */
+/** A car's colours: the body, a darker shade (the podium's figures) and the second colour. */
 export interface Livery {
   readonly body: string;
   readonly shade: string;
-  /** The racing stripe's colour; white if left out. */
+  /** The second colour (nose tip, a front-wing flap); white if left out. */
   readonly accent?: string;
-  /** Sponsor letters under the stripe, in the stripe's colour (letters of `SPONSOR_FONT`). */
-  readonly sponsor?: string;
 }
 
 /** Car liveries: the local player is red, the bot blue, anything else (dev dummy) grey. */
@@ -111,66 +87,20 @@ export const PLAYER_LIVERIES: readonly Livery[] = [
 /**
  * The single-player Grand Prix's team colours (owner: the teams' own): Mercedes silver and teal,
  * Ferrari red and yellow, Red Bull dark blue and red, McLaren papaya and black, Polimi blue and
- * white with its "OF" sponsor.
+ * white.
  */
 export const TEAM_LIVERIES: Readonly<Record<TeamId, Livery>> = {
   mercedes: { body: '#c3c7cc', shade: '#9ea3a9', accent: '#00d2be' },
   ferrari: { body: '#dc0000', shade: '#b00000', accent: '#fff200' },
   redBull: { body: '#1b2a6b', shade: '#121d4d', accent: '#e10600' },
   mclaren: { body: '#ff8000', shade: '#d16a00', accent: '#151515' },
-  polimi: { body: '#1d4f9c', shade: '#163d7a', accent: '#ffffff', sponsor: 'OF' },
+  polimi: { body: '#1d4f9c', shade: '#163d7a', accent: '#ffffff' },
 };
-
-/** 3 × 5 pixel letters for sponsors: rows top to bottom, `#` = lit. Only the letters in use. */
-const SPONSOR_FONT: Readonly<Record<string, readonly string[]>> = {
-  O: ['###', '#.#', '#.#', '#.#', '###'],
-  F: ['###', '#..', '##.', '#..', '#..'],
-};
-
-/**
- * The lit pixels `[x, y]` of `text` in `SPONSOR_FONT`, centred in a `size` texture under the
- * stripe (from row `top`), one pixel between letters. Throws on a letter the font lacks.
- */
-export function sponsorPixels(text: string, size: number, top: number): [number, number][] {
-  const width = text.length * 4 - 1;
-  const left = Math.floor((size - width) / 2);
-  return [...text].flatMap((letter, i) => {
-    const glyph = SPONSOR_FONT[letter];
-    if (!glyph) throw new Error(`No sponsor pixels for "${letter}"`);
-    return glyph.flatMap((row, y) =>
-      [...row].flatMap((pixel, x): [number, number][] =>
-        pixel === '#' ? [[left + i * 4 + x, top + y]] : [],
-      ),
-    );
-  });
-}
 
 /** Livery for a server livery index; wraps around past the last one. */
 export function playerLivery(index: number): Livery {
   const n = PLAYER_LIVERIES.length;
   return PLAYER_LIVERIES[((index % n) + n) % n]!;
-}
-
-/**
- * Car livery: body colour with a racing stripe (white unless `accent`), subtle pixel shading and
- * the sponsor's letters under the stripe, if any.
- */
-export function createLiveryTexture(livery: Livery, size = 16): THREE.Texture {
-  return createPixelTexture(size, (ctx) => {
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        ctx.fillStyle = (x + y * 3) % 7 === 0 ? livery.shade : livery.body;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-    const stripe = Math.floor(size / 2) - 1;
-    ctx.fillStyle = livery.accent ?? '#ffffff';
-    ctx.fillRect(0, stripe, size, 2);
-    if (livery.sponsor) {
-      for (const [x, y] of sponsorPixels(livery.sponsor, size, stripe + 3))
-        ctx.fillRect(x, y, 1, 1);
-    }
-  });
 }
 
 /** Seeded noise so procedural textures look the same on every load. */
@@ -192,69 +122,6 @@ function fillNoise(
       ctx.fillRect(x, y, 1, 1);
     }
   }
-}
-
-/** Asphalt tile, repeated in both directions (edge lines are separate meshes). */
-export function createAsphaltTexture(size = 32): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => fillNoise(ctx, size, ['#4a4a4e', '#505055', '#45454a', '#55555a'], 7),
-    true,
-  );
-}
-
-/** Kerb blocks along V: half `colorA`, half `colorB`. One texture repeat = two blocks. */
-export function createKerbTexture(colorA: string, colorB: string, size = 8): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      ctx.fillStyle = colorA;
-      ctx.fillRect(0, 0, size, size / 2);
-      ctx.fillStyle = colorB;
-      ctx.fillRect(0, size / 2, size, size / 2);
-    },
-    true,
-  );
-}
-
-export function createGravelTexture(size = 16): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => fillNoise(ctx, size, ['#d9c27a', '#cbb26a', '#e3cf8c', '#bfa560'], 3),
-    true,
-  );
-}
-
-/** Stacked tyres: black with white bands, repeating along the wall. */
-export function createTyreWallTexture(size = 16): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      fillNoise(ctx, size, ['#1b1b1b', '#242424', '#202020'], 11);
-      ctx.fillStyle = '#f2f2f2';
-      ctx.fillRect(0, 3, size, 2);
-      ctx.fillRect(0, 11, size, 2);
-      ctx.fillStyle = '#0c0c0c';
-      ctx.fillRect(size / 2 - 1, 0, 1, size);
-    },
-    true,
-  );
-}
-
-/**
- * Steering-wheel display: a row of shift lights (green, red, blue) over a dark screen.
- * Shown on a wide rectangle, so each texel becomes a wide block.
- */
-export function createWheelDisplayTexture(size = 8): THREE.Texture {
-  return createPixelTexture(size, (ctx) => {
-    ctx.fillStyle = '#0d0d0d';
-    ctx.fillRect(0, 0, size, size);
-    const lights = ['#2ecc40', '#2ecc40', '#2ecc40', '#ff4136', '#ff4136', '#0074d9'];
-    lights.forEach((color, i) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(1 + i, 1, 1, 2);
-    });
-  });
 }
 
 /** 3×5 pixel glyphs for sector boards (1 = lit). */
@@ -304,25 +171,6 @@ export function createSectorBoardTexture(label: string): THREE.Texture {
   return texture;
 }
 
-/** Two brown rails and a post on transparent pixels (use with `alphaTest`): a wooden fence tile. */
-export function createWoodFenceTexture(size = 16): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      ctx.clearRect(0, 0, size, size);
-      ctx.fillStyle = '#6b4a2f';
-      ctx.fillRect(0, 3, size, 3);
-      ctx.fillRect(0, 9, size, 3);
-      ctx.fillStyle = '#7c5838';
-      ctx.fillRect(0, 3, size, 1);
-      ctx.fillRect(0, 9, size, 1);
-      ctx.fillStyle = '#3f2a1a';
-      ctx.fillRect(0, 1, 2, size - 1);
-    },
-    true,
-  );
-}
-
 /** Grey concrete wall: plain blocks with a darker seam. */
 export function createConcreteTexture(size = 16): THREE.Texture {
   return createPixelTexture(
@@ -332,27 +180,6 @@ export function createConcreteTexture(size = 16): THREE.Texture {
       ctx.fillStyle = '#7a7a80';
       ctx.fillRect(0, 0, 1, size);
       ctx.fillRect(0, size - 2, size, 2);
-    },
-    true,
-  );
-}
-
-/** Chain-link fence: dark diamond mesh on transparent pixels (use with `alphaTest`). */
-export function createChainFenceTexture(size = 16): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      ctx.clearRect(0, 0, size, size);
-      ctx.fillStyle = '#3a3a40';
-      for (let i = 0; i < size; i++) {
-        ctx.fillRect(i, i % 8, 1, 1);
-        ctx.fillRect(i, 7 - (i % 8), 1, 1);
-        ctx.fillRect(i, 8 + (i % 8), 1, 1);
-        ctx.fillRect(i, 15 - (i % 8), 1, 1);
-      }
-      ctx.fillStyle = '#2a2a2e';
-      ctx.fillRect(0, 0, size, 1);
-      ctx.fillRect(0, 0, 1, size);
     },
     true,
   );
@@ -435,59 +262,6 @@ export function createRoofTexture(size = 16): THREE.Texture {
       ctx.fillRect(0, 0, size, size);
       ctx.fillStyle = '#c9c9cc';
       for (let x = 0; x < size; x += 3) ctx.fillRect(x, 0, 1, size);
-    },
-    true,
-  );
-}
-
-/** Park grass (Monza): deep green with mown stripes, so the long straights read speed. */
-export function createParkGrassTexture(size = 32): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      fillNoise(ctx, size, ['#4c8a36', '#518f3a', '#478432'], 37);
-      ctx.globalAlpha = 0.25;
-      ctx.fillStyle = '#6aa64a';
-      ctx.fillRect(0, 0, size, size / 2);
-      ctx.globalAlpha = 1;
-      sprinkle(ctx, size, '#3c7029', 0.03, 41);
-    },
-    true,
-  );
-}
-
-/** Dry Mediterranean grass (Barcelona): straw and olive tones with bare ochre earth showing. */
-export function createDryGrassTexture(size = 32): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      fillNoise(ctx, size, ['#a9a35c', '#b3aa63', '#9e9a55'], 53);
-      sprinkle(ctx, size, '#c2a46a', 0.06, 59);
-      sprinkle(ctx, size, '#7f8446', 0.04, 61);
-    },
-    true,
-  );
-}
-
-/**
- * Guard rail (armco) on transparent pixels (use with `alphaTest`): a steel double-wave beam with
- * a dark post at the tile's left edge.
- */
-export function createArmcoTexture(size = 16): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      ctx.clearRect(0, 0, size, size);
-      ctx.fillStyle = '#3d3d42';
-      ctx.fillRect(0, 4, 2, size - 4);
-      ctx.fillStyle = '#a9adb3';
-      ctx.fillRect(0, 2, size, 6);
-      ctx.fillStyle = '#d4d7db';
-      ctx.fillRect(0, 3, size, 1);
-      ctx.fillRect(0, 6, size, 1);
-      ctx.fillStyle = '#7d8187';
-      ctx.fillRect(0, 4, size, 1);
-      ctx.fillRect(0, 7, size, 1);
     },
     true,
   );
@@ -593,147 +367,6 @@ export function createGlassFacadeTexture(size = 16): THREE.Texture {
       ctx.fillRect(0, 13, size, 3);
       ctx.fillStyle = '#5e7383';
       ctx.fillRect(7, 0, 1, 13);
-    },
-    true,
-  );
-}
-
-/** The desert (Lusail): pale golden sand, wind-blown ripples, a few darker stones. */
-export function createSandTexture(size = 32): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      fillNoise(ctx, size, ['#d9c08e', '#dcc493', '#d2b886'], 89);
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = '#c4a874';
-      for (let i = 3; i < size; i += 8) ctx.fillRect(0, i, size, 1);
-      ctx.globalAlpha = 1;
-      sprinkle(ctx, size, '#a88d62', 0.02, 97);
-    },
-    true,
-  );
-}
-
-/**
- * Lusail's painted run-off, once across (x: the road's edge → the barrier) by one repeat along
- * (y): Qatar's maroon by the kerb, an orange line, then a band of Sadu diamonds (blue, green,
- * purple, red, turquoise, each with a smaller one inside) on pale sand-coloured paint, and that
- * pale paint out to the barrier. No lettering, no sponsor.
- */
-export function createLusailRunoffTexture(size = 64): THREE.Texture {
-  const colors = ['#2f5fb0', '#3aa655', '#6a3fa0', '#c0392b', '#39b6c8'];
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      const random = seededRandom(103);
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const u = (x + 0.5) / size;
-          const v = (y + 0.5) / size;
-          let color = u < 0.45 ? '#8a1c46' : u < 0.48 ? '#e8692a' : u < 0.5 ? '#8a1c46' : '#d6c19c';
-          if (u >= 0.5 && u < 0.78) {
-            // Three diamonds a repeat, their tips touching, a smaller one inside each.
-            const k = Math.floor(v * 3);
-            const d = Math.abs(u - 0.64) / 0.13 + Math.abs(v * 3 - k - 0.5) / 0.5;
-            if (d < 1) color = colors[(k * 2) % colors.length]!;
-            if (d < 0.5) color = colors[(k * 2 + 3) % colors.length]!;
-          }
-          if (u >= 0.78) color = '#d2bc97';
-          ctx.fillStyle = color;
-          ctx.fillRect(x, y, 1, 1);
-          if (random() < 0.06) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
-            ctx.fillRect(x, y, 1, 1);
-          }
-        }
-      }
-    },
-    true,
-  );
-}
-
-/**
- * Spa's painted run-off (after the owner's photo of Eau Rouge), across from the kerb (u = 0) to the
- * barrier: Belgium's colours in bands, red, yellow and red again, then the run-off's dark asphalt;
- * thin white lines between them, a few tyre marks.
- */
-export function createSpaRunoffTexture(size = 64): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      const random = seededRandom(107);
-      const bands: readonly (readonly [number, string])[] = [
-        [0.2, '#c8231b'],
-        [0.23, '#eeeeee'],
-        [0.43, '#f0c419'],
-        [0.46, '#eeeeee'],
-        [0.62, '#c8231b'],
-        [1, '#4b4c50'],
-      ];
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const u = (x + 0.5) / size;
-          ctx.fillStyle = bands.find(([to]) => u < to)![1];
-          ctx.fillRect(x, y, 1, 1);
-          if (random() < 0.07) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
-            ctx.fillRect(x, y, 1, 1);
-          }
-        }
-      }
-    },
-    true,
-  );
-}
-
-/**
- * Silverstone's painted strip by the kerb (after the owner's photos; `runoff.across` m wide), from
- * the kerb (u = 0) out: a teal strip striped in a paler teal, a thin white line, a blue band and a
- * white line at its outer edge, a few tyre marks; the grass beyond it.
- */
-export function createSilverstoneRunoffTexture(size = 64): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      const random = seededRandom(113);
-      const bands: readonly (readonly [number, string])[] = [
-        [0.42, '#1b9a86'],
-        [0.47, '#eeeeee'],
-        [0.92, '#2a5caa'],
-        [1, '#eeeeee'],
-      ];
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const u = (x + 0.5) / size;
-          // The teal strip painted in stripes across it, a paler one every other eighth.
-          const striped = u < 0.42 && Math.floor((y * 8) / size) % 2 === 0;
-          ctx.fillStyle = striped ? '#3cb8a0' : bands.find(([to]) => u < to)![1];
-          ctx.fillRect(x, y, 1, 1);
-          if (random() < 0.07) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
-            ctx.fillRect(x, y, 1, 1);
-          }
-        }
-      }
-    },
-    true,
-  );
-}
-
-/**
- * An English park's lawn, mown in stripes (Silverstone): two greens in bands, half the texture
- * each, with the grass's own noise.
- */
-export function createMownGrassTexture(size = 32): THREE.Texture {
-  return createPixelTexture(
-    size,
-    (ctx) => {
-      fillNoise(ctx, size, ['#4f9238', '#55993d', '#4a8b34'], 131);
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = '#76b257';
-      ctx.fillRect(0, 0, size / 2, size);
-      ctx.globalAlpha = 1;
-      sprinkle(ctx, size, '#3d7429', 0.03, 137);
     },
     true,
   );

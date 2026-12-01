@@ -24,7 +24,8 @@ import { SceneView } from '../view/SceneView';
 import type { TrackTheme } from '../view/themes/theme';
 import type { NetClient } from './NetClient';
 import { OnlineGrandPrix } from './OnlineGrandPrix';
-import { Predictor } from './Predictor';
+import { Predictor, type Snapshot } from './Predictor';
+import { qualitySettings } from '../view/quality';
 
 export type Entered = Extract<ServerMessage, { type: 'entered' }>;
 
@@ -54,6 +55,11 @@ export class OnlineGame {
   private lastInput: InputCommand = NEUTRAL_INPUT;
   /** `seq` of the next input sent; one per tick. */
   private nextSeq = 0;
+  /**
+   * The newest snapshot not yet applied. On a poor connection several arrive at once: only the
+   * newest is replayed (each replay re-runs every tick the server hasn't seen), once per tick.
+   */
+  private snapshot: Snapshot | null = null;
   /** Last measured round trip (ms); null before the first pong. */
   private rttMs: number | null = null;
   private readonly loop = new GameLoop({
@@ -108,7 +114,7 @@ export class OnlineGame {
     // A reload closes the socket (the server frees the nickname) and brings the start screen back.
     this.controller.onAction('backToMenu', () => location.reload());
     client.onMessage((message) => {
-      if (message.type === 'snapshot') this.predictor.reconcile(message);
+      if (message.type === 'snapshot') this.snapshot = message;
       else if (message.type === 'players') this.setPlayers(message.players);
       else if (message.type === 'pong') this.rttMs = performance.now() - message.t;
       else if (message.type === 'grandPrix') this.grandPrix?.update(message);
@@ -116,7 +122,7 @@ export class OnlineGame {
   }
 
   start(): void {
-    this.loop.start();
+    this.loop.start(qualitySettings().maxFps);
   }
 
   /**
@@ -124,6 +130,10 @@ export class OnlineGame {
    * moves the predicted world.
    */
   private tick(): void {
+    if (this.snapshot) {
+      this.predictor.reconcile(this.snapshot);
+      this.snapshot = null;
+    }
     this.lastInput = this.controller.sample();
     if (this.nextSeq % PING_EVERY_TICKS === 0) {
       this.client.send({ type: 'ping', t: performance.now() });

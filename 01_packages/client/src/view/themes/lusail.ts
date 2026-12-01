@@ -1,8 +1,4 @@
-import {
-  createAsphaltTexture,
-  createLusailRunoffTexture,
-  createSandTexture,
-} from '../pixelTexture';
+import { lusailRunoffSurface, sandSurface } from '../textures/grounds';
 import { createPalms } from '../scenery/town';
 import {
   LUSAIL_OVAL,
@@ -41,10 +37,9 @@ export const LUSAIL_THEME = realCircuitTheme(
     // Floodlights: a bright, slightly cool white from above, little from the dark ground.
     light: { sky: '#eef1ff', ground: '#2a2f45', intensity: 2.1, sun: 0.7 },
     // The desert, darkened by the night away from the floodlights.
-    ground: { texture: createSandTexture, tile: 8, margin: 1400, tint: '#6b6358' },
+    ground: { surface: sandSurface, tile: 8, margin: 1400, tint: '#6b6358' },
     // Painted: maroon by the kerb, an orange line, Sadu diamonds, pale paint out to the barrier.
-    runoff: { texture: createLusailRunoffTexture, tint: '#c4c4c4', painted: 20 },
-    asphalt: createAsphaltTexture,
+    runoff: { surface: lusailRunoffSurface, tint: '#c4c4c4', painted: 20 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createPalms,

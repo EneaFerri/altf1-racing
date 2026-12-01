@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import type { Vec2 } from '@altf1/shared';
-import {
-  createAsphaltTexture,
-  createParkGrassTexture,
-  createSpaRunoffTexture,
-} from '../pixelTexture';
+import { grassSurface, spaRunoffSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createSpruces, createTrees } from '../scenery/nature';
 import { realCircuitTheme } from './realCircuitTheme';
@@ -58,9 +54,8 @@ export const SPA_THEME = realCircuitTheme(
     fog: { near: 380, far: 2100 },
     viewDistance: 2600,
     light: { sky: '#f3f5f7', ground: '#4b5a3a', intensity: 2.3, sun: 0.9 },
-    ground: { texture: createParkGrassTexture, tile: 16, margin: 900 },
-    runoff: { texture: createSpaRunoffTexture, painted: 10, atKerbs: 25 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('park'), tile: 16, margin: 900 },
+    runoff: { surface: spaRunoffSurface, painted: 10, atKerbs: 25 },
     kerb: { colors: ['#d8241a', '#f2c400'], block: 1.5 },
     edgeLineInset: 0,
     trees: ardennesTrees,

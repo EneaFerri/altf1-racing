@@ -1,8 +1,9 @@
 import type * as THREE from 'three';
 import type { Track, Vec2 } from '@altf1/shared';
+import type { Surface } from '../textures/surface';
 
 /** How a stretch of wall is drawn (the physics wall is the same everywhere). */
-export type WallStyle = 'tyres' | 'fence' | 'concrete' | 'armco' | 'armcoFence';
+export type WallStyle = 'tyres' | 'concrete' | 'armco' | 'armcoFence';
 
 /**
  * Everything that makes a track look the way it does: sky, light, ground, asphalt, kerbs, walls
@@ -20,9 +21,9 @@ export interface TrackTheme {
     /** Directional "sun" intensity (0 = none); flat-shaded props need it to show their facets. */
     readonly sun: number;
   };
-  /** Grass ground: texture and metres per repeat; it extends `groundMargin` m past the track. */
+  /** The ground: its surface and metres per repeat; it extends `margin` m past the track. */
   readonly ground: {
-    readonly texture: () => THREE.Texture;
+    readonly surface: () => Surface;
     readonly tile: number;
     readonly margin: number;
     /**
@@ -35,11 +36,11 @@ export interface TrackTheme {
   };
   /**
    * The run-off beside the road when not the ground (Lusail's, painted, on the desert's sand). With
-   * `painted`, its texture spans the run-off once across, from the road's edge to the barrier, and
+   * `painted`, its surface spans the run-off once across, from the road's edge to the barrier, and
    * repeats every `painted` m along.
    */
   readonly runoff?: {
-    readonly texture: () => THREE.Texture;
+    readonly surface: () => Surface;
     readonly tint?: string;
     readonly painted?: number;
     /**
@@ -54,7 +55,6 @@ export interface TrackTheme {
      */
     readonly across?: number;
   };
-  readonly asphalt: () => THREE.Texture;
   /** Low-kerb colours and the length of one colour block (m). */
   readonly kerb: { readonly colors: readonly [string, string]; readonly block: number };
   /** The white edge line sits this far inside the asphalt edge (m). */

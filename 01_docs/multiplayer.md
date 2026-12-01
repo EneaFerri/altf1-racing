@@ -273,8 +273,10 @@ Sub-steps in [roadmap.md](roadmap.md#22--client-side-prediction-the-own-car-resp
     with them are predicted too and they are drawn where the own car meets them;
   - on every snapshot it restarts from the server's state, drops the own inputs the server already
     ran (`seq` ≤ its ack) and replays the others (about half a round trip + the server's queue;
-    F3 `ahead`). Kept for replay: at most 120 inputs (2 s). Cost: ~0.12 ms per tick with 8 cars,
-    so a snapshot's replay is a few ms at most;
+    F3 `ahead`). Kept for replay: at most 120 inputs (2 s). Cost (2.6d): ~0.07–0.1 ms per tick
+    with 10 cars racing, so a snapshot's replay is a few ms at most. Only the **newest** snapshot
+    is replayed, at the start of the next tick (`OnlineGame`): on a poor connection several arrive
+    at once and each replay would re-run the same ticks;
   - **corrections**: every car stays where it was drawn and glides to its corrected place. The
     own car: the offset fades at 10/s (~90% gone in 0.25 s), one bigger than **4 m**
     (`SNAP_DISTANCE`: a crash the client didn't see, a reset) is shown at once. The other cars

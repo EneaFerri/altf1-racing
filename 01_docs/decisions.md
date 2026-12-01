@@ -795,3 +795,15 @@
   emissive lamps and windows, as the web does: a light source per lamp would be too costly.
 - Ear clipping resumes where it last cut and tests only reflex corners: Marina Bay's water (3 079
   points) went from minutes to milliseconds.
+
+## 2026-12-01 — The web's surfaces drawn as the Mac's (G.1)
+
+- The pixel look gives way to the macOS app's (owner): its procedural textures are ported to
+  TypeScript rather than shipped as images, as on the Mac: no binary assets, any size.
+- The materials stay Lambert with normal maps instead of PBR: the owner wants no lighting change,
+  and Lambert keeps the web light (no environment map, no shadows). The Mac's colours are retuned
+  for the web's brighter lights.
+- The textures are drawn on the main thread at the race's start (High ~0.7 s, Balanced ~0.2 s for
+  them all), once per page; a worker is not worth its complexity at that cost.
+- Balanced draws at one pixel per CSS pixel without antialiasing, half-size textures and at most
+  60 frames a second: the frames' cost, not the simulation, is what lags on a weak machine.

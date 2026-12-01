@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createParkGrassTexture } from '../pixelTexture';
+import { grassSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
 import { realCircuitTheme } from './realCircuitTheme';
@@ -37,8 +37,7 @@ export const SAO_PAULO_THEME = realCircuitTheme(
     fog: { near: 450, far: 2200 },
     viewDistance: 2600,
     light: { sky: '#fff8ec', ground: '#6d7a52', intensity: 2.4, sun: 1.2 },
-    ground: { texture: createParkGrassTexture, tile: 16, margin: 900 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('park'), tile: 16, margin: 900 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,

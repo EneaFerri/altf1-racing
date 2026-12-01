@@ -1,4 +1,4 @@
-import { createAsphaltTexture, createDryGrassTexture } from '../pixelTexture';
+import { grassSurface } from '../textures/grounds';
 import { createPines } from '../scenery/nature';
 import {
   BARCELONA_OVAL,
@@ -29,8 +29,7 @@ export const BARCELONA_THEME = realCircuitTheme(
     fog: { near: 450, far: 2000 },
     viewDistance: 2400,
     light: { sky: '#fff6e6', ground: '#7a6a45', intensity: 2.4, sun: 1.2 },
-    ground: { texture: createDryGrassTexture, tile: 16, margin: 1500 },
-    asphalt: createAsphaltTexture,
+    ground: { surface: () => grassSurface('dry'), tile: 16, margin: 1500 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createPines,

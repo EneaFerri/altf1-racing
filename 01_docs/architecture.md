@@ -74,8 +74,26 @@ between them, so motion is smooth at any refresh rate even though the Model tick
   the nicknames). `minimapFit.ts` (pure, tested): world → canvas with one scale for both axes,
   centred, −z up and +x right like the view from above.
 - `frameSeconds` is used only for visual smoothing (camera, wheel spin), never for gameplay.
-- Pixel look: tiny textures with `NearestFilter`, no antialiasing, full-resolution render. A low-res
-  render pass (whole scene pixelated) is not implemented; it remains a possible later option.
+- Surfaces (G.1): the macOS app's procedural textures (`view/textures/`), smooth filtering with
+  mipmaps and normal maps on the scene's Lambert lights ([themes.md](themes.md#surfaces)). The
+  rest still uses the tiny pixel textures of `pixelTexture.ts` until G.2–G.3.
+
+### Graphics quality
+
+`view/quality.ts`, chosen on the start screen (`ModeMenu`'s **Graphics** row, Enter switches it) and
+kept in `localStorage` (`altf1.graphicsQuality`; High where the storage is blocked). Read when a
+race starts:
+
+|                       | High (default)           | Balanced                                          |
+| --------------------- | ------------------------ | ------------------------------------------------- |
+| Pixel ratio           | the display's, at most 2 | 1                                                 |
+| Antialiasing          | on                       | off                                               |
+| Surface textures      | full size (256–1024 px)  | half                                              |
+| Anisotropic filtering | 8×                       | 2×                                                |
+| Frames                | the display's rate       | at most 60 (`GameLoop.start(maxFps)`, `frameDue`) |
+
+The simulation's ticks never depend on it. The surfaces are drawn once per page (High: ~0.7 s for
+all of them on an M-series Mac; Balanced ~0.2 s).
 
 ## Bot — `01_packages/shared/src/ai`
 
@@ -103,8 +121,8 @@ between them, so motion is smooth at any refresh rate even though the Model tick
 
 ## Startup — `01_packages/client/src/main.ts`
 
-- `main.ts` shows the **start screen** (`view/menu/ModeMenu.ts`): **Singleplayer / Multiplayer**,
-  then loads only the chosen mode with a dynamic `import()`:
+- `main.ts` shows the **start screen** (`view/menu/ModeMenu.ts`): **Singleplayer / Multiplayer**
+  (and the **Graphics** row, see [Graphics quality](#graphics-quality)), then loads only the chosen mode with a dynamic `import()`:
   - `singleplayer/start.ts` → the **mode menu** (Grand Prix since S.5, Time trial, Test). Grand
     Prix: the **team menu**, the track menu, the weather where it may rain, then
     `SinglePlayerGrandPrix` ([bot.md](bot.md#single-player-grand-prix)). The others: the
@@ -129,7 +147,8 @@ between them, so motion is smooth at any refresh rate even though the Model tick
 ## Game loop — `01_packages/client/src/core`
 
 - `GameLoop`: fixed-timestep accumulator for the simulation, frames clamped to 0.25 s; rendering runs
-  at display rate with `render(alpha, frameSeconds)`.
+  at display rate with `render(alpha, frameSeconds)`, or at most `maxFps` (Balanced: 60; a skipped
+  display frame leaves its time to the next drawn one).
 - Browser APIs (`window`, `document`, `requestAnimationFrame`, `performance`) are used only in the
   `client` package; `shared` has none (enforced by ESLint). The client is a plain web page, so a desktop
   wrapper (Tauri/Electron) can load it unchanged.
