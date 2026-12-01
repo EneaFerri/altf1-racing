@@ -2,7 +2,7 @@ import type { CarParams } from '../config/car';
 import { DRY_FORECAST, type Forecast } from '../config/weather';
 import { onlineSimContext } from '../net/simContext';
 import type { CarId } from '../sim/car';
-import { createGame, removeCar, repairCars, spawnOnGrid, stepGame } from '../sim/game';
+import { createGame, removeCar, repairCars, resetCars, spawnOnGrid, stepGame } from '../sim/game';
 import type { GameState, InputMap, SimContext } from '../sim/game';
 import { startingTyres } from '../sim/weather';
 import { buildTrack } from '../track/buildTrack';
@@ -20,6 +20,8 @@ export class OfflineRoom implements GrandPrixRoom {
   readonly definition: TrackDefinition;
   readonly track: Track;
   hold: StartHold | null = null;
+  /** Cars R put back on the track in the last tick (`resetCars`): the Grand Prix's penalty. */
+  resets: readonly CarId[] = [];
   private current: GameState;
   private rules: { damage: boolean; forecast: Forecast } = {
     damage: false,
@@ -89,11 +91,9 @@ export class OfflineRoom implements GrandPrixRoom {
 
   /** One fixed tick with everyone's `inputs` (all neutral while the start `hold`s the cars). */
   step(inputs: InputMap): void {
-    this.current = stepGame(
-      this.current,
-      heldInputs(inputs, this.current.tick, this.hold),
-      this.ctx,
-    );
+    const held = heldInputs(inputs, this.current.tick, this.hold);
+    this.resets = resetCars(this.current, held, this.ctx);
+    this.current = stepGame(this.current, held, this.ctx);
   }
 
   /** Whether the start lights still hold the cars at the step from now. */

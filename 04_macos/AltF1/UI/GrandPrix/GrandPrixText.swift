@@ -149,11 +149,15 @@ enum GrandPrixText {
             let own = info.race.first { $0.id == ownId }
             let rows = info.race.enumerated().map { i, standing in
                 // A driver who left is drawn grey, by the name the server kept.
-                // Time penalties (the safety car's rules): told live, in the time at the flag.
+                // Times all four wheels left the track, out of the free ones.
+                let trackLimits =
+                    info.phase == .race && (standing.trackLimits ?? 0) > 0
+                    ? " · TL \(standing.trackLimits!)/\(GrandPrixRules.freeTrackLimits)" : ""
+                // Time penalties (safety car, R, track limits): told live, in the time at the flag.
                 let penalty =
                     info.phase == .race && (standing.timePenalty ?? 0) > 0
                     ? " · +\(Int((Double(standing.timePenalty!) / Double(tickRate)).rounded()))s PEN" : ""
-                var line = row(standing.id, "\(i + 1)  \(standing.name)", raceNote(standing, i, laps) + penalty)
+                var line = row(standing.id, "\(i + 1)  \(standing.name)", raceNote(standing, i, laps) + trackLimits + penalty)
                 if info.phase == .results { line.pit = nil }
                 if required > 0 && standing.status != .dnf {
                     line.stops = "\(standing.stops)/\(required)"

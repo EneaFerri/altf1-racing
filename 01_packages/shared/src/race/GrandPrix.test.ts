@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { wetnessAt, type Forecast } from '../config/weather';
-import type { CarId } from '../sim/car';
+import { TICK_RATE } from '../config/sim';
+import { add, headingOf, scale } from '../math/vec2';
+import { createCar, type CarId } from '../sim/car';
 import type { GameState } from '../sim/game';
 import { createLapState, type LapState } from '../sim/laps';
+import { buildTrack } from '../track/buildTrack';
+import { MONZA } from '../track/layouts';
+import { locateOnTrack } from '../track/query';
 import type { Track, TrackDefinition } from '../track/types';
 import { GrandPrix, type GrandPrixRoom } from './GrandPrix';
 import { HELD, type StartHold } from './hold';
@@ -13,8 +18,12 @@ class FakeRoom implements GrandPrixRoom {
     this.definition = { name: track } as TrackDefinition;
   }
   readonly definition: TrackDefinition;
-  /** Only its length is read (a variable GP's forecast): these races have no wall hits. */
-  readonly track = { length: 4300 } as Track;
+  /**
+   * Only its length is read (a variable GP's forecast): these races have no wall hits and no
+   * cars; the track limits' tests give a real one.
+   */
+  track = { length: 4300 } as Track;
+  resets: CarId[] = [];
   /** The forecast, as the Grand Prix last set it. */
   forecast: Forecast = [{ tick: 0, wetness: 0 }];
   setWeather(forecast: Forecast): void {
@@ -603,5 +612,79 @@ describe('GrandPrix — variable weather (2.8)', () => {
     gp.add('p1', 'Enea');
     expect(gp.command('p1', { action: 'weather', weather: 'variable' })).toBe(false);
     expect(gp.info.forecast).toEqual([{ tick: 0, wetness: 0 }]);
+  });
+});
+
+describe('GrandPrix — driving penalties (players only, in the race)', () => {
+  const track = buildTrack(MONZA, { pitLane: true });
+  const sample = track.samples[50]!;
+  const halfWidth = locateOnTrack(track, sample.position).halfWidth;
+  /** A car on the main straight `lateral` m off the centreline, facing the driving direction. */
+  const carAt = (id: CarId, lateral: number) =>
+    createCar({
+      id,
+      position: add(sample.position, scale(sample.normal, lateral)),
+      heading: headingOf(sample.tangent),
+    });
+  const FIVE = 5 * TICK_RATE;
+
+  /** The player and a bot racing on Monza, lights out. */
+  function race(): { gp: GrandPrix; room: FakeRoom } {
+    const room = new FakeRoom('Monza');
+    room.track = track;
+    const gp = new GrandPrix(room, () => 0.5);
+    gp.add('player', 'You');
+    gp.addSimulated('bot', 'Bot', 5300);
+    gp.command('player', { action: 'start' });
+    gp.command('player', { action: 'endQualifying' });
+    gp.command('player', { action: 'startRace', laps: 8 });
+    room.state = { ...room.state, tick: room.hold!.until };
+    return { gp, room };
+  }
+  const own = (gp: GrandPrix, id: CarId) => gp.info.race.find((s) => s.id === id)!;
+  /** One race tick with the player and the bot `lateral` m off the centreline. */
+  function drive(gp: GrandPrix, room: FakeRoom, lateral: number, resets: CarId[] = []): void {
+    room.resets = resets;
+    const cars = [carAt('bot', lateral), carAt('player', lateral)];
+    room.state = { ...room.state, tick: room.state.tick + 1, cars };
+    gp.afterTick();
+  }
+
+  it('costs a player 5 s each time R puts the car back, never a bot', () => {
+    const { gp, room } = race();
+    drive(gp, room, 0, ['player', 'bot']);
+    drive(gp, room, 0);
+    drive(gp, room, 0, ['player']);
+    expect(own(gp, 'player').timePenalty).toBe(2 * FIVE);
+    expect(own(gp, 'bot').timePenalty).toBeUndefined();
+  });
+
+  it('gives no penalty before lights out, nor outside the race', () => {
+    const { gp, room } = race();
+    room.state = { ...room.state, tick: room.hold!.until - 5 };
+    drive(gp, room, 0, ['player']);
+    drive(gp, room, halfWidth + 10);
+    expect(own(gp, 'player').timePenalty).toBeUndefined();
+    expect(own(gp, 'player').trackLimits).toBeUndefined();
+  });
+
+  it('counts each time all four wheels leave the track: 3 free, then 5 s each', () => {
+    const { gp, room } = race();
+    const off = halfWidth + 10;
+    for (let i = 0; i < 5; i++) {
+      drive(gp, room, off);
+      drive(gp, room, off); // still out: the same time
+      drive(gp, room, 0);
+    }
+    expect(own(gp, 'player').trackLimits).toBe(5);
+    expect(own(gp, 'player').timePenalty).toBe(2 * FIVE);
+    expect(own(gp, 'bot').trackLimits).toBeUndefined();
+  });
+
+  it('keeps a car partly on the track (or on a kerb) inside the limits', () => {
+    const { gp, room } = race();
+    drive(gp, room, halfWidth); // the outer wheels off, the inner ones on
+    drive(gp, room, 0);
+    expect(own(gp, 'player').trackLimits).toBeUndefined();
   });
 });

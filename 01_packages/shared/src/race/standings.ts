@@ -20,8 +20,10 @@ export interface RaceDriver {
   readonly best: number | null;
   /** Pit stops made in the race (Phase 4). */
   readonly stops: number;
-  /** Time penalties given in the race (ticks: the safety car's rules, R.3); left out: none. */
+  /** Time penalties given in the race (ticks: the safety car's rules, R.3, R and track limits); left out: none. */
   readonly timePenalty?: number;
+  /** Times all four wheels left the track (players only: `GRAND_PRIX.penalties`); left out: none. */
+  readonly trackLimits?: number;
 }
 
 /** A line of the race classification. Times in ticks. */
@@ -51,6 +53,8 @@ export interface RaceStanding {
   readonly penalty: number;
   /** The time penalties given so far (ticks: the safety car's rules), shown at once; absent: none. */
   readonly timePenalty?: number;
+  /** Times all four wheels left the track so far (`RaceDriver.trackLimits`); absent: none. */
+  readonly trackLimits?: number;
 }
 
 /** Timing lines passed according to a car's lap timing: 0 before the start line. */
@@ -108,6 +112,7 @@ export function raceStandings(
       stops: driver.stops,
       penalty,
       ...(driver.timePenalty && { timePenalty: driver.timePenalty }),
+      ...(driver.trackLimits && { trackLimits: driver.trackLimits }),
     };
   });
 }

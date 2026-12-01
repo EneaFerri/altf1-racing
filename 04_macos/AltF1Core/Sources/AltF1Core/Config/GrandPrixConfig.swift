@@ -40,6 +40,12 @@ public enum GrandPrixRules {
     public static let lapsPerStop = 4
     public static let maxRequiredStops = 4
     public static let penaltySeconds = 25
+    /// The race's driving penalties, for players only (never the bots), added to their race time
+    /// (`config/grandPrix.ts` `penalties`): every R, and each time all four wheels leave the track
+    /// past the first `freeTrackLimits` (kerbs count as track).
+    public static let resetPenaltySeconds: Double = 5
+    public static let trackLimitsPenaltySeconds: Double = 5
+    public static let freeTrackLimits = 3
     /// F1 points for the first ten classified.
     public static let points = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]
     /// F1 start: the red lights come on one by one, then all go out together.

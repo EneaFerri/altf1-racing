@@ -12,6 +12,13 @@ export const GRAND_PRIX = {
    * missing adds `penaltySeconds` to the driver's race time (see race/pitRule.ts).
    */
   pitRule: { lapsPerStop: 4, maxRequired: 4, penaltySeconds: 25 },
+  /**
+   * The race's driving penalties, for players only (never the bots), added to their race time
+   * (race/GrandPrix.ts): `resetSeconds` every time R puts the car back on the track; the first
+   * `freeTrackLimits` times all four wheels leave the track (kerbs count as track:
+   * race/trackLimits.ts) are free, each one after costs `trackLimitsSeconds`.
+   */
+  penalties: { resetSeconds: 5, trackLimitsSeconds: 5, freeTrackLimits: 3 },
   /** F1 points for the first ten classified (single player's GP, S.6); none below, none for a DNF. */
   points: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1],
   /** F1 start: the red lights come on one by one, then all go out together. */

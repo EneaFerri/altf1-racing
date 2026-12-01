@@ -394,6 +394,18 @@ room, any `GrandPrixRoom`), kept by `GameServer` beside the room's `Room` and dr
   time, so the penalty can cost places. The tower shows each driver's stops made / required
   (`1/2`, red while short), the hint the rule; the classification card has `STOPS` (`1/2`) and
   `PENALTY` (`+25 s`) columns.
+- **Driving penalties** (R.4, owner 2026-12-01): in the race, after lights out, for players only
+  (never single player's bots), both GP modes, web, server and Mac (`GRAND_PRIX.penalties`):
+  - **R**: **+5 s** every time R puts the car back on the track (not in the box, where R does
+    nothing). The rooms tell the Grand Prix which cars R moved in the last tick
+    (`GrandPrixRoom.resets`, from `resetCars` in `sim/game.ts`).
+  - **Track limits**: each time **all four wheels** go beyond the track's edge (kerbs count as
+    track; grass, gravel or a paved run-off beyond the kerb don't: `beyondTrackEdge`,
+    `fullyOffTrack` in `race/trackLimits.ts`) counts once, however long the car stays out. The
+    first 3 are free, each one after costs **+5 s**.
+  Both go into `RaceDriver.timePenalty` (with the safety car's), so the tower's `+10s PEN` is the
+  total of every penalty; each row also shows its track limits out of the free ones (`TL 2/3`,
+  `RaceStanding.trackLimits`). No protocol change (an optional field of the standings).
 - **Finish**: completing the last lap = the flag. The finisher's race time (lights out to the
   flag) is kept, the car leaves the track and its player spectates (the camera on the best-placed
   car still racing). A player who disconnects is **DNF**, kept by name (grey) at the back. The race

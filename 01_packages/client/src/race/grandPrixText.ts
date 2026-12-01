@@ -159,7 +159,11 @@ function phaseContent(
           color: (driver?.livery ?? LIVERIES.grey).body,
           note: [
             raceNote(standing, i, info.raceLaps!),
-            // Time penalties (the safety car's rules): told live, in the time at the flag.
+            // Times all four wheels left the track, out of the free ones.
+            info.phase === 'race' && standing.trackLimits
+              ? `TL ${standing.trackLimits}/${GRAND_PRIX.penalties.freeTrackLimits}`
+              : '',
+            // Time penalties (safety car, R, track limits): told live, in the time at the flag.
             info.phase === 'race' && standing.timePenalty
               ? `+${Math.round(standing.timePenalty / TICK_RATE)}s PEN`
               : '',

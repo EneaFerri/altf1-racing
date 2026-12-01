@@ -83,6 +83,13 @@ public func createGame(_ track: Track, _ carIds: [CarId], tyres: TyreState? = ni
         laps: sorted.map { LapState(carId: $0.id, distance: locateOnTrack(track, $0.position).distance) })
 }
 
+/// The cars `stepGame` puts back on the track (R) with `inputs`: none held in its box.
+public func resetCars(_ state: GameState, _ inputs: InputMap, _ ctx: SimContext) -> [CarId] {
+    state.cars.filter { car in
+        (inputs[car.id]?.reset ?? false) && !(ctx.pit != nil && inBox(car, state.tick))
+    }.map(\.id)
+}
+
 /// Advances the simulation by exactly one fixed tick. Pure. Every car moves first (towed by the
 /// wakes of the cars as they were at the start of the tick), then one collision pass, then (with
 /// damage) each car's impacts and off-track wheels damage it, then (with the pit lane's rules)

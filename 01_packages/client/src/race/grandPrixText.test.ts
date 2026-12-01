@@ -186,6 +186,18 @@ describe('Grand Prix panel', () => {
     expect(short.hint).toBe('Enter: end the race now');
   });
 
+  it('shows each driver’s track limits out of the free ones, then the total time penalty', () => {
+    const race = [
+      standing('p1', 'Enea', { trackLimits: 4, timePenalty: 10 * 60 }),
+      standing('p2', 'Kimi', { gap: 75, trackLimits: 2 }),
+    ];
+    const info: GrandPrixInfo = { ...LOBBY, phase: 'race', raceLaps: 8, race };
+    expect(grandPrixContent(info, DRIVERS, 'p1').rows.map((r) => r.note)).toEqual([
+      'LAP 4/8 · TL 4/3 · +10s PEN',
+      '+1.250 · TL 2/3',
+    ]);
+  });
+
   it('marks the drivers in the pit lane: PIT, or BOX while stopped (race and qualifying)', () => {
     const pits = new Map([
       ['p1', 'BOX' as const],

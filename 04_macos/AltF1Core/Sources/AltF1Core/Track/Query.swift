@@ -119,6 +119,15 @@ public func surfaceAt(_ track: Track, _ p: Vec2) -> Surface {
     }
 }
 
+/// Whether `p` is beyond the track's edge: outside the asphalt and any kerb there (a paved
+/// run-off too). Track limits (`beyondTrackEdge` of `track/query.ts`).
+public func beyondTrackEdge(_ track: Track, _ p: Vec2) -> Bool {
+    let loc = locateOnTrack(track, p)
+    let side: TrackSide = loc.lateral >= 0 ? .right : .left
+    let kerb = roadOf(track, loc.route).sides[side].kerb[loc.index]
+    return abs(loc.lateral) > loc.halfWidth + (kerb == .none ? 0 : track.kerbOutset)
+}
+
 /// The run-off (m) beside sample `index` of `road` on `side`: wider in a run-off area.
 public func runoffAt(_ road: Track, _ side: TrackSide, _ index: Int) -> Double {
     road.runoffWidth + (road.sides[side].extraRunoff?[index] ?? 0)

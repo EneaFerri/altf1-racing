@@ -13,6 +13,11 @@ public struct RaceDriver: Codable, Hashable, Sendable {
     public var best: Int?
     /// Pit stops made in the race.
     public var stops: Int
+    /// Time penalties given in the race (ticks: R and track limits; online also the safety car's);
+    /// nil: none.
+    public var timePenalty: Int? = nil
+    /// Times all four wheels left the track (players only: `GrandPrixRules`); nil: none.
+    public var trackLimits: Int? = nil
 }
 
 /// A line of the race classification. Times in ticks.
@@ -33,9 +38,11 @@ public struct RaceStanding: Codable, Hashable, Sendable {
     /// Time penalty for mandatory stops missing (ticks) and the time penalties given, once
     /// finished (or in the final result).
     public var penalty: Int
-    /// The time penalties given so far (ticks: the safety car's rules, online), shown at once;
+    /// The time penalties given so far (ticks: safety car, R, track limits), shown at once;
     /// nil: none.
     public var timePenalty: Int? = nil
+    /// Times all four wheels left the track so far (`RaceDriver.trackLimits`); nil: none.
+    public var trackLimits: Int? = nil
 }
 
 /// Timing lines passed according to a car's lap timing: 0 before the start line.
@@ -51,7 +58,7 @@ public func raceStandings(_ drivers: [RaceDriver], start: Int, final: Bool = fal
     var penalties: [CarId: Int] = [:]
     for d in drivers {
         let counted = d.status == .finished || (final && d.status == .running)
-        penalties[d.id] = counted ? pitPenaltyTicks(stops: d.stops, laps: lapsOf(d)) : 0
+        penalties[d.id] = counted ? pitPenaltyTicks(stops: d.stops, laps: lapsOf(d)) + (d.timePenalty ?? 0) : 0
     }
     func at(_ d: RaceDriver, _ line: Int) -> Int { d.passes[line] + penalties[d.id]! }
     let order = drivers.enumerated().sorted { x, y in
@@ -73,7 +80,9 @@ public func raceStandings(_ drivers: [RaceDriver], start: Int, final: Bool = fal
             time: d.status == .finished ? d.passes.last! - start + penalty : nil,
             gap: behind ? at(d, last) - at(leader, last) : nil,
             lapsBehind: behind ? (leader.passes.count - 1 - last) / sectors : 0,
-            best: d.best, stops: d.stops, penalty: penalty)
+            best: d.best, stops: d.stops, penalty: penalty,
+            timePenalty: (d.timePenalty ?? 0) > 0 ? d.timePenalty : nil,
+            trackLimits: (d.trackLimits ?? 0) > 0 ? d.trackLimits : nil)
     }
 }
 

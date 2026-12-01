@@ -122,6 +122,17 @@ export function surfaceAt(track: Track, p: Vec2): Surface {
   return info.runoff[loc.index]!;
 }
 
+/**
+ * Whether `p` is beyond the track's edge: outside the asphalt and outside any kerb there (a
+ * paved run-off, which `surfaceAt` calls asphalt, is beyond it too). Track limits (01_docs/multiplayer.md).
+ */
+export function beyondTrackEdge(track: Track, p: Vec2): boolean {
+  const loc = locateOnTrack(track, p);
+  const side: TrackSide = loc.lateral >= 0 ? 'right' : 'left';
+  const kerb = roadOf(track, loc.route).sides[side].kerb[loc.index]!;
+  return Math.abs(loc.lateral) > loc.halfWidth + (kerb === 'none' ? 0 : track.kerbOutset);
+}
+
 export interface Pose {
   readonly position: Vec2;
   /** Unit driving direction. */

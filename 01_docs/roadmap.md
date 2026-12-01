@@ -736,6 +736,10 @@ DELTA · 4 s` on the board); a faster lap (75% of the racing line, 200 km/h at m
   was ~123 s); web, server and Mac (parity fixtures regenerated). **Mac only**: the car rebuilt
   after the owner's photo, realistic (red chrome, flames, swan-neck wing with its LED bar, spoked
   wheels, yellow plates) ([safetycar.md](safetycar.md)).
+- R.4 (owner 2026-12-01, awaiting the owner's test) **Driving penalties** — the Grand Prix's race,
+  players only, web, server and Mac: +5 s for every R; track limits (all four wheels beyond the
+  edge, kerbs are track) counted on the tower (`TL 2/3`), 3 free, +5 s each after
+  ([multiplayer.md](multiplayer.md#grand-prix)).
 
 ## Q — Performance: the Mac runs hot (owner, 2026-11-30)
 

@@ -205,6 +205,13 @@ export function stepGame(state: GameState, inputs: InputMap, ctx: SimContext): G
   return { tick, cars, impacts, laps };
 }
 
+/** The cars `stepGame` puts back on the track (R) with `inputs`: none held in its box. */
+export function resetCars(state: GameState, inputs: InputMap, ctx: SimContext): CarId[] {
+  return state.cars
+    .filter((car) => inputs[car.id]?.reset && !(ctx.pit && inBox(car, state.tick)))
+    .map((car) => car.id);
+}
+
 /**
  * Gravity along the slope under `car`, along its heading (m/s², + = forward): − g · factor · grade
  * · cos(heading vs. driving direction). 0 on a flat track, which is never even located.

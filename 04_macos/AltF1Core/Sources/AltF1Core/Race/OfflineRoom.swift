@@ -19,6 +19,8 @@ public final class OfflineRoom: GrandPrixRoom {
     public let track: Track
     public var hold: StartHold?
     public private(set) var state: GameState
+    /// Cars R put back on the track in the last tick (`resetCars`): the Grand Prix's penalty.
+    public private(set) var resets: [CarId] = []
     /// How wet the track is when.
     public private(set) var forecast = dryForecast
     /// What the simulation runs with now.
@@ -66,7 +68,9 @@ public final class OfflineRoom: GrandPrixRoom {
 
     /// One fixed tick with everyone's inputs (all neutral while the start holds the cars).
     public func step(_ inputs: InputMap) {
-        state = stepGame(state, heldInputs(inputs, state.tick, hold), sim)
+        let held = heldInputs(inputs, state.tick, hold)
+        resets = resetCars(state, held, sim)
+        state = stepGame(state, held, sim)
     }
 
     /// Whether the start lights still hold the cars at the step from now.

@@ -14,6 +14,7 @@ import { HELD, startHold, type StartHold } from './hold';
 import { qualifyingOrder, type QualifyingEntry } from './qualifying';
 import { safetyCarWet, SafetyCarDirector, type SafetyCarRoom } from './safetyCar';
 import { raceStandings, timingLinesPassed, type RaceDriver } from './standings';
+import { fullyOffTrack } from './trackLimits';
 
 /**
  * What the Grand Prix needs from its room's simulation: the server's `Room` online, single
@@ -24,6 +25,8 @@ export interface GrandPrixRoom {
   /** The track it runs on (with its pit lane): where a crash's yellow flag is. */
   readonly track: Track;
   readonly state: GameState;
+  /** Cars R put back on the track in the last tick (`resetCars`): the race's penalty. */
+  readonly resets: readonly CarId[];
   /** Cars held on the grid (and the start lights); null while they may drive. */
   hold: StartHold | null;
   /** Every car in `order` back on the grid (the others off the track), timing reset. */
@@ -92,6 +95,8 @@ export class GrandPrix {
   private readonly safety: { director: SafetyCarDirector; room: SafetyCarRoom } | null;
   /** Penalties of `safety` already added to their drivers. */
   private penaltiesGiven = 0;
+  /** Players completely off the track at the last race tick (track limits: one each time out). */
+  private readonly offTrack = new Set<CarId>();
   private readonly room: GrandPrixRoom;
   /** Draws lights out (0..1); tests pass a fixed one. */
   private readonly random: () => number;
@@ -217,6 +222,7 @@ export class GrandPrix {
         this.forecast = raceForecast(this.turn, until, command.laps, length, this.random);
         this.room.setWeather(this.forecast);
       }
+      this.offTrack.clear();
       for (const { id } of this.order()) {
         this.racers.set(id, {
           id,
@@ -324,6 +330,7 @@ export class GrandPrix {
       if (finished) this.room.retire(lap.carId);
       changed = true;
     }
+    changed = this.drivingPenalties() || changed;
     if (this.safety && this.anyRacing()) changed = this.safetyCarTick(this.safety) || changed;
     if (changed && !this.anyRacing()) this.setPhase('results');
     return changed;
@@ -344,13 +351,47 @@ export class GrandPrix {
     });
     const { incidents } = safety.director;
     for (; this.penaltiesGiven < incidents.length; this.penaltiesGiven++) {
-      const { id } = incidents[this.penaltiesGiven]!;
-      const racer = this.racers.get(id);
-      if (!racer) continue;
-      const penalty = Math.round(SAFETY_CAR_PARAMS.penalty * TICK_RATE);
-      this.racers.set(id, { ...racer, timePenalty: (racer.timePenalty ?? 0) + penalty });
+      this.addTimePenalty(incidents[this.penaltiesGiven]!.id, SAFETY_CAR_PARAMS.penalty);
     }
     return changed;
+  }
+
+  /**
+   * The players' driving penalties after the start (`GRAND_PRIX.penalties`; never the bots): R
+   * pressed (`resetCars`: not in the box, where it does nothing), and every time all four wheels leave the
+   * track (`fullyOffTrack`, counted in `trackLimits`) past the free ones. Whether any was given.
+   */
+  private drivingPenalties(): boolean {
+    const { state, track, resets } = this.room;
+    if (state.tick < (this.room.hold?.until ?? 0)) return false;
+    const { resetSeconds, trackLimitsSeconds, freeTrackLimits } = GRAND_PRIX.penalties;
+    let changed = false;
+    for (const car of state.cars) {
+      const racer = this.racers.get(car.id);
+      if (racer?.status !== 'running' || this.simulated.has(car.id)) continue;
+      if (resets.includes(car.id)) {
+        this.addTimePenalty(car.id, resetSeconds);
+        changed = true;
+      }
+      const off = fullyOffTrack(track, car);
+      if (off && !this.offTrack.has(car.id)) {
+        const count = (racer.trackLimits ?? 0) + 1;
+        this.racers.set(car.id, { ...this.racers.get(car.id)!, trackLimits: count });
+        if (count > freeTrackLimits) this.addTimePenalty(car.id, trackLimitsSeconds);
+        changed = true;
+      }
+      if (off) this.offTrack.add(car.id);
+      else this.offTrack.delete(car.id);
+    }
+    return changed;
+  }
+
+  /** `seconds` more of time penalty for `id`'s race. */
+  private addTimePenalty(id: CarId, seconds: number): void {
+    const racer = this.racers.get(id);
+    if (!racer) return;
+    const penalty = Math.round(seconds * TICK_RATE);
+    this.racers.set(id, { ...racer, timePenalty: (racer.timePenalty ?? 0) + penalty });
   }
 
   /** In qualifying and the race, the crashes' yellow flags (`stepYellowFlags`); whether they changed. */

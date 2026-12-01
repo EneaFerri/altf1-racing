@@ -8,6 +8,7 @@ import {
   quantizeState,
   removeCar,
   repairCars,
+  resetCars,
   SAFETY_CAR_ID,
   spawnOnGrid,
   safetyCarWet,
@@ -114,6 +115,8 @@ export class Room implements GrandPrixRoom {
   private readonly queues = new Map<CarId, InputTimeline>();
   /** Cars held on the grid until lights out (a Grand Prix start); null = free to drive. */
   hold: StartHold | null = null;
+  /** Cars R put back on the track in the last tick (`resetCars`): a Grand Prix's penalty. */
+  resets: readonly CarId[] = [];
   /** A Grand Prix race's safety car period (it drives the safety car); null = none. */
   safetyCar: SafetyCarInfo | null = null;
 
@@ -270,6 +273,7 @@ export class Room implements GrandPrixRoom {
     for (const [id, queue] of this.queues) inputs[id] = runSlot(queue);
     const held = heldInputs(inputs, this.current.tick, this.hold);
     const weather = safetyCarWet(trackWetness(this.ctx.weather, this.current.tick));
+    this.resets = resetCars(this.current, held, this.ctx);
     this.current = stepGame(
       this.current,
       withSafetyCar(held, this.current, this.safetyCar, this.track, weather),

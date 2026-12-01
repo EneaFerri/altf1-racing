@@ -5,6 +5,8 @@ public protocol GrandPrixRoom: AnyObject {
     /// The track it runs on (with its pit lane): where a crash's yellow flag is.
     var track: Track { get }
     var state: GameState { get }
+    /// Cars R put back on the track in the last tick (`resetCars`): the race's penalty.
+    var resets: [CarId] { get }
     /// Cars held on the grid (and the start lights); nil while they may drive.
     var hold: StartHold? { get set }
     /// Every car in `order` back on the grid (the others off the track), timing reset.
@@ -73,6 +75,8 @@ public final class GrandPrix {
     private var simulated: [CarId: Int] = [:]
     /// The race's last counted pit stop of each driver (its end tick).
     private var stopsCounted: [CarId: Int] = [:]
+    /// Players completely off the track at the last race tick (track limits: one each time out).
+    private var offTrack: Set<CarId> = []
     private let room: GrandPrixRoom
     private let random: () -> Double
 
@@ -155,6 +159,7 @@ public final class GrandPrix {
                 room.setWeather(forecast)
             }
             racerOrder = order().map(\.id)
+            offTrack.removeAll()
             for id in racerOrder {
                 racers[id] = RaceDriver(id: id, name: names[id]!, passes: [], status: .running, best: nil, stops: 0)
             }
@@ -251,7 +256,36 @@ public final class GrandPrix {
             if finished { room.retire(lap.carId) }
             changed = true
         }
+        changed = drivingPenalties() || changed
         if changed && !anyRacing() { setPhase(.results) }
+        return changed
+    }
+
+    /// The players' driving penalties after the start (never the bots): R pressed (`resetCars`),
+    /// and every time all four wheels leave the track (`fullyOffTrack`, counted in `trackLimits`)
+    /// past the free ones. Whether any was given.
+    private func drivingPenalties() -> Bool {
+        let state = room.state
+        guard state.tick >= room.hold?.until ?? 0 else { return false }
+        var changed = false
+        for car in state.cars {
+            guard var racer = racers[car.id], racer.status == .running, simulated[car.id] == nil else { continue }
+            var penalty: Double = 0
+            if room.resets.contains(car.id) { penalty += GrandPrixRules.resetPenaltySeconds }
+            let off = fullyOffTrack(room.track, car)
+            if off && !offTrack.contains(car.id) {
+                let count = (racer.trackLimits ?? 0) + 1
+                racer.trackLimits = count
+                if count > GrandPrixRules.freeTrackLimits { penalty += GrandPrixRules.trackLimitsPenaltySeconds }
+                changed = true
+            }
+            if off { offTrack.insert(car.id) } else { offTrack.remove(car.id) }
+            if penalty > 0 {
+                racer.timePenalty = (racer.timePenalty ?? 0) + Int((penalty * Double(tickRate)).rounded())
+                changed = true
+            }
+            racers[car.id] = racer
+        }
         return changed
     }
 
