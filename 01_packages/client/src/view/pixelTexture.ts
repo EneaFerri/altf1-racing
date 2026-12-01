@@ -686,6 +686,59 @@ export function createSpaRunoffTexture(size = 64): THREE.Texture {
   );
 }
 
+/**
+ * Silverstone's painted strip by the kerb (after the owner's photos; `runoff.across` m wide), from
+ * the kerb (u = 0) out: a teal strip striped in a paler teal, a thin white line, a blue band and a
+ * white line at its outer edge, a few tyre marks; the grass beyond it.
+ */
+export function createSilverstoneRunoffTexture(size = 64): THREE.Texture {
+  return createPixelTexture(
+    size,
+    (ctx) => {
+      const random = seededRandom(113);
+      const bands: readonly (readonly [number, string])[] = [
+        [0.42, '#1b9a86'],
+        [0.47, '#eeeeee'],
+        [0.92, '#2a5caa'],
+        [1, '#eeeeee'],
+      ];
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = (x + 0.5) / size;
+          // The teal strip painted in stripes across it, a paler one every other eighth.
+          const striped = u < 0.42 && Math.floor((y * 8) / size) % 2 === 0;
+          ctx.fillStyle = striped ? '#3cb8a0' : bands.find(([to]) => u < to)![1];
+          ctx.fillRect(x, y, 1, 1);
+          if (random() < 0.07) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    },
+    true,
+  );
+}
+
+/**
+ * An English park's lawn, mown in stripes (Silverstone): two greens in bands, half the texture
+ * each, with the grass's own noise.
+ */
+export function createMownGrassTexture(size = 32): THREE.Texture {
+  return createPixelTexture(
+    size,
+    (ctx) => {
+      fillNoise(ctx, size, ['#4f9238', '#55993d', '#4a8b34'], 131);
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#76b257';
+      ctx.fillRect(0, 0, size / 2, size);
+      ctx.globalAlpha = 1;
+      sprinkle(ctx, size, '#3d7429', 0.03, 137);
+    },
+    true,
+  );
+}
+
 /** Town ground: pale stone paving with darker joints. */
 export function createPavingTexture(size = 16): THREE.Texture {
   return createPixelTexture(

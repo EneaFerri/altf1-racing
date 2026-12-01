@@ -383,6 +383,29 @@ stood in it along the start straight): the tool now also checks each row palm ag
 lane's centreline (`pitLaneOf`, as `layout` builds it) for the circuits with `palmRows` (Jeddah only):
 23 of them gone, nothing else in its scenery or layout changed.
 
+## Silverstone theme (`themes/silverstone.ts`, step 2.4j)
+
+A day race on the old airfield in the English countryside (owner: "as realistic as possible", after
+four photos): a pale overcast sky and a soft light (a weak sun), lawns **mown in stripes**
+(`createMownGrassTexture`), broadleaf trees in OSM's 66 woods and 900 in the open (`createTrees`),
+**white and dark kerbs** (the owner's photo of Vale), and by the corners a strip **painted** by the
+kerb as the real one's (the satellite view, the start photo): a teal strip in paler stripes, a white
+line, a blue band, a white line at its edge (`createSilverstoneRunoffTexture`, with `atKerbs` 25 m as
+Spa's), 8 m across (`runoff.across`, a new opt-in option of `TrackTheme`: the paint only that far
+from the road's edge, its texture once across it, the lawn beyond; without it the paint spans the
+whole run-off, as Lusail's and Spa's), gravel outside the slow corners. **An open circuit** (owner,
+2026-12-01: "no walls where there are none"): 20 m run-offs, the barrier a low tyre wall far out
+(`barrier: 'tyres'`, concrete by the stands and the pits), as Lusail's; OSM's grandstands (21 beyond
+the wider run-offs), named as the real ones (Hamilton Straight, Abbey, Village, Luffield, Woodcote,
+Copse, Becketts, Chapel…); the Hamilton Straight's run-off paved up to the pit wall.
+
+**The Wing** (`createSilverstoneWing` in `scenery/landmarks.ts`), on OSM's footprint of the pit and
+paddock building: garages on the ground floor, two glass floors above, under its wing-shaped roof
+(dark on top, a white soffit lit by itself, a red line along its edge, red trusses), which sweeps up
+from 17 m to the dark chequered media tower (32 m) at the Club end. A circuit draws its own pit
+building through `pitBuilding`, a new opt-in option of `RealCircuitLook` (the others keep
+`createPitBuilding`).
+
 ## Lusail theme (`themes/lusail.ts`, step 2.4h)
 
 A night race in the desert (the night look above, floodlights every 30 m), **an open circuit**

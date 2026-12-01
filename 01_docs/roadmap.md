@@ -344,7 +344,29 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   clouds over and darkens first, then a drizzle, harder and harder (`weatherStage`,
   [weather.md](weather.md#the-turn-smoothly-owner-2026-11-30)). Awaiting the owner's review.
 
-After 2.4i: more circuits whenever the owner wants one.
+- 2.4j **Silverstone** (owner 2026-12-01: "as realistic as possible", the SVG and four photos) — the
+  2025 pole (Verstappen 1:24.892); flat (11 m: not modelled); widths 15–17 m (motogp.com) × 1.2;
+  run-off 10 m narrowing inside the tight corners, the Hamilton Straight's paved; the slow corners
+  at the real speeds (`sharpCorners`: Brooklands, Luffield, Vale, Club; the Hard bot 93–174 km/h in
+  them); scale 0.9136, Hard bot 85.10 s, every level clean, every sector within 3%; pit lane on the
+  right, straight on at Vale across Club's inside to after Abbey (`pitLaneFollow`, a new opt-in
+  option). Web: white and dark kerbs, the run-off painted teal and blue by the corners, mown lawns,
+  broadleaf woods, catch fences, OSM's 22 stands, the Wing (`pitBuilding`, `pitBuildingsByLane`:
+  new opt-in options); Mac (X.5i): the same look, PBR, lifelike English trees, the Wing. In every
+  mode, web and Mac ([circuits.md](circuits.md#silverstone-layoutssilverstonets-step-24j)).
+  - j.2 Owner (2026-12-01, after the first test: "too wide, I lap it flat out; I must brake hard
+    where reality does; no walls where there are none"): a driver who never brakes was 1.6 s
+    faster than the braking Hard bot. Now the real widths (× 1, 15–18 m), an open circuit (run-off
+    20 m, gravel outside the slow corners, a low tyre barrier far out; the paint by the kerb 8 m
+    across, `runoff.across` / `runoffPaintAcross`: new opt-in options, web and Mac), Village and the
+    Loop sharp too (the Hard bot 84–166 km/h in the slow corners); scale 0.8996, Hard bot 85.00 s;
+    never braking now +5.9 s, on the grass and in the gravel. Awaiting the owner's review.
+- Slipstream, owner (2026-12-01: "change the tow for every circuit: it must start to be felt at
+  2 s"): the wake reaches 2 s at the leader's speed (it was 40 m, ~0.5 s), squared (weak far back,
+  strong close in) and widening behind the leader (`rangeTime`, `spread`); web, server and Mac
+  (parity fixtures regenerated; [physics.md](physics.md#slipstream)). Awaiting the owner's test.
+
+After 2.4j: more circuits whenever the owner wants one.
 
 ### 2.5 — Lap records
 

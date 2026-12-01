@@ -93,8 +93,12 @@ applied by `stepGame` to every car (player and bot alike).
 - **Factor 0..1** (`slipstreamFactor`), from the positions at the start of the tick, the strongest
   wake among the other cars. In the leader's frame, three linear fades multiplied together:
   - **distance** behind it: 1 at `fullGap` (6 m, centre to centre ≈ nose to gearbox) → 0 at
-    `range` (40 m): the closer, the stronger;
-  - **side offset** from its axis: 1 on the axis → 0 at `halfWidth` (3 m);
+    `rangeTime` (2 s) at the leader's speed (156 m at 280 km/h), **squared**: weak far back,
+    strong close in (owner, 2026-12-01: "the tow must start to be felt at 2 s"; it was a linear
+    fade over 40 m, ~0.5 s). At 280 km/h: ~7% at 1.5 s, ~27% at 1 s, ~60% at 0.5 s;
+  - **side offset** from its axis: 1 on the axis → 0 at `halfWidth` (3 m) + `spread` (0.03) × the
+    distance behind: the wake widens, 7.7 m to either side 2 s back, so it can be sat in on a
+    straight without being exactly on the leader's line;
   - **leader's speed**: 0 below `minSpeed` (25 m/s, 90 km/h: no wake at all) → 1 at `fullSpeed`
     (60 m/s, 216 km/h). The wake is made by the car ahead, so it is as strong as that car is fast.
   - No tow when the follower is alongside or ahead, or points more than `maxHeadingDiff` (45°) away.
@@ -107,9 +111,10 @@ applied by `stepGame` to every car (player and bot alike).
 
 | Param            | Value | Unit | Higher means…                                  |
 | ---------------- | ----- | ---- | ---------------------------------------------- |
-| `range`          | 40    | m    | Tow felt from further back                     |
+| `rangeTime`      | 2     | s    | Tow felt from further back                     |
 | `fullGap`        | 6     | m    | Full tow from further back                     |
 | `halfWidth`      | 3     | m    | Wider wake, easier to stay in                  |
+| `spread`         | 0.03  | m/m  | The wake widens more behind the leader         |
 | `maxHeadingDiff` | π/4   | rad  | Tow still while angled to the leader           |
 | `minSpeed`       | 25    | m/s  | Wake starts at a higher speed                  |
 | `fullSpeed`      | 60    | m/s  | Full-strength wake only at a higher speed      |

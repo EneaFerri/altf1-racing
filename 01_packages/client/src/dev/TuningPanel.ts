@@ -66,9 +66,10 @@ const COLLISION_RANGES: Record<keyof CollisionParams, Range> = {
 };
 
 const SLIPSTREAM_RANGES: Record<keyof SlipstreamParams, Range> = {
-  range: [5, 100, 1],
+  rangeTime: [0.2, 4, 0.1],
   fullGap: [3, 20, 0.5],
   halfWidth: [0.5, 8, 0.1],
+  spread: [0, 0.1, 0.005],
   maxHeadingDiff: [0, 1.5, 0.05],
   minSpeed: [0, 60, 1],
   fullSpeed: [10, 95, 1],

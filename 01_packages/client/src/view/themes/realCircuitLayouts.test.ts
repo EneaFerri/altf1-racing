@@ -11,6 +11,7 @@ import {
   MONACO,
   MONZA,
   SAO_PAULO,
+  SILVERSTONE,
   SINGAPORE,
   SPA,
   type TrackDefinition,
@@ -144,6 +145,14 @@ import {
   SPA_STANDS,
   SPA_WOODS,
 } from './spaLayout';
+import {
+  SILVERSTONE_OVAL,
+  SILVERSTONE_OVAL_WIDTH,
+  SILVERSTONE_PIT_BUILDINGS,
+  SILVERSTONE_PIT_LANE,
+  SILVERSTONE_STANDS,
+  SILVERSTONE_WOODS,
+} from './silverstoneLayout';
 
 /** Every real circuit's generated scenery, with what it must contain. */
 const CIRCUITS: readonly {
@@ -306,6 +315,20 @@ const CIRCUITS: readonly {
     // OSM's eight: the F1's main one on the start straight, Raidillon's, the others round the lap.
     minStands: 6,
     mainStand: 'Tribune F1',
+  },
+  {
+    definition: SILVERSTONE,
+    scenery: {
+      stands: SILVERSTONE_STANDS,
+      pitLane: SILVERSTONE_PIT_LANE,
+      pitBuildings: SILVERSTONE_PIT_BUILDINGS,
+      woods: SILVERSTONE_WOODS,
+      oval: SILVERSTONE_OVAL,
+      ovalWidth: SILVERSTONE_OVAL_WIDTH,
+    },
+    // OSM's 22, named as the real ones: the Hamilton Straight's, Copse, Becketts, Luffield, …
+    minStands: 15,
+    mainStand: 'Hamilton Straight A',
   },
 ];
 

@@ -25,8 +25,10 @@ struct CircuitLook: Sendable {
     /// ash trees, eucalyptus, Mexican cypresses and fan palms (`SceneryGeometry.addMexicoTree`);
     /// `datePalms`: lifelike date palms only, where the layout plants them (Jeddah's Corniche);
     /// `ardennes`: Spa's forest of Norway spruces, a line of them behind the walls with their
-    /// branches and a few broadleaf trees among them (`SceneryGeometry.addArdennesTree`).
-    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms, ardennes }
+    /// branches and a few broadleaf trees among them (`SceneryGeometry.addArdennesTree`);
+    /// `english`: the English countryside's broadleaf trees, lifelike: plane trees for its oaks and
+    /// sycamores, and ashes (Silverstone: `SceneryGeometry.addEnglishTree`).
+    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms, ardennes, english }
 
     var ground: GroundKind
     var trees: Trees
@@ -56,11 +58,16 @@ struct CircuitLook: Sendable {
     var landmarks: Landmarks? = nil
     /// A run-off painted on its ground, drawn as its own strip beside the road: Lusail's (maroon, an
     /// orange line, Sadu diamonds; `SceneryTextures.lusailRunoff`), all round its flat lap; Spa's
-    /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) by the kerbs only (`runoffPaintAtKerbs`).
+    /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) and Silverstone's (a striped teal strip
+    /// and a blue band; `SceneryTextures.silverstoneRunoff`) by the kerbs only (`runoffPaintAtKerbs`).
     var runoffPaint: RunoffPaint? = nil
     /// The paint only within this many metres along the lap of a kerb (Spa's corners), the grass on
     /// the rest of the run-off; nil: all round (Lusail's). The web's `TrackTheme.runoff.atKerbs`.
     var runoffPaintAtKerbs: Double? = nil
+    /// The paint only this many metres across from the road's edge, the ground's grass beyond
+    /// (Silverstone's strip by the kerb, on a 20 m run-off); nil: across the whole run-off. The
+    /// web's `TrackTheme.runoff.across`.
+    var runoffPaintAcross: Double? = nil
     /// A forest circuit (Spa's Ardennes): its woods denser than the others' (2400 trees in all, 400
     /// in each wood), as the web's `RealCircuitLook.forest`.
     var forest: Forest? = nil
@@ -74,9 +81,9 @@ struct CircuitLook: Sendable {
     /// The camera's far plane on every other circuit (m).
     nonisolated static let defaultFarPlane: Float = 5000
 
-    enum Landmarks: Sendable { case baku, mexico, jeddah }
+    enum Landmarks: Sendable { case baku, mexico, jeddah, silverstone }
 
-    enum RunoffPaint: Sendable { case lusail, spa }
+    enum RunoffPaint: Sendable { case lusail, spa, silverstone }
 
     /// How many trees at most in the woods, in all and in each wood.
     struct Forest: Sendable {
@@ -92,8 +99,8 @@ struct CircuitLook: Sendable {
     }
 
     /// The circuits whose scenery is done: Monaco (X.5a), Singapore (X.5b), São Paulo (X.5c), Baku
-    /// (X.5d), Mexico City (X.5e), Jeddah (X.5f), Lusail (X.5g), Spa-Francorchamps (X.5h). Others
-    /// are added one at a time.
+    /// (X.5d), Mexico City (X.5e), Jeddah (X.5f), Lusail (X.5g), Spa-Francorchamps (X.5h),
+    /// Silverstone (X.5i). Others are added one at a time.
     static func of(_ circuitId: String) -> CircuitLook? {
         switch circuitId {
         case "monaco":
@@ -184,6 +191,18 @@ struct CircuitLook: Sendable {
                 kerbs: [KerbPaint(from: 0, to: .infinity, colors: [SIMD3(0.85, 0.12, 0.08), SIMD3(0.95, 0.76, 0.02)])],
                 runoffPaint: .spa, runoffPaintAtKerbs: 25, forest: Forest(trees: 5000, perWood: 1000),
                 steppedStands: true)
+        case "silverstone":
+            // Silverstone on the old airfield (owner: "as realistic as possible", after the photos):
+            // its lawns and woods of lifelike broadleaf trees, white and dark kerbs and, by the corners, a strip
+            // painted by the kerb in striped teal and blue; an open circuit (owner, 2026-12-01: "no
+            // walls where there are none"): wide run-offs, a low tyre barrier far out; OSM's
+            // 22 grandstands and the Wing on the Hamilton Straight: glass floors under its
+            // wing-shaped roof, red trusses, the chequered media tower (`SilverstoneScenery.swift`).
+            CircuitLook(
+                ground: .grass, trees: .english, parkTrees: 900, barrier: .tyres, hills: false,
+                highland: nil, night: false,
+                kerbs: [KerbPaint(from: 0, to: .infinity, colors: [SIMD3(0.92, 0.92, 0.92), SIMD3(0.13, 0.15, 0.2)])],
+                landmarks: .silverstone, runoffPaint: .silverstone, runoffPaintAtKerbs: 25, runoffPaintAcross: 8)
         default:
             nil
         }

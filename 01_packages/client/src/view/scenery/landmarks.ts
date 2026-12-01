@@ -3,8 +3,11 @@ import type { Track, Vec2 } from '@altf1/shared';
 import {
   createBelleEpoqueTexture,
   createCarpetTexture,
+  createCheckerTexture,
   createFacadeTexture,
   createFlameGlassTexture,
+  createGarageTexture,
+  createGlassFacadeTexture,
   createLimestoneTexture,
 } from '../pixelTexture';
 import { clearance, insidePolygon, seededRandom } from './placement';
@@ -14,7 +17,7 @@ import { extrude, type TownBuilding } from './town';
 // Mexico City's domes, Singapore's Flyer, Marina Bay Sands' SkyPark and the Esplanade's durians,
 // Las Vegas's Sphere, Eiffel Tower, Fountains of Bellagio and Stratosphere; Baku's Flame Towers,
 // Maiden Tower, Government House and Carpet Museum; Jeddah's Tower and King Fahd's Fountain on the
-// horizon: see 01_docs/themes.md).
+// horizon; Silverstone's Wing: see 01_docs/themes.md).
 
 const COPPER = '#6f9a8a';
 const TERRACOTTA = '#b4593b';
@@ -28,6 +31,22 @@ const SPIRE = 7;
 const CHAPEL_HEIGHT = 9;
 const BELFRY_SIZE = 3;
 const BELFRY_HEIGHT = 16;
+/**
+ * Silverstone's Wing (m): garages' and glass floors' heights, the roof's least height and how
+ * much it sweeps up towards the tower, its front edge's lift, overhang and thickness; trusses'
+ * spacing, the tower's width and height (OSM: 30 m); roof segments.
+ */
+const WING_GARAGES = 6;
+const WING_BODY = 14;
+const WING_ROOF = 17;
+const WING_SWEEP = 12;
+const WING_LIFT = 3;
+const WING_OVERHANG = 5;
+const WING_THICKNESS = 1.2;
+const WING_TRUSS = 40;
+const WING_TOWER = 34;
+const WING_TOWER_HEIGHT = 32;
+const WING_SEGMENTS = 24;
 
 /** The Singapore Flyer: wheel radius, hub height, capsules (m, count); lit rim colour. */
 const FLYER_RADIUS = 75;
@@ -969,5 +988,156 @@ export function createKingFahdFountain(building: TownBuilding): THREE.Group {
   }
   const group = new THREE.Group();
   group.add(veil, spray, column, crown, lights(jet, '#f4fbff', KING_FAHD_PX));
+  return group;
+}
+
+/**
+ * Silverstone's Wing (the pit and paddock building on the Hamilton Straight, after the owner's
+ * photo), `length` × `depth` m: garages on the ground floor, two glass floors above, under its
+ * wing-shaped roof (dark on top, white beneath, a red line along its edge, held by red trusses),
+ * which sweeps up to the dark chequered media tower at one end (`towerEnd`: +1 = local +x).
+ * Local frame as `createPitBuilding`'s: x along the track, the front (z = 0) towards it.
+ */
+export function createSilverstoneWing(
+  length: number,
+  depth: number,
+  towerEnd: 1 | -1,
+): THREE.Group {
+  const group = new THREE.Group();
+  const half = length / 2;
+  // Garages and the glass floors above them.
+  const concrete = new THREE.MeshLambertMaterial({ color: '#c9ccd0' });
+  const garages = new THREE.Mesh(new THREE.BoxGeometry(length, WING_GARAGES, depth), [
+    concrete,
+    concrete,
+    concrete,
+    concrete,
+    new THREE.MeshLambertMaterial({ map: tiled(createGarageTexture(), length / 6, 1) }),
+    concrete,
+  ]);
+  garages.position.set(0, WING_GARAGES / 2, -depth / 2);
+  const floors = WING_BODY - WING_GARAGES;
+  const glass = new THREE.MeshLambertMaterial({
+    map: tiled(createGlassFacadeTexture(), length / 5, floors / 4),
+  });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(length, floors, depth - 2), [
+    concrete,
+    concrete,
+    concrete,
+    concrete,
+    glass,
+    glass,
+  ]);
+  body.position.set(0, WING_GARAGES + floors / 2, -depth / 2 - 1);
+  group.add(garages, body);
+
+  // The roof: a thin wing, its front edge higher than its back, rising towards the tower end.
+  const rise = (x: number): number =>
+    WING_ROOF + WING_SWEEP * Math.pow((towerEnd * x + half) / length, 3);
+  const top: number[] = [];
+  const under: number[] = [];
+  const edge: number[] = [];
+  const front = WING_OVERHANG;
+  const back = -depth - 2;
+  for (let i = 0; i < WING_SEGMENTS; i++) {
+    const x0 = -half + (length * i) / WING_SEGMENTS;
+    const x1 = -half + (length * (i + 1)) / WING_SEGMENTS;
+    const [f0, f1] = [rise(x0) + WING_LIFT, rise(x1) + WING_LIFT];
+    const [b0, b1] = [rise(x0), rise(x1)];
+    top.push(x0, f0, front, x1, f1, front, x1, b1, back, x0, f0, front, x1, b1, back, x0, b0, back);
+    const t = WING_THICKNESS;
+    under.push(
+      x0,
+      f0 - t,
+      front,
+      x1,
+      b1 - t,
+      back,
+      x1,
+      f1 - t,
+      front,
+      x0,
+      f0 - t,
+      front,
+      x0,
+      b0 - t,
+      back,
+      x1,
+      b1 - t,
+      back,
+    );
+    edge.push(
+      x0,
+      f0 - t,
+      front,
+      x1,
+      f1 - t,
+      front,
+      x1,
+      f1,
+      front,
+      x0,
+      f0 - t,
+      front,
+      x1,
+      f1,
+      front,
+      x0,
+      f0,
+      front,
+    );
+  }
+  // The white underside faces the ground's (green) light only: lit by itself too, as the real
+  // one's bright soffit.
+  const surface = (positions: number[], color: string, emissive = '#000000'): THREE.Mesh => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.computeVertexNormals();
+    return new THREE.Mesh(
+      geometry,
+      new THREE.MeshLambertMaterial({ color, emissive, side: THREE.DoubleSide }),
+    );
+  };
+  group.add(
+    surface(top, '#44484f'),
+    surface(under, '#ecedee', '#8e9196'),
+    surface(edge, '#c8102e'),
+  );
+  // The glass floors' back reaches up to the roof: a wall of cladding under it.
+  const fill = new THREE.Mesh(
+    new THREE.BoxGeometry(length, 1, depth - 2),
+    new THREE.MeshLambertMaterial({ color: '#b9bdc2' }),
+  );
+  fill.scale.y = WING_ROOF - WING_BODY;
+  fill.position.set(0, WING_BODY + (WING_ROOF - WING_BODY) / 2, -depth / 2 - 1);
+  group.add(fill);
+
+  // Red trusses under the roof's front edge.
+  const red = new THREE.MeshLambertMaterial({ color: '#b3122a' });
+  for (let x = -half + WING_TRUSS / 2; x < half; x += WING_TRUSS) {
+    const height = rise(x) + WING_LIFT - WING_THICKNESS - WING_BODY;
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(0.6, height, 0.6), red);
+    truss.position.set(x, WING_BODY + height / 2, front - 1);
+    truss.rotation.z = 0.25;
+    group.add(truss);
+  }
+
+  // The media tower: a dark chequered wedge, its top sloping up to the roof's tip.
+  const tower = new THREE.Shape();
+  tower.moveTo(-WING_TOWER / 2, 0);
+  tower.lineTo(WING_TOWER / 2, 0);
+  tower.lineTo(WING_TOWER / 2, WING_TOWER_HEIGHT);
+  tower.lineTo(-WING_TOWER / 2, WING_TOWER_HEIGHT * 0.72);
+  tower.closePath();
+  const wedge = new THREE.ExtrudeGeometry(tower, { depth: depth - 4, bevelEnabled: false });
+  // The extrusion's UVs are metres: one chequer texture (4 × 4 cells) every 6 m.
+  const chequer = createCheckerTexture(8, '#2b2d31', '#4a4d52');
+  chequer.wrapS = THREE.RepeatWrapping;
+  chequer.wrapT = THREE.RepeatWrapping;
+  chequer.repeat.set(1 / 6, 1 / 6);
+  const mesh = new THREE.Mesh(wedge, new THREE.MeshLambertMaterial({ map: chequer }));
+  mesh.scale.x = towerEnd;
+  mesh.position.set(towerEnd * (half - WING_TOWER / 2), 0, -depth + 2);
+  group.add(mesh);
   return group;
 }

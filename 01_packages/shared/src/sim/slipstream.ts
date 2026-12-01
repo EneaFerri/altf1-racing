@@ -15,8 +15,10 @@ export const NO_SLIPSTREAM: SlipstreamEffect = { dragScale: 1, towAccel: 0 };
 
 /**
  * How much `car` is towed (0..1), the strongest wake among `cars`. A wake is stronger the closer
- * the car is behind the leader (full at `fullGap`, none past `range`), the nearer to its axis and
- * the faster the leader goes (none below `minSpeed`). See 01_docs/physics.md#slipstream.
+ * the car is behind the leader (full at `fullGap`, none past `rangeTime` s at the leader's speed,
+ * growing as the square of the way in between: weak far back, strong close in),
+ * the nearer to its axis (the wake widening with `spread` behind it) and the faster the leader goes
+ * (none below `minSpeed`). See 01_docs/physics.md#slipstream.
  */
 export function slipstreamFactor(
   car: CarState,
@@ -34,9 +36,13 @@ export function slipstreamFactor(
     const lateral = Math.abs(dot(offset, right(leader.heading)));
     const leaderSpeed = dot(leader.velocity, forward(leader.heading));
 
+    // Weak far back, strong close in: the distance fade squared.
+    const range = Math.max(p.fullGap + 1, leaderSpeed * p.rangeTime);
+    const near = fade(behind, range, p.fullGap);
     const factor =
-      fade(behind, p.range, p.fullGap) *
-      fade(lateral, p.halfWidth, 0) *
+      near *
+      near *
+      fade(lateral, p.halfWidth + p.spread * behind, 0) *
       fade(leaderSpeed, p.minSpeed, p.fullSpeed);
     best = Math.max(best, factor);
   }

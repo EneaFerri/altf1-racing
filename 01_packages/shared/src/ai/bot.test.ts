@@ -27,6 +27,7 @@ import {
   MONZA,
   SAO_PAULO,
   SINGAPORE,
+  SILVERSTONE,
   SPA,
   TEST_TRACK,
   GP_TRACKS,
@@ -107,6 +108,7 @@ const baku = runsByTrack.find((t) => t.name === BAKU.name)!.runs;
 const jeddah = runsByTrack.find((t) => t.name === JEDDAH.name)!.runs;
 const lusail = runsByTrack.find((t) => t.name === LUSAIL.name)!.runs;
 const spa = runsByTrack.find((t) => t.name === SPA.name)!.runs;
+const silverstone = runsByTrack.find((t) => t.name === SILVERSTONE.name)!.runs;
 
 /**
  * Real pole laps (OpenF1, 2025; Las Vegas 2024; see 01_docs/circuits.md): the Hard bot's targets.
@@ -202,6 +204,13 @@ const REAL_POLES = [
     lap: 100.562,
     sectors: [30.005, 42.579, 27.978],
     sectorTolerance: 0.1,
+  },
+  {
+    name: SILVERSTONE.name,
+    runs: silverstone,
+    lap: 84.892,
+    sectors: [27.493, 33.973, 23.426],
+    sectorTolerance: 0.07,
   },
 ];
 

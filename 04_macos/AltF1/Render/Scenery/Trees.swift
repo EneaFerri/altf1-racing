@@ -118,6 +118,17 @@ nonisolated extension SceneryGeometry {
         }
     }
 
+    /// One of Silverstone's English broadleaf trees at `base`: a plane tree (standing for its oaks and
+    /// sycamores, broad and dense) or, one in three, an ash.
+    static func addEnglishTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
+        let size = Float(0.9 + random.next() * 0.4)
+        if random.next() < 0.34 {
+            addAsh(&parts, base, size, &random)
+        } else {
+            addPlaneTree(&parts, base, size, &random)
+        }
+    }
+
     /// One of Spa's Ardennes trees at `base`: a Norway spruce, or (one in six) a broadleaf tree.
     /// `close`: by the walls, seen from near: the spruce's branches drawn too (needle sprays round
     /// its tiers); in the woods beyond, its tiers only (thousands of them: few triangles, no cut-outs).

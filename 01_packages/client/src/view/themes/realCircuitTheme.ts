@@ -137,6 +137,11 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
    */
   readonly steppedStands?: boolean;
   readonly barrier?: WallStyle;
+  /**
+   * The circuit's own model of its pit buildings (Silverstone's Wing), in `createPitBuilding`'s
+   * frame and placed as it would be; left out: `createPitBuilding`.
+   */
+  readonly pitBuilding?: (track: Track, box: Footprint) => THREE.Object3D;
   /** Far scenery placed by compass (with surroundings): the track's centre and north. */
   readonly backdrop?: (centre: Vec2, north: Vec2) => THREE.Object3D;
   /**
@@ -158,6 +163,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     forest = { trees: MAX_WOOD_TREES, perWood: MAX_TREES_PER_WOOD },
     steppedStands = false,
     barrier = 'armco',
+    pitBuilding,
     backdrop,
     night,
     ...theme
@@ -179,6 +185,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         trees,
         { park: parkTrees, ...forest },
         steppedStands,
+        pitBuilding,
         backdrop,
         ground,
         night !== undefined,
@@ -282,6 +289,7 @@ function buildScenery(
   trees: RealCircuitLook['trees'],
   treeCounts: { readonly park: number; readonly trees: number; readonly perWood: number },
   steppedStands: boolean,
+  pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
   ground: Ground,
   night: boolean,
@@ -323,7 +331,9 @@ function buildScenery(
       continue;
     }
     const height = box.length > 150 ? 9 : 6;
-    const pit = createPitBuilding(box.length, Math.max(8, box.depth), height);
+    const pit = pitBuilding
+      ? pitBuilding(track, box)
+      : createPitBuilding(box.length, Math.max(8, box.depth), height);
     objects.push(standOn(placeOn(pit, box), box));
     keepClear.push(cover(box));
   }

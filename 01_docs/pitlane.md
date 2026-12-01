@@ -63,6 +63,10 @@ ambiguous.
    rounds La Source's inside to the run down to Eau Rouge: a U-turn tighter than the lane's own
    width inside the game's tighter hairpin (its walls folded), so it rejoins on the inside of La
    Source's braking zone instead.
+10. **Across a loop** (`pitLaneFollow`, Silverstone: 400 m): each real lane point is searched that
+    far along the lap round the previous one's place, instead of 60 m. Silverstone's real lane goes
+    straight on at Vale and cuts across the inside of Club (one OSM segment, 130 m): with 60 m it
+    stayed located at Vale and the lane was drawn folded back on itself.
 
 Checks: the tool reports any lane point too close to another stretch (none now) and any of its
 walls folding back (a turn tighter than its half-width: none now), and draws

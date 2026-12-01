@@ -18,6 +18,8 @@ struct CircuitSceneryResult {
     /// the kerbs within `runoffPaintAtKerbs` m along the lap, when given.
     let runoffPaint: (any RealityKit.Material)?
     let runoffPaintAtKerbs: Double?
+    /// The paint only this far across from the road's edge (`CircuitLook.runoffPaintAcross`).
+    let runoffPaintAcross: Double?
     /// Kerbs in the circuit's own colours along their stretches (`CircuitLook.kerbs`).
     let kerbs: [TrackMesh.KerbPaint]
 }
@@ -55,6 +57,7 @@ enum CircuitSceneryBuilder {
             runoff: m.material(.groundLow),
             runoffPaint: runoffPaint,
             runoffPaintAtKerbs: look.runoffPaintAtKerbs,
+            runoffPaintAcross: look.runoffPaintAcross,
             kerbs: try await kerbs(look))
     }
 
@@ -193,18 +196,21 @@ struct SceneryMaterials {
         if look.landmarks == .baku { try await m.addBaku() }
         if look.landmarks == .mexico { try await m.addMexico() }
         if look.landmarks == .jeddah { try await m.addJeddah() }
+        if look.landmarks == .silverstone { try await m.addSilverstone() }
         if look.trees == .real || look.trees == .datePalms || look.trees == .ardennes { try await m.addRealTrees() }
         if look.trees == .ardennes { try await m.addSpruces() }
         if look.trees == .mexico { try await m.addMexicoTrees() }
+        if look.trees == .english { try await m.addEnglishTrees() }
         if look.night { try await m.addNight(sand: look.ground == .sand) }
         return m
     }
 
-    /// A painted run-off (paint on asphalt): Lusail's or Spa's.
+    /// A painted run-off (paint on asphalt): Lusail's, Spa's or Silverstone's.
     static func runoffPaint(_ paint: CircuitLook.RunoffPaint) async throws -> PhysicallyBasedMaterial {
         switch paint {
         case .lusail: try await pbr(await Task.detached { SceneryTextures.lusailRunoff() }.value)
         case .spa: try await pbr(await Task.detached { SceneryTextures.spaRunoff() }.value)
+        case .silverstone: try await pbr(await Task.detached { SceneryTextures.silverstoneRunoff() }.value)
         }
     }
 
@@ -275,6 +281,18 @@ struct SceneryMaterials {
         byPart[.pitSteel] = Self.plain(0x26282C, roughness: 0.45, metallic: 0.6)
         byPart[.pitLight] = Self.glow(0xFF2A1A, 3)
         byPart[.pitBand] = Self.plain(0xF2C200, roughness: 0.5)
+    }
+
+    /// Silverstone's Wing (`SilverstoneScenery.swift`): the glass floors (the towers' curtain wall),
+    /// light grey cladding, the roof's dark metal on top and its white soffit under, red trusses
+    /// and edge, the media tower's dark chequered panels.
+    private mutating func addSilverstone() async throws {
+        byPart[.wingGlass] = byPart[.glass]
+        byPart[.wingCladding] = Self.plain(0xBFC3C8, roughness: 0.6)
+        byPart[.wingRoof] = Self.plain(0x44484F, roughness: 0.35, metallic: 0.7)
+        byPart[.wingSoffit] = Self.plain(0xECEDEE, roughness: 0.5, metallic: 0.2)
+        byPart[.wingRed] = Self.plain(0xC8102E, roughness: 0.4, metallic: 0.3)
+        byPart[.wingTower] = try await Self.pbr(await Task.detached { SceneryTextures.wingChequer() }.value)
     }
 
     /// Jeddah's landmarks on the horizon (`JeddahScenery.swift`), lit by themselves at night: the
@@ -405,6 +423,22 @@ struct SceneryMaterials {
         byPart[.barkEucalyptus] = try await Self.pbr(eucalyptusBark)
         byPart[.barkPine] = try await Self.pbr(pineBark)
         byPart[.barkFanPalm] = try await Self.pbr(palmBark)
+    }
+
+    /// Silverstone's English trees' materials: the plane trees' and the ashes' leaves, cores and
+    /// barks (`Trees.addEnglishTree`).
+    private mutating func addEnglishTrees() async throws {
+        typealias T = TreeTextures
+        async let leaves = Task.detached { T.leaves() }.value
+        async let ash = Task.detached { T.ashLeaves() }.value
+        async let plane = Task.detached { T.bark(.plane) }.value
+        async let ashBark = Task.detached { T.bark(.ash) }.value
+        byPart[.leaves] = try await Self.foliage(leaves)
+        byPart[.ashLeaves] = try await Self.foliage(ash)
+        byPart[.leafCore] = Self.plain(0x34501C, roughness: 0.9)
+        byPart[.ashCore] = Self.plain(0x25401A, roughness: 0.9)
+        byPart[.barkPlane] = try await Self.pbr(plane)
+        byPart[.barkAsh] = try await Self.pbr(ashBark)
     }
 
     /// The lifelike trees' materials (`Trees.swift`): leaves, needles and fronds cut out of their

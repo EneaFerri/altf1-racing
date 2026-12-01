@@ -64,5 +64,11 @@
     "name": "Spa-Francorchamps",
     "elevated": true,
     "length": 6015
+  },
+  {
+    "id": "silverstone",
+    "name": "Silverstone",
+    "elevated": false,
+    "length": 5323.7
   }
 ]

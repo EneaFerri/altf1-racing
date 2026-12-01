@@ -4,12 +4,12 @@ import Testing
 @testable import AltF1Core
 
 @Suite struct CircuitCatalogTests {
-    @Test func listsTheElevenCircuitsInMenuOrder() throws {
+    @Test func listsTheTwelveCircuitsInMenuOrder() throws {
         let names = try CircuitCatalog.entries().map(\.name)
         #expect(
             names == [
                 "Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas",
-                "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps",
+                "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Silverstone",
             ])
     }
 

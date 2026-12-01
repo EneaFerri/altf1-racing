@@ -162,6 +162,50 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
     }
 
+    /// Silverstone's painted strip by the kerb (after the owner's photos; the web's
+    /// `createSilverstoneRunoffTexture`), once across its `runoffPaintAcross` m from the kerb (s = 0):
+    /// a teal strip painted in paler stripes, a white line, a blue band, a white line at its outer
+    /// edge; worn by the tyres nearest the kerb.
+    static func silverstoneRunoff(size: Int = 1024) -> SurfaceMaps {
+        let teal = SIMD3<Float>(0.08, 0.58, 0.5)
+        let paleTeal = SIMD3<Float>(0.22, 0.7, 0.6)
+        let blue = SIMD3<Float>(0.15, 0.34, 0.66)
+        let white = SIMD3<Float>(0.92, 0.92, 0.9)
+        let asphalt = SIMD3<Float>(0.3, 0.3, 0.31)
+        let bands: [(Float, SIMD3<Float>)] = [(0.42, teal), (0.47, white), (0.92, blue), (1.01, white)]
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 5, seed: 197) }
+        let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 8, octaves: 4, seed: 198) }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = (Float(x) + 0.5) / Float(size)
+            let t = (Float(y) + 0.5) / Float(size)
+            var c = bands.first { s < $0.0 }!.1
+            if s < 0.42 && Int(t * 8) % 2 == 0 { c = paleTeal }
+            let g = grain[y * size + x]
+            let worn = max(0, wear[y * size + x] - 0.62) * 2.5 * (s < 0.3 ? 1 : 0.4)
+            c = c * (0.9 + g * 0.16)
+            c = c + (asphalt - c) * min(0.6, worn)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.55 + grain[y * size + x] * 0.2) }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
+    }
+
+    /// The Wing's media tower (Silverstone): dark grey panels in a chequer of two tones, thin joints
+    /// between them. One repeat: 4 × 4 panels.
+    static func wingChequer(size: Int = 256) -> SurfaceMaps {
+        let cell = size / 4
+        @Sendable func joint(_ x: Int, _ y: Int) -> Bool { x % cell < 2 || y % cell < 2 }
+        let albedo = PixelImage.render(size, size) { x, y in
+            if joint(x, y) { return SIMD4(0.1, 0.1, 0.11, 1) }
+            let dark = (x / cell + y / cell) % 2 == 0
+            let c: Float = dark ? 0.08 : 0.2
+            return SIMD4(c, c, c * 1.05, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(joint(x, y) ? 0.8 : 0.3) }
+        let height = T.heightField(size) { s, t in joint(Int(s * Float(size)), Int(t * Float(size))) ? 0 : 1 }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.5, height))
+    }
+
     /// The desert (Lusail): pale golden sand rippled by the wind, a few darker stones, soft and
     /// matt. One repeat: 8 m.
     static func sand(size: Int = 512) -> SurfaceMaps {

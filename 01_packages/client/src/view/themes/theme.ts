@@ -47,6 +47,12 @@ export interface TrackTheme {
      * grass on the rest of the run-off. Left out: all round (Lusail's).
      */
     readonly atKerbs?: number;
+    /**
+     * With `painted`: the paint only this many metres across from the road's edge (Silverstone's
+     * strip by the kerb, on a 20 m run-off), its texture once across them, the ground's grass
+     * beyond. Left out: across the whole run-off (Lusail's, Spa's).
+     */
+    readonly across?: number;
   };
   readonly asphalt: () => THREE.Texture;
   /** Low-kerb colours and the length of one colour block (m). */
@@ -93,6 +99,7 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   Jeddah: async () => (await import('./jeddah')).JEDDAH_THEME,
   Lusail: async () => (await import('./lusail')).LUSAIL_THEME,
   'Spa-Francorchamps': async () => (await import('./spa')).SPA_THEME,
+  Silverstone: async () => (await import('./silverstone')).SILVERSTONE_THEME,
 };
 
 /** Loads the theme drawn for a circuit (every one of `GP_TRACKS` has its own). */

@@ -8,6 +8,7 @@ import { MEXICO } from './mexico';
 import { MONACO } from './monaco';
 import { MONZA } from './monza';
 import { SAO_PAULO } from './saoPaulo';
+import { SILVERSTONE } from './silverstone';
 import { SINGAPORE } from './singapore';
 import { SPA } from './spa';
 
@@ -20,6 +21,7 @@ export * from './mexico';
 export * from './monaco';
 export * from './monza';
 export * from './saoPaulo';
+export * from './silverstone';
 export * from './singapore';
 export * from './spa';
 export * from './testTrack';
@@ -42,4 +44,5 @@ export const GP_TRACKS: readonly TrackDefinition[] = [
   JEDDAH,
   LUSAIL,
   SPA,
+  SILVERSTONE,
 ];

@@ -139,7 +139,8 @@ final class RaceRenderer {
         if let track = try? TrackMesh.build(
             session.track, assets.materials, wallStyles: scenery?.wallStyles,
             groundPlane: !(scenery?.hasGround ?? false), runoff: scenery?.runoff, runoffPaint: scenery?.runoffPaint,
-            runoffPaintAtKerbs: scenery?.runoffPaintAtKerbs, kerbs: scenery?.kerbs ?? [])
+            runoffPaintAtKerbs: scenery?.runoffPaintAtKerbs, runoffPaintAcross: scenery?.runoffPaintAcross,
+            kerbs: scenery?.kerbs ?? [])
         {
             anchor.addChild(track)
             // The grass to the horizon casts no shadow: the sun's shadows fit what casts them, and

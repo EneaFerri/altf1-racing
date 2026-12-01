@@ -224,6 +224,14 @@ export interface CircuitConfig {
    */
   readonly pitLaneOutset?: number;
   /**
+   * Each real lane point is searched this far along the lap (m, real) round the previous one's
+   * place (default 60: the lane keeps to one stretch where another runs close by, Monaco's pits).
+   * Wider where the real lane cuts across a loop of the track: Silverstone's, straight on at Vale
+   * across the inside of Club, 300 m along the lap. The scenery's lane is then checked clear of the
+   * walls every few metres between its points, not only at their quarters (scenery.ts).
+   */
+  readonly pitLaneFollow?: number;
+  /**
    * OSM's lane is cut where it reaches this far along the lap (m, real, from the line), and rejoins
    * the track's edge there (needs `pitLaneAtEdge`): Spa's real exit rounds La Source's inside to
    * the run down to Eau Rouge, where the game's tighter hairpin leaves it no room. Default: the
@@ -242,6 +250,12 @@ export interface CircuitConfig {
    * straight). Default: along the lane but for its ends.
    */
   readonly pitGarages?: { readonly from: number; readonly to: number };
+  /**
+   * The OSM pit buildings stand beyond the lane's outer edge beside them, not beyond its widest
+   * anywhere (the default): Silverstone's lane swings 84 m out across Club's inside, and the Wing,
+   * beyond that, stood on the other stretches.
+   */
+  readonly pitBuildingsByLane?: boolean;
   /** Corners made sharper than the real ones, sorted by `at`. */
   readonly sharpCorners?: readonly SharpCorner[];
   /** Escape areas: the run-off wider on one side (01_docs/track.md). */
@@ -337,6 +351,12 @@ const MOTOGP_LUSAIL = 'motogp.com circuit specs: 12 m';
  * the grid and the fast sweepers, within 11–15 m.
  */
 const SPA_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
+/**
+ * Silverstone: 15 m, the GP circuit's published width (MotoGP races on the same layout); the grid
+ * on the Hamilton Straight estimated wider, 18 m.
+ */
+const MOTOGP_SILVERSTONE = 'motogp.com circuit specs: 15 m';
+const SILVERSTONE_WIDTHS = `${MOTOGP_SILVERSTONE}; the grid estimated wider`;
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
 
 const MONACO: CircuitConfig = {
@@ -963,6 +983,47 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     notStands: ['Tribune RX'],
     // Its real heights (Eau Rouge, Raidillon, the descent to Stavelot), on EU-DEM.
     elevation: true,
+  },
+  {
+    id: 'silverstone',
+    constName: 'SILVERSTONE',
+    name: 'Silverstone',
+    qualifying: 9943,
+    osmRelation: 51160,
+    widthRange: [15, 18],
+    widthSource: SILVERSTONE_WIDTHS,
+    widths: [
+      { at: 0, width: 18, place: 'Hamilton Straight (the grid)' },
+      { at: 150, width: 15, place: 'Abbey (turn 1)', source: MOTOGP_SILVERSTONE },
+    ],
+    // Owner (2026-12-01: "too wide, I can lap it flat out"): the real widths.
+    widthFactor: 1,
+    scale: 0.8996,
+    lineDirection: 140,
+    // Owner (2026-12-01): no walls where there are none: an open circuit, as Lusail, the barrier
+    // far out beyond wide run-offs; running wide ends in the grass or the gravel.
+    runoffWidth: 20,
+    narrowInsideRunoff: true,
+    sharpCorners: [
+      { at: 880, span: 35, radius: 20, place: 'Village (turn 3)' },
+      { at: 1035, span: 40, radius: 15, place: 'the Loop (turn 4)' },
+      { at: 1985, span: 60, radius: 30, place: 'Brooklands (turn 6)' },
+      { at: 2135, span: 45, radius: 21, place: 'Luffield (turn 7, entry)' },
+      { at: 2225, span: 45, radius: 21, place: 'Luffield (turn 7, exit)' },
+      { at: 5490, span: 34, radius: 17, place: 'Vale (turn 16)' },
+      { at: 5560, span: 35, radius: 23, place: 'Club (turn 17)' },
+    ],
+    kerbs: 'corners',
+    pitLaneAtEdge: true,
+    // Its real entry goes straight on at Vale and cuts across the inside of Club.
+    pitLaneFollow: 400,
+    pitBuildingsByLane: true,
+    pitBoxesAtLine: { spacing: 20, margin: 60 },
+    // The Hamilton Straight's run-off is painted asphalt up to the pit wall, no grass (the
+    // owner's photo; as Spa's pit straight): a run-off area 0.1 m wider, paved.
+    runoffAreas: [
+      { at: 200, length: 700, side: 'right', width: 0.1, place: 'the Hamilton Straight' },
+    ],
   },
 ];
 

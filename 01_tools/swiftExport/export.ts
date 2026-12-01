@@ -38,6 +38,7 @@ const CIRCUITS = [
   'jeddah',
   'lusail',
   'spa',
+  'silverstone',
 ] as const;
 
 /** `lasVegas` → `LAS_VEGAS`: how the generated files name their exports. */

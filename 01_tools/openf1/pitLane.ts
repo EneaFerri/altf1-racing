@@ -77,7 +77,8 @@ export function realPitLane(
   raw: RawScenery,
 ): RealPitLane {
   const toProfile = osmToProfile(profile.osmFrame);
-  const relative = realLocator(profile, circuit, LANE_FOLLOW);
+  const laneFollow = circuit.pitLaneFollow ?? LANE_FOLLOW;
+  const relative = realLocator(profile, circuit, laneFollow);
   const ways = raw.features.filter((f) => f.kind === 'pitLane').map((f) => f.points.map(toProfile));
   if (ways.length === 0) throw new Error(`${circuit.name}: no pit lane in the OSM data`);
   const line = chain(ways).reduce((longest, l) => (l.length > longest.length ? l : longest));
@@ -86,7 +87,7 @@ export function realPitLane(
     ps.forEach((p, i) => {
       if (i === 0) return out.push(relative(p));
       const step = Math.hypot(p[0] - ps[i - 1]![0], p[1] - ps[i - 1]![1]);
-      return out.push(relative(p, out[i - 1]!.index, LANE_FOLLOW + step));
+      return out.push(relative(p, out[i - 1]!.index, laneFollow + step));
     });
     return out;
   };

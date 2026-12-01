@@ -1,11 +1,13 @@
 /// Slipstream (`config/slipstream.ts`, 01_docs/physics.md#slipstream).
 public struct SlipstreamParams: Codable, Hashable, Sendable {
-    /// Wake length behind the leading car, centre to centre (m).
-    public var range: Double
+    /// Wake length behind the leading car as a time gap (s): it reaches the leader's speed × this.
+    public var rangeTime: Double
     /// Gap (centre to centre, m) at which the tow is full.
     public var fullGap: Double
     /// Half width of the wake (m).
     public var halfWidth: Double
+    /// The wake widens by this much per metre behind the leader (m/m).
+    public var spread: Double
     /// Largest heading difference to the leader that still gets a tow (rad).
     public var maxHeadingDiff: Double
     /// Leader's forward speed (m/s) below which there is no wake at all.
@@ -18,7 +20,7 @@ public struct SlipstreamParams: Codable, Hashable, Sendable {
     public var towAccel: Double
 
     public static let baseline = SlipstreamParams(
-        range: 40, fullGap: 6, halfWidth: 3, maxHeadingDiff: .pi / 4, minSpeed: 25,
+        rangeTime: 2, fullGap: 6, halfWidth: 3, spread: 0.03, maxHeadingDiff: .pi / 4, minSpeed: 25,
         fullSpeed: 60, dragCut: 0.45, towAccel: 1)
 }
 

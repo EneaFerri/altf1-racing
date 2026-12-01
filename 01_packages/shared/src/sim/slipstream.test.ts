@@ -31,10 +31,24 @@ function towOf(gap: number, speed = 70, side = 0, heading = 0): number {
 
 describe('slipstreamFactor', () => {
   it('is full right behind a fast leader and fades to 0 at the end of the wake', () => {
+    const range = 70 * P.rangeTime;
     expect(towOf(P.fullGap)).toBe(1);
-    expect(towOf((P.fullGap + P.range) / 2)).toBeCloseTo(0.5);
-    expect(towOf(P.range)).toBe(0);
-    expect(towOf(P.range + 10)).toBe(0);
+    expect(towOf((P.fullGap + range) / 2)).toBeCloseTo(0.25);
+    expect(towOf(range)).toBe(0);
+    expect(towOf(range + 10)).toBe(0);
+  });
+
+  it('is felt from 2 s back (owner, 2026-12-01), whatever the speed', () => {
+    for (const speed of [60, 75, 85]) {
+      expect(towOf(speed * 1.9, speed)).toBeGreaterThan(0);
+      expect(towOf(speed * 2.05, speed)).toBe(0);
+    }
+    // Weak far back, strong close in, at 280 km/h: ~6% at 1.5 s, ~25% at 1 s, ~60% at 0.5 s; the
+    // wake wide enough to sit in on a straight.
+    expect(towOf(117, 78)).toBeCloseTo(0.07, 1);
+    expect(towOf(78, 78)).toBeCloseTo(0.27, 1);
+    expect(towOf(39, 78)).toBeCloseTo(0.6, 1);
+    expect(towOf(78, 78, 3)).toBeGreaterThan(0.1);
   });
 
   it('is stronger the closer the car is', () => {
@@ -42,9 +56,11 @@ describe('slipstreamFactor', () => {
     expect(towOf(20)).toBeGreaterThan(towOf(30));
   });
 
-  it('fades out to the side of the wake', () => {
-    expect(towOf(P.fullGap, 70, P.halfWidth / 2)).toBeCloseTo(0.5);
-    expect(towOf(P.fullGap, 70, P.halfWidth + 0.5)).toBe(0);
+  it('fades out to the side of the wake, which widens behind the leader', () => {
+    const width = P.halfWidth + P.spread * P.fullGap;
+    expect(towOf(P.fullGap, 70, width / 2)).toBeCloseTo(0.5);
+    expect(towOf(P.fullGap, 70, width + 0.5)).toBe(0);
+    expect(towOf(60, 70, width + 0.5)).toBeGreaterThan(0);
   });
 
   it('grows with the leader speed and does not exist below minSpeed', () => {

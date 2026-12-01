@@ -1,6 +1,6 @@
 # Real circuits
 
-Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g), Lusail (2.4h) and Spa-Francorchamps (2.4i) are the real circuits, built from open data by the
+Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g), Lusail (2.4h), Spa-Francorchamps (2.4i) and Silverstone (2.4j) are the real circuits, built from open data by the
 tool in `01_tools/openf1/` (how to run it: its [README](../01_tools/openf1/README.md)). Owner's
 rules: **shape** faithful to the real track (the PNGs in `03_F1Circuits/` are the visual
 reference), **real widths** (Monza wide, Monaco narrow, varying along the lap), and **lap times
@@ -96,9 +96,10 @@ the real one (4.4–6.5): overtaking stays as hard as in reality.
 | Jeddah      | 6153 m      | 0.8997 | 5.58 km     | 12–15          | 14.4–18        | 3 m     |
 | Lusail      | 5408 m      | 0.9155 | 5.02 km     | 12–15          | 16.8–21        | 20 m    |
 | Spa         | 6959 m      | 0.8579 | 6.02 km     | 11–15          | 13.2–18        | 10 m    |
+| Silverstone | 5857 m      | 0.8996 | 5.32 km     | 15–18          | 15–18          | 20 m    |
 
 Real lengths are the OSM centreline's (official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
-Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m).
+Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m).
 
 ### Widths (published, then per section)
 
@@ -151,6 +152,9 @@ within that range unless marked with their own source there.
   Eau Rouge and Raidillon, Bruxelles, Pouhon and Blanchimont; 14 m braking for La Source, Les
   Combes and the chicane; 15 m on the grid; La Source and the Bus Stop 11 m (owner's choice,
   2026-11-30: narrower, so that they can be tighter still). In the game × 1.2 (owner).
+- **Silverstone**: 15 m (motogp.com's circuit specs: MotoGP races the same Grand Prix layout; no
+  asphalt areas in OSM); the grid on the Hamilton Straight estimated wider, 18 m. In the game × 1,
+  the real widths (owner, 2026-12-01: "too wide"; × 1.2 at first).
 
 ### Monza (`layouts/monza.ts`, step 9b)
 
@@ -501,6 +505,54 @@ woods.
 
 S2, the twisty middle with its sharper corners, is 6.7% slow, won back on the straights of S1 and
 S3; the test's sector tolerance is 10% for this circuit.
+
+### Silverstone (`layouts/silverstone.ts`, step 2.4j)
+
+Owner (2026-12-01): "as realistic as possible", with the `silverstone carbon.svg` and four photos
+(the 2023 start, the Wing, the satellite view, Vale and Club). Shape from OSM relation 51160
+("Silverstone Grand Prix"); target: the 2025 pole, 1:24.892 (car #1, OpenF1 session 9943). Clockwise,
+flat (11 m of height difference on the old airfield: not modelled); `lineDirection` 140 (the SVG:
+the Hamilton Straight runs up-left into Abbey).
+
+**An open circuit you must brake for** (owner, the same day, after the first test: "the track is
+too wide and lets me lap it flat out; I must brake hard where reality brakes hard; take away the
+walls where there are none"). Measured with a scripted driver who never brakes (full throttle; the
+best of the bot's line and 18 pursuits of the centreline): on the first build (× 1.2, run-off 10 m)
+it lapped **1.6 s faster** than the braking Hard bot, riding the walls round the corners. Now:
+
+- **The real widths** (× 1): 15 m, 18 m on the grid.
+- **No walls by the track**: run-off 20 m (Lusail's), narrowing on the inside of the tight corners
+  (`narrowInsideRunoff`), the gravel traps outside the slow ones (radius under 45 m: every
+  `sharpCorner` here); the barrier a low tyre wall far out. The Hamilton Straight's run-off is paved
+  up to the pit wall (`runoffAreas`, as Spa's pit straight; the owner's photo).
+- **The slow corners at the real speeds**, rebuilt with `sharpCorners`: Village 20 m, the Loop 15 m,
+  Brooklands 30 m, Luffield as two arcs of 21 m, Vale 17 m, Club 23 m. Hard bot, top speed before →
+  minimum (km/h), the pole's minimum in brackets: Village 261 → 107 (110), the Loop 84 (89),
+  Brooklands 279 → 166 (180), Luffield 117 (116), Stowe 285 → 232 (239), Vale 266 → 92 (106), Club
+  109 (125); Abbey, Copse and Maggotts–Becketts stay fast (230, 241, 212: our car tops out at ~283
+  km/h). The game's limits moved 84 stations, round the new corners.
+
+The driver who never brakes now laps in 90.9 s, **+5.9 s** on the Hard bot, 7.5 s of the lap on
+the grass or in the gravel (each slow corner run wide); Lusail's +9.7 s. Scale 0.8996.
+
+**The pit lane** (on the right, 995 m): the real one goes straight on at Vale and cuts across the
+inside of Club, then runs along the Hamilton Straight past the Wing and rejoins after Abbey. Each
+lane point was searched only 60 m along the lap round the previous one's place, so across Club it
+stayed at Vale (the lane drawn folded back on itself): `pitLaneFollow: 400`, a new opt-in option
+([pitlane.md](pitlane.md)). Joined at the edge, the boxes by the line. The Wing (OSM's "Silverstone
+Wing") was left out of the pit buildings, which had to stand beyond the lane's widest point (84 m
+out, across Club): `pitBuildingsByLane`, a new opt-in option of `scenery`, measures the lane beside
+each building only. The scenery's lane is checked clear of the walls every 4 m where it cuts across
+a loop (one OSM segment there is 130 m long; the other circuits keep their quarter-point checks).
+
+| Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
+| --------- | ------ | ----- | ----- | ----- | ----- | --- |
+| Real pole | 84.89  | 27.49 | 33.97 | 23.43 |       |     |
+| Hard      | 85.00  | 27.80 | 34.65 | 22.55 | 0     | 0   |
+| Medium    | 86.57  | 28.30 | 35.28 | 22.98 | 0     | 0   |
+| Easy      | 104.20 | 34.02 | 42.63 | 27.55 | 0     | 0   |
+
+Every sector within 4% of the pole's; the test's sector tolerance is 7% for this circuit.
 
 ## Adding a circuit
 

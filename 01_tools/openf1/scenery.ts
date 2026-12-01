@@ -76,6 +76,8 @@ const MIN_STAND = 12;
 const MIN_GAP = 3;
 /** Pit buildings: within this distance of the pit lane (m, real). */
 const PIT_REACH = 80;
+/** A lane cutting across a loop is checked clear of the walls this often between its points (m, game). */
+const LANE_CHECK = 4;
 /** A footprint's points are located within this distance along the lap of its centre (m, real). */
 const FOOTPRINT_REACH = 200;
 /** Old raceways kept as scenery, by name (Monza's high-speed oval). */
@@ -435,8 +437,14 @@ function writeLayout(): void {
     laneSpots,
     (a, b) => {
       if (!laneClear(b)) return false;
+      // At its quarters; where the lane cuts across a loop (`pitLaneFollow`: Silverstone's crosses
+      // Club's inside in one 130 m OSM segment) every LANE_CHECK m too.
       const dAt = wrapped(b[0] - a[0]);
-      for (let f = 0.25; f < 1; f += 0.25) {
+      const fine =
+        circuit.pitLaneFollow === undefined ? 0 : (Math.abs(dAt) * track.length) / LANE_CHECK;
+      const steps = Math.max(4, Math.ceil(fine));
+      for (let k = 1; k < steps; k++) {
+        const f = k / steps;
         if (!laneClear([a[0] + dAt * f, a[1] + (b[1] - a[1]) * f])) return false;
       }
       return true;
@@ -455,6 +463,23 @@ function writeLayout(): void {
     const from = Math.min(...laneAts.filter((a) => a >= 0.5));
     const to = Math.max(...laneAts.filter((a) => a < 0.5));
     return at >= from - margin || at <= to + margin;
+  };
+  /**
+   * The lane's outer edge beside a building only (`pitBuildingsByLane`): Silverstone's lane swings
+   * 84 m out across Club's inside, far from the Wing along the straight.
+   */
+  const outerBeside = (ps: readonly Point[]): number => {
+    const ats = (place(ps, 0) ?? []).map(([at]) => at);
+    if (ats.length === 0) return laneOuter;
+    const from = Math.min(...ats) - 0.005;
+    const to = Math.max(...ats) + 0.005;
+    const wraps = to - from > 0.5;
+    const beside = pitLane.filter(([at]) =>
+      wraps ? at >= to - 0.01 || at <= from + 0.01 : at >= from && at <= to,
+    );
+    return beside.length > 0
+      ? Math.max(...beside.map(([, gap]) => Math.abs(gap))) + laneHalf
+      : laneOuter;
   };
   const nearLane = (p: Point): boolean =>
     laneReal.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < PIT_REACH);
@@ -482,7 +507,7 @@ function writeLayout(): void {
         .filter((f) => f.kind === 'building')
         .map(real)
         .filter((ps) => ps.every(nearLane) && length(ps) / 2 >= MIN_STAND)
-        .map((ps) => place(ps, laneOuter + 2))
+        .map((ps) => place(ps, (circuit.pitBuildingsByLane ? outerBeside(ps) : laneOuter) + 2))
         .filter((spots): spots is Spot[] => spots !== null && Math.sign(spots[0]![1]) === laneSide);
   const pitBuildings = osmPitBuildings.length > 0 ? osmPitBuildings : garages();
 

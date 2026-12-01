@@ -22,8 +22,11 @@ public func slipstreamFactor(_ car: CarState, _ cars: [CarState], _ p: Slipstrea
         let lateral = abs(offset.dot(.right(leader.heading)))
         let leaderSpeed = leader.velocity.dot(.forward(leader.heading))
 
+        // Weak far back, strong close in: the distance fade squared.
+        let range = max(p.fullGap + 1, leaderSpeed * p.rangeTime)
+        let near = fade(behind, range, p.fullGap)
         let factor =
-            fade(behind, p.range, p.fullGap) * fade(lateral, p.halfWidth, 0)
+            near * near * fade(lateral, p.halfWidth + p.spread * behind, 0)
             * fade(leaderSpeed, p.minSpeed, p.fullSpeed)
         best = max(best, factor)
     }

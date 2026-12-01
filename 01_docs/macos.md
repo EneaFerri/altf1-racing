@@ -311,6 +311,18 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   tone; Baku's unchanged), one in six there a broadleaf tree. The stands stepped down the slopes
   (`CircuitLook.steppedStands`, `standPieces(…, stepped:)`), as the web's.
 
+- **Silverstone** (X.5i, 2026-12-01; owner: "as realistic as possible", four photos):
+  `CircuitLook` "silverstone": the grass, **lifelike English broadleaf trees** (`Trees.english`,
+  `Trees.addEnglishTree`: plane trees standing for its oaks and sycamores, one in three an ash; in
+  OSM's woods and 900 in the open), white and dark kerbs all round (`kerbs`), by the corners a strip
+  painted by the kerb in striped teal and blue with the asphalt's grain and wear
+  (`SceneryTextures.silverstoneRunoff`, `runoffPaint: .silverstone`, `runoffPaintAtKerbs` 25), 8 m
+  across (`runoffPaintAcross`, the web's `runoff.across`: `TrackMesh.build(runoffPaintAcross:)`), the
+  lawn beyond; an open circuit, the barrier a low tyre wall far out (`.tyres`), OSM's stands; **the Wing** (`SilverstoneScenery.swift`, the web's
+  `createSilverstoneWing`; `landmarks: .silverstone`): garages, glass floors (the towers' curtain
+  wall), the wing-shaped roof (dark metal on top, white soffit, red edge and trusses) sweeping up to
+  the media tower's dark chequered panels (`SceneryTextures.wingChequer`).
+
 ## Online (X.7)
 
 The app is one more client of the web's server (`npm run server`, protocol v18): Mac and browser

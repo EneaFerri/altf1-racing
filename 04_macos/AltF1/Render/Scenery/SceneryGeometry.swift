@@ -48,6 +48,9 @@ nonisolated struct SceneryParts: Sendable {
         /// Jeddah's (`JeddahScenery`), on the horizon: the Jeddah Tower's glass and its floodlit
         /// unfinished top, the cranes, aviation and work lights; King Fahd's Fountain's jet and spray.
         case towerGlass, towerTop, craneSteel, aviationLight, workLight, fountainJet, fountainSpray
+        /// Silverstone's Wing (`SilverstoneScenery`): its glass floors, cladding, the roof's top and
+        /// soffit, the red trusses and edge, the media tower's chequered panels.
+        case wingGlass, wingCladding, wingRoof, wingSoffit, wingRed, wingTower
     }
 
     var meshes: [Part: MeshBuilder] = [:]
@@ -108,7 +111,7 @@ nonisolated enum SceneryGeometry {
         parts.wallStyles = wallStyles(track, scenery, look.barrier)
         var keepClear: [Circle] = []
         addStands(&parts, track, scenery, look, ground, &keepClear)
-        addPit(&parts, track, scenery, ground, &keepClear)
+        addPit(&parts, track, scenery, look, ground, &keepClear)
         if let stadiums = scenery.stadiums { addStadiums(&parts, track, stadiums, &keepClear) }
         var town = scenery.city ?? []
         if let pitLane {
@@ -260,8 +263,8 @@ nonisolated enum SceneryGeometry {
 
     /// The pit buildings (garages facing the lane) and, outside the Grand Prix, the pit lane itself.
     private static func addPit(
-        _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ ground: (Vec2) -> Double,
-        _ keepClear: inout [Circle]
+        _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ look: CircuitLook,
+        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle]
     ) {
         let drivable = track.routes.contains(where: \.pit)
         let onLane = pitLaneFootprint(track, margin: 1)
@@ -271,6 +274,11 @@ nonisolated enum SceneryGeometry {
             let height: Float = box.length > 150 ? 9 : 6
             let depth = Float(max(8, box.depth))
             let y = Float(track.elevated ? box.corners.map(ground).min()! : 0)
+            if case .silverstone = look.landmarks, box.length >= wingLength {
+                addSilverstoneWing(&parts, track, box, y: y)
+                keepClear.append(box.cover)
+                continue
+            }
             let frame = placed(SIMD3(Float(box.front.x), y, Float(box.front.z)), yaw: Float(atan2(box.towardsTrack.x, box.towardsTrack.z)))
             parts[.pitConcrete].box(frame * placed(SIMD3(0, height / 2, -depth / 2), scale: SIMD3(Float(box.length), height, depth)), tile: 4)
             // The garages: a row of doors on the face towards the lane.
@@ -725,6 +733,8 @@ nonisolated enum SceneryGeometry {
                 addRealPalm(&parts, base, &random)
             case .ardennes:
                 addArdennesTree(&parts, base, &random, close: false)
+            case .english:
+                addEnglishTree(&parts, base, &random)
             }
         }
         if case .ardennes = look.trees {

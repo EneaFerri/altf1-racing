@@ -287,10 +287,18 @@ function createRoad(
         k * (s.halfWidth + runoffAt(road, side, i) + 0.3),
       ];
       const byKerb = paintedByKerbs(road, side, theme.runoff?.atKerbs);
+      const across = theme.runoff?.across;
+      const paintBand: Band =
+        across === undefined
+          ? runoffBand
+          : (s, i) => [
+              k * s.halfWidth,
+              k * (s.halfWidth + Math.min(across, runoffAt(road, side, i) + 0.3)),
+            ];
       meshes.push(
         ribbon(
           road,
-          runoffBand,
+          paintBand,
           Y_RUNOFF,
           materials.runoff,
           painted ?? theme.ground.tile,
@@ -301,8 +309,9 @@ function createRoad(
       );
       if (materials.runoffGrass) {
         meshes.push(
+          // Under a strip painted only partly across (`across`), the grass runs on beyond it.
           ribbon(road, runoffBand, Y_RUNOFF - 0.002, materials.runoffGrass, theme.ground.tile, {
-            include: (i) => include(i) && !byKerb(i),
+            include: (i) => include(i) && (across !== undefined || !byKerb(i)),
             metresAcross: theme.ground.tile,
           }),
         );

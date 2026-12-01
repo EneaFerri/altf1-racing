@@ -90,7 +90,7 @@ enum TrackMesh {
     static func build(
         _ track: Track, _ m: RaceMaterials, wallStyles: [WallStyle]? = nil, groundPlane: Bool = true,
         runoff runoffMaterial: (any RealityKit.Material)? = nil, runoffPaint: (any RealityKit.Material)? = nil,
-        runoffPaintAtKerbs: Double? = nil, kerbs paints: [KerbPaint] = []
+        runoffPaintAtKerbs: Double? = nil, runoffPaintAcross: Double? = nil, kerbs paints: [KerbPaint] = []
     ) throws -> Entity {
         let root = Entity()
         root.name = "track"
@@ -124,11 +124,13 @@ enum TrackMesh {
                 }
             }
             if runoffPaint != nil && (!track.elevated || runoffPaintAtKerbs != nil) {
-                // A painted run-off: its texture once across, from the road to the barrier; all round
-                // (Lusail's) or by the kerbs only (Spa's), over the grass there.
+                // A painted run-off: its texture once across, from the road to the barrier (or only
+                // `runoffPaintAcross` m: Silverstone's strip by the kerb); all round (Lusail's) or by
+                // the kerbs only (Spa's), over the grass there.
                 let byKerb = paintedByKerbs(track, side, runoffPaintAtKerbs)
                 ribbonAt(track, &paintedRunoff, y: track.elevated ? yRunoff + 0.002 : yRunoff, tile: paintRepeat, include: byKerb) { s, i in
-                    (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
+                    let reach = runoffAt(track, side, i) + 0.3
+                    return (k * s.halfWidth, k * (s.halfWidth + min(runoffPaintAcross ?? reach, reach)))
                 }
             }
             let band: (TrackSample) -> (Double, Double) = { s in
