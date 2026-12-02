@@ -100,6 +100,7 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   Lusail: async () => (await import('./lusail')).LUSAIL_THEME,
   'Spa-Francorchamps': async () => (await import('./spa')).SPA_THEME,
   Silverstone: async () => (await import('./silverstone')).SILVERSTONE_THEME,
+  Miami: async () => (await import('./miami')).MIAMI_THEME,
 };
 
 /** Loads the theme drawn for a circuit (every one of `GP_TRACKS` has its own). */

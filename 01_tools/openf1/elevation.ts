@@ -110,8 +110,43 @@ export function elevationOf(
   circuit: CircuitConfig,
   profile: CircuitProfile,
 ): readonly number[] | undefined {
+  if (circuit.crest) return crestHeights(circuit.crest, profile);
   if (!circuit.elevation) return undefined;
   return alignHeights(profile, terrainOf(circuit), circuit.lowestHeight).heights;
+}
+
+/** Stations either side over which a crest's heights are smoothed (moving average). */
+const CREST_SMOOTHING = 2;
+
+/**
+ * A flat circuit's one rise (`CircuitConfig.crest`): the profile's heights over its stretch above
+ * their level at its start, never under it; 0 everywhere else; smoothed so the grade has no step,
+ * then scaled so the highest is `rise`.
+ */
+export function crestHeights(
+  crest: NonNullable<CircuitConfig['crest']>,
+  profile: CircuitProfile,
+): readonly number[] {
+  if (!profile.heights)
+    throw new Error(`${profile.name}: no heights in the profile (fetch, profile)`);
+  const from = Math.round(crest.from / profile.spacing);
+  const to = Math.round(crest.to / profile.spacing);
+  const base = profile.heights[from]!;
+  const raw = profile.heights.map((h, i) => (i > from && i < to ? Math.max(0, h - base) : 0));
+  const top = Math.max(...raw);
+  if (top <= 0) throw new Error(`${profile.name}: the crest's stretch never rises`);
+  let heights = raw.map((h) => (h * crest.rise) / top);
+  for (let pass = 0; pass < 2; pass++) {
+    heights = heights.map((_, i) => {
+      let sum = 0;
+      for (let k = -CREST_SMOOTHING; k <= CREST_SMOOTHING; k++) {
+        sum += heights[(i + k + heights.length) % heights.length]!;
+      }
+      return sum / (2 * CREST_SMOOTHING + 1);
+    });
+  }
+  const smoothedTop = Math.max(...heights);
+  return heights.map((h) => (h * crest.rise) / smoothedTop);
 }
 
 /** The land's datasets (OpenTopoData), by `CircuitConfig.dem`: step = the DEM's own resolution (m). */

@@ -1,6 +1,6 @@
 # Real circuits
 
-Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g), Lusail (2.4h), Spa-Francorchamps (2.4i) and Silverstone (2.4j) are the real circuits, built from open data by the
+Monza (step 9b), Barcelona (9c), Monaco (9d), Mexico City (2.4a), Singapore (2.4c), Las Vegas (2.4d), São Paulo (2.4e), Baku (2.4f), Jeddah (2.4g), Lusail (2.4h), Spa-Francorchamps (2.4i), Silverstone (2.4j) and Miami (2.4k) are the real circuits, built from open data by the
 tool in `01_tools/openf1/` (how to run it: its [README](../01_tools/openf1/README.md)). Owner's
 rules: **shape** faithful to the real track (the PNGs in `03_F1Circuits/` are the visual
 reference), **real widths** (Monza wide, Monaco narrow, varying along the lap), and **lap times
@@ -97,9 +97,10 @@ the real one (4.4–6.5): overtaking stays as hard as in reality.
 | Lusail      | 5408 m      | 0.9155 | 5.02 km     | 12–15          | 16.8–21        | 20 m    |
 | Spa         | 6959 m      | 0.8579 | 6.02 km     | 11–15          | 13.2–18        | 10 m    |
 | Silverstone | 5857 m      | 0.8996 | 5.32 km     | 15–18          | 15–18          | 20 m    |
+| Miami       | 5394 m      | 0.9698 | 5.26 km     | 12–15          | 14.4–18        | 6 m     |
 
 Real lengths are the OSM centreline's (official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
-Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m).
+Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m, Miami 5412 m).
 
 ### Widths (published, then per section)
 
@@ -155,6 +156,12 @@ within that range unless marked with their own source there.
 - **Silverstone**: 15 m (motogp.com's circuit specs: MotoGP races the same Grand Prix layout; no
   asphalt areas in OSM); the grid on the Hamilton Straight estimated wider, 18 m. In the game × 1,
   the real widths (owner, 2026-12-01: "too wide"; × 1.2 at first).
+- **Miami**: nothing published (searched: the F1, the designers, circuit guides; the 2023
+  resurfacing widened it by up to 3 m, Tilke), no asphalt areas in OSM. Estimated as Jeddah's: 12 m
+  (the FIA's minimum) at turns 1–3, round the marina (turns 7–8) and from turn 11 to 16 (the
+  chicane under the overpass), 13 m on the run to turns 4–6, at turns 9–10, braking for turn 11 and
+  at turn 17, 14 m on the straight to turn 11, the back straight and turns 18–19, 15 m on the grid.
+  In the game × 1.2 (as Jeddah and Baku).
 
 ### Monza (`layouts/monza.ts`, step 9b)
 
@@ -553,6 +560,55 @@ a loop (one OSM segment there is 130 m long; the other circuits keep their quart
 | Easy      | 104.20 | 34.02 | 42.63 | 27.55 | 0     | 0   |
 
 Every sector within 4% of the pole's; the test's sector tolerance is 7% for this circuit.
+
+### Miami (`layouts/miami.ts`, step 2.4k)
+
+Owner (2026-12-02): "as realistic as possible", "you must brake hard where reality brakes hard",
+with the `miami carbon.svg` and three photos (the aerial views of the marina and the stadium, the
+canal's straight). Miami International Autodrome, round the Hard Rock Stadium. Shape from OSM's own
+ways (`osmWays`: OSM has no `type=circuit` relation; the F1 lap's seven ways, not the club layout's
+three short connections, and the pit lane); target: the 2025 pole, 1:26.204 (car #1, OpenF1 session
+10029). Anticlockwise, flat (3.5 m of height difference: not modelled); `lineDirection` 151 (the
+SVG: the start straight runs up-left into turn 1). Real widths × 1.2.
+
+**Hard braking where reality brakes hard**: OSM's round line let the Hard bot take turn 1 at 117
+km/h (real 101), turns 7–8 at 186 (139), turn 12 at 162 (102) and turn 17 at 84 (71), and a driver
+who never brakes lapped only 1.3 s slower than the braking bot. Rebuilt with `sharpCorners`: turn 1
+(17 m), turns 7 and 8 as two arcs (30 and 25 m), turn 11 (16 m), turn 12 (18 m), turns 16 and 17
+as tight as the walls allow; the run-off 6 m (a street circuit's 3 m let a car that doesn't brake
+slide along the walls), narrowing on the corners' inside (`narrowInsideRunoff`), gravel outside the
+slow ones. Hard bot, top speed before → minimum (km/h), the pole's in brackets: turn 1 276 → 95
+(101), turns 4–6 229–251 (242–253, flat out as in reality), turns 7–8 235 → 148 (139), turn 11 287
+→ 91 (94), turn 12 99 (102), turns 14–15 102 (94), turn 16 81 (76), turn 17 288 → 86 (71: our
+car's tightest corner at this width). A driver who never brakes now laps in 90.2 s, **+4.0 s** on
+the Hard bot, 7–13 s of the lap in the gravel or on the grass.
+
+**The run-off's width** is a compromise: turn 19 runs ~20 m from the back straight (a single wall
+between them in reality), so every metre of run-off pushes them apart (the game's separation). At 6
+m they are pushed ~9 m (the back straight bends a little there), at 10 m 17 m and the top section
+wobbled; at 5 m a driver who never brakes was as fast as the braking bot. The game's limits moved
+119 stations, round the new corners and there. Scale 0.9698.
+
+**The chicane's crest** (k.2, owner 2026-12-02: "the small rise at the chicane, over the bridge as
+in reality"): turns 14–15 climb 3.35 m (11 ft) on a bridge over the access ramp, from the pole lap's
+heights (`crest`): [elevation.md](elevation.md#miamis-chicane-24k). The lap time is unchanged.
+
+**The pit lane** (on the right, 683 m): from after turn 18 along the start straight to the inside
+of turn 2, joined at the edge, smoothed 16 times (`pitLaneSmoothing`: with 4 the Hard bot grazed
+its wall leaving it at turn 2), the boxes by the line and the limiter round them
+(`pitBoxesAtLine`: otherwise it ran to the lane's very end). Scenery: the Hard Rock Stadium
+(`stadiums`, drawn with its own model), the campus's 535 buildings within 350 m (`surroundings`),
+the Snake Creek canal and the lakes, five grandstands placed by hand (the main one opposite the
+pits, turn 1, the marina's, turn 11, turn 17: OSM maps none).
+
+| Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
+| --------- | ------ | ----- | ----- | ----- | ----- | --- |
+| Real pole | 86.20  | 28.25 | 33.08 | 24.88 |       |     |
+| Hard      | 86.18  | 29.03 | 31.63 | 25.52 | 0     | 0   |
+| Medium    | 87.60  | 29.48 | 32.12 | 26.00 | 0     | 0   |
+| Easy      | 103.73 | 35.70 | 38.70 | 29.33 | 0     | 0   |
+
+Every sector within 5% of the pole's; the test's sector tolerance is 7% for this circuit.
 
 ## Adding a circuit
 

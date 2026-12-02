@@ -190,6 +190,46 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
     }
 
+    /// Miami's painted run-off (the web's `drawMiamiRunoff`), once across its 6 m from the kerb (s = 0)
+    /// by one 20 m repeat: the bright turquoise of the corners, palm fronds painted on it in a deeper
+    /// teal as the shadows of a palm beyond the wall, one a repeat; worn by the tyres nearest the kerb.
+    static func miamiRunoff(size: Int = 1024) -> SurfaceMaps {
+        let turquoise = SIMD3<Float>(0.153, 0.765, 0.788)
+        let shadow = SIMD3<Float>(0.075, 0.557, 0.62)
+        let asphalt = SIMD3<Float>(0.28, 0.28, 0.29)
+        let (across, along): (Float, Float) = (6, 20)
+        let crown = (x: across + 1.5, y: along / 2, radius: Float(9))
+        let fronds = 11
+        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 5, seed: 199) }
+        let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 8, octaves: 4, seed: 200) }
+        @Sendable func colour(_ s: Float, _ t: Float) -> SIMD3<Float> {
+            let x = s * across - crown.x
+            let y = (t * along - crown.y + along * 1.5).truncatingRemainder(dividingBy: along) - along / 2
+            let r = hypot(x, y) / crown.radius
+            if r > 1 || r < 0.04 { return turquoise }
+            let angle = atan2(y, x)
+            for k in 0..<fronds {
+                // Each frond bends a little as it reaches out; leaflets along it.
+                let direction = Float(k) / Float(fronds) * 2 * .pi + 0.3 * T.hash(Int32(k), 0, 198) + 0.25 * r
+                let off = abs((angle - direction + 3 * .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi)
+                let width = 0.2 * sin(.pi * min(1, r * 1.1)) * (0.55 + 0.45 * abs(sin(r * 22)))
+                if off < width + 0.015 / r { return shadow }
+            }
+            return turquoise
+        }
+        let albedo = PixelImage.render(size, size) { x, y in
+            let s = (Float(x) + 0.5) / Float(size)
+            let t = (Float(y) + 0.5) / Float(size)
+            let g = grain[y * size + x]
+            let worn = max(0, wear[y * size + x] - 0.62) * 2.5 * (s < 0.3 ? 1 : 0.4)
+            var c = colour(s, t) * (0.9 + g * 0.16)
+            c = c + (asphalt - c) * min(0.6, worn)
+            return SIMD4(c, 1)
+        }
+        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.55 + grain[y * size + x] * 0.2) }
+        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
+    }
+
     /// The Wing's media tower (Silverstone): dark grey panels in a chequer of two tones, thin joints
     /// between them. One repeat: 4 × 4 panels.
     static func wingChequer(size: Int = 256) -> SurfaceMaps {

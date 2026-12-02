@@ -77,6 +77,12 @@ const lines = [
         ` *   the track (Phase 4, Grand Prix only: 01_docs/pitlane.md).`,
       ]
     : []),
+  ...(circuit.crest
+    ? [
+        ` * - Heights (m): flat but ${circuit.crest.place}:`,
+        ` *   the pole lap's (OpenF1 z) there, up to ${circuit.crest.rise} m (${circuit.crest.source}).`,
+      ]
+    : []),
   ...(circuit.elevation
     ? [
         ` * - Heights (m): the pole lap's (OpenF1 z) on the land (${demOf(circuit).label}), in real metres.`,

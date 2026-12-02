@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_PLAYERS } from '../../net/protocol';
 import { buildTrack } from '../buildTrack';
 import type { WallSegment } from '../types';
-import { GP_TRACKS, SAO_PAULO, TEST_TRACK } from '.';
+import { GP_TRACKS, MIAMI, SAO_PAULO, TEST_TRACK } from '.';
 
 function wallDistance(p: { x: number; z: number }, wall: WallSegment): number {
   const dx = wall.b.x - wall.a.x;
@@ -86,5 +86,24 @@ describe("São Paulo's pit lane (owner, 2026-11-18)", () => {
     expect(lane.limit.to - lane.limit.from).toBeLessThan(300);
     expect(lane.boxes[0]! - lane.limit.from).toBeCloseTo(50);
     expect(lane.limit.to - lane.boxes.at(-1)!).toBeCloseTo(50);
+  });
+});
+
+describe("Miami's chicane on its bridge (owner, 2026-12-02)", () => {
+  const track = buildTrack(MIAMI);
+
+  it('rises 11 ft at turns 14–15 and is flat everywhere else', () => {
+    const top = track.samples.reduce((a, b) => (b.height > a.height ? b : a));
+    expect(top.height).toBeCloseTo(3.35, 1);
+    // The real chicane is ~3450 m into the 5394 m lap.
+    expect(top.distance / track.length).toBeGreaterThan(0.6);
+    expect(top.distance / track.length).toBeLessThan(0.67);
+    const raised = track.samples.filter((s) => s.height > 0.05);
+    expect(raised.length * (track.length / track.samples.length)).toBeLessThan(320);
+    for (const s of track.samples) expect(s.height).toBeGreaterThanOrEqual(-0.01);
+  });
+
+  it('climbs gently: never steeper than 8%', () => {
+    for (const s of track.samples) expect(Math.abs(s.grade)).toBeLessThan(0.08);
   });
 });

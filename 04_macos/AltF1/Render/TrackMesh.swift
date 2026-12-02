@@ -90,7 +90,8 @@ enum TrackMesh {
     static func build(
         _ track: Track, _ m: RaceMaterials, wallStyles: [WallStyle]? = nil, groundPlane: Bool = true,
         runoff runoffMaterial: (any RealityKit.Material)? = nil, runoffPaint: (any RealityKit.Material)? = nil,
-        runoffPaintAtKerbs: Double? = nil, runoffPaintAcross: Double? = nil, kerbs paints: [KerbPaint] = []
+        runoffPaintAtKerbs: Double? = nil, runoffPaintAcross: Double? = nil, kerbs paints: [KerbPaint] = [],
+        flatLand: Bool = false
     ) throws -> Entity {
         let root = Entity()
         root.name = "track"
@@ -123,7 +124,7 @@ enum TrackMesh {
                     (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
                 }
             }
-            if runoffPaint != nil && (!track.elevated || runoffPaintAtKerbs != nil) {
+            if runoffPaint != nil && (!track.elevated || runoffPaintAtKerbs != nil || flatLand) {
                 // A painted run-off: its texture once across, from the road to the barrier (or only
                 // `runoffPaintAcross` m: Silverstone's strip by the kerb); all round (Lusail's) or by
                 // the kerbs only (Spa's), over the grass there.
@@ -173,7 +174,7 @@ enum TrackMesh {
         for entity in try walls(track, m, wallStyles) { root.addChild(entity) }
         if let start = try startLine(track, m) { root.addChild(start) }
         if let grid = try gridBoxes(track, m) { root.addChild(grid) }
-        if groundPlane { root.addChild(try ground(track, m, runoffMaterial)) }
+        if groundPlane { root.addChild(try ground(track, m, runoffMaterial, flatLand: flatLand)) }
         return root
     }
 
@@ -448,7 +449,10 @@ enum TrackMesh {
 
     /// Grass to the horizon round the circuit (under the road on an elevated one).
     /// `material`: the circuit's own ground (a night race's darker grass), else grass.
-    private static func ground(_ track: Track, _ m: RaceMaterials, _ material: (any RealityKit.Material)?) throws -> ModelEntity {
+    /// `flatLand`: at 0 under an elevated track without land of its own (Miami's), not under its lowest point.
+    private static func ground(
+        _ track: Track, _ m: RaceMaterials, _ material: (any RealityKit.Material)?, flatLand: Bool = false
+    ) throws -> ModelEntity {
         let xs = track.samples.map(\.position.x)
         let zs = track.samples.map(\.position.z)
         let margin = 3000.0
@@ -456,7 +460,7 @@ enum TrackMesh {
         let maxX = Float((xs.max() ?? 0) + margin)
         let minZ = Float((zs.min() ?? 0) - margin)
         let maxZ = Float((zs.max() ?? 0) + margin)
-        let y: Float = track.elevated ? Float(track.samples.map(\.height).min() ?? 0) - 1 : 0
+        let y: Float = track.elevated && !flatLand ? Float(track.samples.map(\.height).min() ?? 0) - 1 : 0
         var builder = MeshBuilder()
         let up = SIMD3<Float>(0, 1, 0)
         builder.quad(

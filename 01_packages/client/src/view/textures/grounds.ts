@@ -172,6 +172,40 @@ export function drawSilverstoneRunoff(size: number): SurfaceImage {
   );
 }
 
+/** Miami's run-off: its metres across (the circuit's run-off) and along one repeat. */
+const MIAMI_RUNOFF = { across: 6, along: 20 } as const;
+
+/**
+ * Miami's painted run-off (after the owner's photos), out to the barrier: the bright turquoise of
+ * the corners, palm fronds painted on it in a deeper teal as the shadows of palms beyond the wall,
+ * one palm a repeat, its fronds reaching in from the barrier. No lettering. One repeat: 20 m.
+ */
+export function drawMiamiRunoff(size: number): SurfaceImage {
+  const turquoise = rgb('#27c3c9');
+  const shadow = rgb('#138e9e');
+  const { across, along } = MIAMI_RUNOFF;
+  // The palm's crown beyond the barrier (m: across from the road's edge, along the repeat).
+  const crown = { x: across + 1.5, y: along / 2, radius: 9 };
+  const fronds = 11;
+  return drawPaint(size, 199, (s, t) => {
+    const x = s * across - crown.x;
+    // Its shadow wraps round the repeat's ends.
+    const y = ((t * along - crown.y + along * 1.5) % along) - along / 2;
+    const r = Math.hypot(x, y) / crown.radius;
+    if (r > 1 || r < 0.04) return turquoise;
+    const angle = Math.atan2(y, x);
+    for (let k = 0; k < fronds; k++) {
+      // Each frond bends a little as it reaches out; leaflets along it.
+      const direction = (k / fronds) * Math.PI * 2 + 0.3 * hash(k, 0, 198) + 0.25 * r;
+      const off = Math.abs(((angle - direction + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const width =
+        0.2 * Math.sin(Math.PI * Math.min(1, r * 1.1)) * (0.55 + 0.45 * Math.abs(Math.sin(r * 22)));
+      if (off < width + 0.015 / r) return shadow;
+    }
+    return turquoise;
+  });
+}
+
 export const grassSurface = (kind: GrassKind): Surface =>
   surface(`grass:${kind}`, 1024, (size) => drawGrass(kind, size));
 export const mownGrassSurface = (): Surface => surface('mownGrass', 512, drawMownGrass);
@@ -181,3 +215,4 @@ export const lusailRunoffSurface = (): Surface => surface('lusailRunoff', 1024, 
 export const spaRunoffSurface = (): Surface => surface('spaRunoff', 1024, drawSpaRunoff);
 export const silverstoneRunoffSurface = (): Surface =>
   surface('silverstoneRunoff', 1024, drawSilverstoneRunoff);
+export const miamiRunoffSurface = (): Surface => surface('miamiRunoff', 1024, drawMiamiRunoff);

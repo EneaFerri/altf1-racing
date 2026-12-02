@@ -165,6 +165,19 @@ export interface CircuitConfig {
    */
   readonly lowestHeight?: number;
   /**
+   * A flat circuit with one rise (Miami's chicane, on a bridge over an access ramp): the profile's
+   * heights (OpenF1 z) over this stretch only, above its level at `from` and scaled so the highest
+   * point is `rise` m up (a published figure); flat at 0 everywhere else, never under it. No land
+   * (terrain) needed: the ground stays flat (01_docs/elevation.md). Real m along the profile.
+   */
+  readonly crest?: {
+    readonly from: number;
+    readonly to: number;
+    readonly rise: number;
+    readonly place: string;
+    readonly source: string;
+  };
+  /**
    * With elevation: the surface of the circuit's own sea (m above the oceans), when not 0: Baku's
    * Caspian, at -29 m (SRTM). Heights are then kept above it, where the sea is drawn (terrainOf).
    */
@@ -357,6 +370,11 @@ const SPA_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`
  */
 const MOTOGP_SILVERSTONE = 'motogp.com circuit specs: 15 m';
 const SILVERSTONE_WIDTHS = `${MOTOGP_SILVERSTONE}; the grid estimated wider`;
+/**
+ * Miami: no width published (searched: the F1, the designers, circuit guides), no asphalt areas in
+ * OSM: estimated as Jeddah's, within 12–15 m.
+ */
+const MIAMI_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
 
 const MONACO: CircuitConfig = {
@@ -1023,6 +1041,84 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     // owner's photo; as Spa's pit straight): a run-off area 0.1 m wider, paved.
     runoffAreas: [
       { at: 200, length: 700, side: 'right', width: 0.1, place: 'the Hamilton Straight' },
+    ],
+  },
+  {
+    id: 'miami',
+    constName: 'MIAMI',
+    name: 'Miami',
+    qualifying: 10029,
+    // OSM has no type=circuit relation here: the F1 layout's own ways, in driving order (not the
+    // short connections of the club layout: 1485454063, 1233165737, 1485453201).
+    osmWays: {
+      track: [1017340351, 1485453204, 1472684485, 1485453202, 1485453200, 1472686141, 1485453197],
+      pitLane: [1017340352],
+    },
+    widthRange: [12, 15],
+    widthSource: MIAMI_WIDTHS,
+    widths: [
+      { at: 0, width: 15, place: 'start/finish straight (the grid)' },
+      { at: 250, width: 14, place: 'braking for turn 1' },
+      { at: 360, width: 12, place: 'turns 1–3', source: FIA_MINIMUM },
+      { at: 600, width: 13, place: 'the run to turns 4–6' },
+      { at: 1450, width: 12, place: 'turns 7–8 (round the marina)', source: FIA_MINIMUM },
+      { at: 1800, width: 13, place: 'turns 9–10' },
+      { at: 2300, width: 14, place: 'the straight to turn 11' },
+      { at: 3000, width: 13, place: 'braking for turn 11' },
+      {
+        at: 3080,
+        width: 12,
+        place: 'turns 11–16 (the chicane under the overpass)',
+        source: FIA_MINIMUM,
+      },
+      { at: 3650, width: 14, place: 'the back straight' },
+      { at: 4800, width: 13, place: 'turn 17 (the hairpin)' },
+      { at: 5000, width: 14, place: 'turns 18–19' },
+      { at: 5300, width: 15, place: 'start/finish straight (the grid)' },
+    ],
+    // The real car-to-road ratio (as Jeddah and Baku): its corners can be as tight as the real
+    // ones are slow.
+    widthFactor: 1.2,
+    scale: 0.9698,
+    lineDirection: 151,
+    runoffWidth: 6,
+    narrowInsideRunoff: true,
+    sharpCorners: [
+      { at: 385, span: 35, radius: 17, place: 'turn 1' },
+      { at: 1585, span: 30, radius: 30, place: 'turn 7' },
+      { at: 1650, span: 30, radius: 25, place: 'turn 8' },
+      { at: 3115, span: 35, radius: 16, place: 'turn 11' },
+      { at: 3255, span: 30, radius: 18, place: 'turn 12' },
+      { at: 3550, span: 30, place: 'turn 16' },
+      { at: 4880, span: 60, place: 'turn 17 (the hairpin)' },
+    ],
+    kerbs: 'corners',
+    // The chicane on its crest: the track climbs 11 ft over the southbound access ramp, then dips
+    // under the Turnpike's two overpasses (the dip is left out: the ground is flat).
+    crest: {
+      from: 3340,
+      to: 3610,
+      rise: 3.35,
+      place: 'turns 14–15, over the southbound access ramp',
+      source: 'autosport.com: "rising 11 feet to cross the Southbound access ramp"',
+    },
+    pitLaneAtEdge: true,
+    pitLaneSmoothing: 16,
+    // The boxes along the start straight, by the line, and the limiter round them: else it runs
+    // to the lane's very end, at turn 2.
+    pitBoxesAtLine: { spacing: 20, margin: 60 },
+    // The track runs round the Hard Rock Stadium, through its car parks.
+    stadiums: [{ name: 'Hard Rock Stadium', osmWay: 171419981 }],
+    // The stadium's campus round it: the tennis centre, the paddock, its offices (OSM, with heights).
+    surroundings: { reach: 350, domes: [] },
+    // The F1's temporary grandstands (not in OSM): the main one opposite the pits, the others on
+    // the outside of the corners (the marina's beyond the painted run-off of turns 7–8).
+    stands: [
+      { name: 'Main Grandstand', at: 80, length: 200, depth: 18, side: 'left' },
+      { name: 'Turn 1 Grandstand', at: 380, length: 120, depth: 16, side: 'left' },
+      { name: 'Marina Grandstands', at: 1620, length: 150, depth: 14, side: 'right' },
+      { name: 'Turn 11 Grandstand', at: 3120, length: 100, depth: 14, side: 'right' },
+      { name: 'Turn 17 Grandstand', at: 4890, length: 120, depth: 16, side: 'right' },
     ],
   },
 ];

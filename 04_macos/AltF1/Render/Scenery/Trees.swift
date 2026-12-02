@@ -272,6 +272,42 @@ nonisolated extension SceneryGeometry {
         }
     }
 
+    // MARK: Miami's palms
+
+    /// One of Miami's palms at `base`: a royal palm (three in five), else a date palm.
+    static func addMiamiPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
+        if random.next() < 0.6 { addRoyalPalm(&parts, base, &random) } else { addRealPalm(&parts, base, &random) }
+    }
+
+    /// A royal palm (Roystonea regia, Florida's): a tall smooth pale grey trunk swelling a little
+    /// above its base, a glossy green crownshaft at its top, long arching fronds.
+    static func addRoyalPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
+        let size = Float(0.85 + random.next() * 0.35)
+        let height = 15 * size
+        let lean = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 0.6 * size
+        let segments = 5
+        var top = base
+        for k in 0..<segments {
+            let t0 = Float(k) / Float(segments)
+            let t1 = Float(k + 1) / Float(segments)
+            let a = base + SIMD3(0, height * t0, 0) + lean * t0
+            let b = base + SIMD3(0, height * t1, 0) + lean * t1
+            // Swollen low down, slimmer towards the crown.
+            func radius(_ t: Float) -> Float { (0.38 + 0.08 * sin(t * .pi * 1.4) - 0.1 * t) * size }
+            parts[.royalTrunk].limb(k == 0 ? a - SIMD3(0, 0.3, 0) : a, b, radius(t0), radius(t1), sides: 10)
+            top = b
+        }
+        let shaft = top + SIMD3(0, 2.6 * size, 0) + lean * 0.15
+        parts[.crownshaft].limb(top, shaft, 0.3 * size, 0.26 * size, sides: 10)
+        let turn = Float(random.next()) * 2 * .pi
+        for k in 0..<15 {
+            let a = turn + Float(k) * 2.39996
+            let rise = Float(-0.35 + random.next() * 0.9)
+            let length = Float(5 + random.next() * 1.5) * size
+            parts[.palmLeaf].frond(shaft, yaw: a, rise: rise, length: length, width: 1.6 * size)
+        }
+    }
+
     // MARK: Mexico City's park
 
     /// One of the Magdalena Mixiuhca park's trees at `base`: an ash (the commonest), a eucalyptus,

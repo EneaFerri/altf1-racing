@@ -288,7 +288,7 @@ Lambert lights, so the colours are set for the web (grass keeps the web's greens
   kerb blocks as the theme's `kerb.block`, guard rail 2.5 m, tyre wall 3 m, concrete 3 m, catch
   fence 2 m, start line 1 m squares (two rows).
 - Themes pick `ground.surface` (park or dry grass, mown grass, sand, paving) and `runoff.surface`
-  (Lusail, Spa, Silverstone); the asphalt is the same everywhere. The kerbs take the theme's colours.
+  (Lusail, Spa, Silverstone, Miami); the asphalt is the same everywhere. The kerbs take the theme's colours.
 - The wet look still multiplies the materials' colours (`SceneView.setWeather`).
 
 ## Singapore theme (`themes/singapore.ts`, step 2.4c)
@@ -424,6 +424,29 @@ paddock building: garages on the ground floor, two glass floors above, under its
 from 17 m to the dark chequered media tower (32 m) at the Club end. A circuit draws its own pit
 building through `pitBuilding`, a new opt-in option of `RealCircuitLook` (the others keep
 `createPitBuilding`).
+
+## Miami theme (`themes/miami.ts`, step 2.4k)
+
+A day race round the Hard Rock Stadium (owner: "as realistic as possible", after three photos): a
+bright Florida sky and a strong sun, lawns, palms scattered round it (`createPalms`, 700), red and
+white kerbs, concrete walls all round (a temporary circuit in the stadium's car parks), and the
+run-off **painted turquoise** out to the wall with **palm fronds painted on it** in a deeper teal,
+as the shadows of a palm beyond the wall (`drawMiamiRunoff`: one palm every 20 m along, as the
+Mac's `paintRepeat`); gravel outside the slow corners. The campus's buildings from OSM within 350 m,
+the Snake Creek canal, five grandstands placed by hand (`miamiLayout.ts`, generated).
+
+- **The Hard Rock Stadium** (`createHardRockStadium` in `scenery/landmarks.ts`), on its OSM outline
+  (the smallest rectangle round it, `outlineRectangle`): its pale outer wall (30 m), the bowl's aqua
+  seats in four tiers down to the green field, the white canopy over the seats (46 m up) on columns,
+  its four white masts (100 m) at the corners with cables down to the canopy. A circuit draws its
+  stadiums with its own model through `stadium`, a new opt-in option of `RealCircuitLook` (Mexico
+  City keeps its bowls of stands).
+- **The marina** inside the turn 7–8 hairpin (in `miami.ts`): "water" (in reality a painted vinyl
+  floor) in a wooden deck, yachts moored side by side, their bows towards the apex; along the
+  hairpin's axis (from the apex to the middle of its legs, 120 m back either side), where it is
+  widest, grown as large as the walls round it allow (6 m clear of them). A circuit adds its own
+  props through `extra`, a new opt-in option of `RealCircuitLook` (with the areas they cover: no
+  tree grows there).
 
 ## Lusail theme (`themes/lusail.ts`, step 2.4h)
 

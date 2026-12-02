@@ -20,6 +20,8 @@ struct CircuitSceneryResult {
     let runoffPaintAtKerbs: Double?
     /// The paint only this far across from the road's edge (`CircuitLook.runoffPaintAcross`).
     let runoffPaintAcross: Double?
+    /// The ground plane at 0 under an elevated track without land (`CircuitLook.flatLand`).
+    let flatLand: Bool
     /// Kerbs in the circuit's own colours along their stretches (`CircuitLook.kerbs`).
     let kerbs: [TrackMesh.KerbPaint]
 }
@@ -58,6 +60,7 @@ enum CircuitSceneryBuilder {
             runoffPaint: runoffPaint,
             runoffPaintAtKerbs: look.runoffPaintAtKerbs,
             runoffPaintAcross: look.runoffPaintAcross,
+            flatLand: look.flatLand,
             kerbs: try await kerbs(look))
     }
 
@@ -197,7 +200,10 @@ struct SceneryMaterials {
         if look.landmarks == .mexico { try await m.addMexico() }
         if look.landmarks == .jeddah { try await m.addJeddah() }
         if look.landmarks == .silverstone { try await m.addSilverstone() }
-        if look.trees == .real || look.trees == .datePalms || look.trees == .ardennes { try await m.addRealTrees() }
+        if look.landmarks == .miami { m.addMiami() }
+        if look.trees == .real || look.trees == .datePalms || look.trees == .ardennes || look.trees == .miami {
+            try await m.addRealTrees()
+        }
         if look.trees == .ardennes { try await m.addSpruces() }
         if look.trees == .mexico { try await m.addMexicoTrees() }
         if look.trees == .english { try await m.addEnglishTrees() }
@@ -205,12 +211,13 @@ struct SceneryMaterials {
         return m
     }
 
-    /// A painted run-off (paint on asphalt): Lusail's, Spa's or Silverstone's.
+    /// A painted run-off (paint on asphalt): Lusail's, Spa's, Silverstone's or Miami's.
     static func runoffPaint(_ paint: CircuitLook.RunoffPaint) async throws -> PhysicallyBasedMaterial {
         switch paint {
         case .lusail: try await pbr(await Task.detached { SceneryTextures.lusailRunoff() }.value)
         case .spa: try await pbr(await Task.detached { SceneryTextures.spaRunoff() }.value)
         case .silverstone: try await pbr(await Task.detached { SceneryTextures.silverstoneRunoff() }.value)
+        case .miami: try await pbr(await Task.detached { SceneryTextures.miamiRunoff() }.value)
         }
     }
 
@@ -293,6 +300,33 @@ struct SceneryMaterials {
         byPart[.wingSoffit] = Self.plain(0xECEDEE, roughness: 0.5, metallic: 0.2)
         byPart[.wingRed] = Self.plain(0xC8102E, roughness: 0.4, metallic: 0.3)
         byPart[.wingTower] = try await Self.pbr(await Task.detached { SceneryTextures.wingChequer() }.value)
+    }
+
+    /// Miami's Hard Rock Stadium (`MiamiScenery.swift`): its pale concrete wall, the Dolphins' aqua
+    /// seats, the turf, the canopy's white membrane, white steel masts and dark cables.
+    private mutating func addMiami() {
+        byPart[.hardRockWall] = Self.plain(0xD6D9DC, roughness: 0.7)
+        byPart[.hardRockSeats] = Self.plain(0x1F97A3, roughness: 0.6)
+        byPart[.hardRockField] = Self.plain(0x3F8D3A, roughness: 0.9)
+        var canopy = Self.plain(0xF5F6F7, roughness: 0.45)
+        canopy.faceCulling = .none
+        byPart[.hardRockCanopy] = canopy
+        byPart[.hardRockMast] = Self.plain(0xF0F1F2, roughness: 0.35, metallic: 0.4)
+        byPart[.hardRockCable] = Self.plain(0x5D6166, roughness: 0.4, metallic: 0.7)
+        byPart[.roadLine] = Self.plain(0xEDEDE8, roughness: 0.6)
+        // The royal palms' smooth pale grey trunks and green crownshafts (`Trees.addRoyalPalm`).
+        byPart[.royalTrunk] = Self.plain(0xBDB8AE, roughness: 0.75)
+        byPart[.crownshaft] = Self.plain(0x5E7F3A, roughness: 0.6)
+        // The marina (`MiamiScenery.addMiamiMarina`): the sandy floor, the yacht club, the marquees.
+        byPart[.marinaSand] = Self.plain(0xE2C892, roughness: 0.95)
+        byPart[.clubWall] = Self.plain(0xF1F0EB, roughness: 0.6)
+        byPart[.clubRoof] = Self.plain(0x2D5DA8, roughness: 0.45, metallic: 0.2)
+        var dark = Self.plain(0x3A3D42, roughness: 0.8)
+        dark.faceCulling = .none
+        byPart[.tentDark] = dark
+        var white = Self.plain(0xF4F4F1, roughness: 0.7)
+        white.faceCulling = .none
+        byPart[.tentWhite] = white
     }
 
     /// Jeddah's landmarks on the horizon (`JeddahScenery.swift`), lit by themselves at night: the

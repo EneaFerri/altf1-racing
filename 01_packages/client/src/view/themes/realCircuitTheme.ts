@@ -119,6 +119,12 @@ export interface RealCircuitScenery {
   };
 }
 
+/** A circuit's own props (`RealCircuitLook.extra`) and the areas they cover. */
+export interface CircuitExtra {
+  readonly objects: readonly THREE.Object3D[];
+  readonly covers: readonly (readonly Vec2[])[];
+}
+
 /**
  * What differs between real circuits' looks: sky, light, ground, kerbs, their trees (and how many
  * in the open: PARK_TREES by default) and the barrier where there are no stands, pits or gravel.
@@ -145,6 +151,16 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
   /** Far scenery placed by compass (with surroundings): the track's centre and north. */
   readonly backdrop?: (centre: Vec2, north: Vec2) => THREE.Object3D;
   /**
+   * Its stadiums drawn with their own model on their OSM outline (Miami's Hard Rock Stadium, the
+   * track round it), not as a bowl of stands facing the field.
+   */
+  readonly stadium?: (outline: readonly Vec2[]) => THREE.Object3D;
+  /**
+   * The circuit's own props, placed by the track (Miami's marina inside turns 7–8), and the areas
+   * they cover: no tree grows there.
+   */
+  readonly extra?: (track: Track) => CircuitExtra;
+  /**
    * A night race (Singapore, Las Vegas): floodlight poles behind the walls, one every
    * `floodlightSpacing` m per side, and stars. The dark sky and bright light are the look's own.
    */
@@ -165,6 +181,8 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     barrier = 'armco',
     pitBuilding,
     backdrop,
+    stadium,
+    extra,
     night,
     ...theme
   } = look;
@@ -187,6 +205,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         steppedStands,
         pitBuilding,
         backdrop,
+        { stadium, extra },
         ground,
         night !== undefined,
         { levels: wet ? lakes.map((ring) => lakeLevel(wet(track), ring)) : [] },
@@ -291,6 +310,7 @@ function buildScenery(
   steppedStands: boolean,
   pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
+  own: Pick<RealCircuitLook, 'stadium' | 'extra'>,
   ground: Ground,
   night: boolean,
   lakes: { readonly levels: readonly number[] },
@@ -361,6 +381,10 @@ function buildScenery(
       box.front.z - box.towardsTrack.z * (box.depth / 2) - c.z,
     ) < c.r;
   for (const outline of scenery.stadiums ?? []) {
+    if (own.stadium) {
+      objects.push(own.stadium(outline));
+      continue;
+    }
     const pieces = bowlPieces(outline, BOWL_PIECE, BOWL_REACH.back).filter(
       (box) => fitsBeside(track, box, BOWL_REACH) && !keepClear.some((c) => inside(c, box)),
     );
@@ -462,8 +486,11 @@ function buildScenery(
       objects.push(createCityWalls(track, town.cityWalls, elevated ? ground : undefined));
     }
   }
+  const extra = own.extra?.(track);
+  if (extra) objects.push(...extra.objects);
   // Trees grow in the gardens and the park, never inside a building, the water or a stadium.
   const blocked = [
+    ...(extra?.covers ?? []),
     ...(town?.city.map((b) => b.points) ?? []),
     ...(town?.sea ?? []),
     ...(surroundings?.buildings.map((b) => b.points) ?? []),

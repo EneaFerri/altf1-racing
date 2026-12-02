@@ -8,6 +8,7 @@ import {
   LUSAIL,
   locateOnTrack,
   MEXICO,
+  MIAMI,
   MONACO,
   MONZA,
   SAO_PAULO,
@@ -153,6 +154,16 @@ import {
   SILVERSTONE_STANDS,
   SILVERSTONE_WOODS,
 } from './silverstoneLayout';
+import {
+  MIAMI_OVAL,
+  MIAMI_OVAL_WIDTH,
+  MIAMI_PIT_BUILDINGS,
+  MIAMI_PIT_LANE,
+  MIAMI_STADIUMS,
+  MIAMI_STANDS,
+  MIAMI_SURROUNDINGS,
+  MIAMI_WOODS,
+} from './miamiLayout';
 
 /** Every real circuit's generated scenery, with what it must contain. */
 const CIRCUITS: readonly {
@@ -329,6 +340,22 @@ const CIRCUITS: readonly {
     // OSM's 22, named as the real ones: the Hamilton Straight's, Copse, Becketts, Luffield, …
     minStands: 15,
     mainStand: 'Hamilton Straight A',
+  },
+  {
+    definition: MIAMI,
+    scenery: {
+      stands: MIAMI_STANDS,
+      pitLane: MIAMI_PIT_LANE,
+      pitBuildings: MIAMI_PIT_BUILDINGS,
+      woods: MIAMI_WOODS,
+      oval: MIAMI_OVAL,
+      ovalWidth: MIAMI_OVAL_WIDTH,
+      stadiums: MIAMI_STADIUMS,
+      surroundings: MIAMI_SURROUNDINGS,
+    },
+    // None in OSM: five by hand, the main one opposite the pits.
+    minStands: 4,
+    mainStand: 'Main Grandstand',
   },
 ];
 
@@ -521,6 +548,27 @@ describe('Mexico City scenery', () => {
     expect(lakes.length).toBeGreaterThan(0);
     for (const ring of [...buildings.map((b) => b.points), ...lakes]) {
       for (const p of ring) expect(clearance(track, p)).toBeGreaterThan(3.9);
+    }
+  });
+});
+
+describe('Miami scenery', () => {
+  const track = buildTrack(MIAMI);
+
+  it('has the Hard Rock Stadium inside the lap, clear of the track', () => {
+    const [stadium] = MIAMI_STADIUMS;
+    expect(MIAMI_STADIUMS.length).toBe(1);
+    for (const p of stadium!) expect(clearance(track, p)).toBeGreaterThan(3.9);
+    // Turns 1–3 and 9–10 run round it: the track's samples surround its middle.
+    const bounds = polygonBounds(stadium!);
+    expect(bounds.maxX - bounds.minX).toBeGreaterThan(200);
+  });
+
+  it('has the campus round it, its buildings clear of the track', () => {
+    const { buildings } = MIAMI_SURROUNDINGS;
+    expect(buildings.length).toBeGreaterThan(100);
+    for (const b of buildings) {
+      for (const p of b.points) expect(clearance(track, p)).toBeGreaterThan(3.9);
     }
   });
 });

@@ -17,7 +17,7 @@ import { extrude, type TownBuilding } from './town';
 // Mexico City's domes, Singapore's Flyer, Marina Bay Sands' SkyPark and the Esplanade's durians,
 // Las Vegas's Sphere, Eiffel Tower, Fountains of Bellagio and Stratosphere; Baku's Flame Towers,
 // Maiden Tower, Government House and Carpet Museum; Jeddah's Tower and King Fahd's Fountain on the
-// horizon; Silverstone's Wing: see 01_docs/themes.md).
+// horizon; Silverstone's Wing; Miami's Hard Rock Stadium: see 01_docs/themes.md).
 
 const COPPER = '#6f9a8a';
 const TERRACOTTA = '#b4593b';
@@ -47,6 +47,27 @@ const WING_TRUSS = 40;
 const WING_TOWER = 34;
 const WING_TOWER_HEIGHT = 32;
 const WING_SEGMENTS = 24;
+/**
+ * Miami's Hard Rock Stadium (m): the outer wall's height and inset in its OSM outline, the bowl's
+ * tiers (how deep each, the top one's height), the field's inset, the white canopy's height,
+ * thickness, its opening's inset and the corners' radius; the four masts' height, their inset from
+ * the outline's corners, base radius; the cables from each mast's top to the canopy.
+ */
+const HARD_ROCK = {
+  wall: 30,
+  inset: 4,
+  tiers: 4,
+  tierDepth: 16,
+  field: 86,
+  canopy: 46,
+  canopyThickness: 2.2,
+  opening: 70,
+  corner: 38,
+  mast: 100,
+  mastInset: 26,
+  mastRadius: 1.8,
+  cables: 4,
+} as const;
 
 /** The Singapore Flyer: wheel radius, hub height, capsules (m, count); lit rim colour. */
 const FLYER_RADIUS = 75;
@@ -1140,4 +1161,156 @@ export function createSilverstoneWing(
   mesh.position.set(towerEnd * (half - WING_TOWER / 2), 0, -depth + 2);
   group.add(mesh);
   return group;
+}
+
+/**
+ * Miami's Hard Rock Stadium, the track round it, on its OSM outline (after the owner's photos): its
+ * pale outer wall, the bowl's aqua seats in tiers down to the green field, the white canopy over
+ * the seats and its four white masts at the corners, cables down to the canopy.
+ */
+export function createHardRockStadium(outline: readonly Vec2[]): THREE.Group {
+  const { centre, angle, length, width } = outlineRectangle(outline);
+  const h = HARD_ROCK;
+  const ring = (inset: number): THREE.Shape => {
+    const l = length / 2 - inset;
+    const w = width / 2 - inset;
+    const r = Math.max(4, Math.min(h.corner - inset / 2, l, w) * 0.9);
+    const path = new THREE.Shape();
+    path.moveTo(-l + r, -w);
+    path.lineTo(l - r, -w);
+    path.quadraticCurveTo(l, -w, l, -w + r);
+    path.lineTo(l, w - r);
+    path.quadraticCurveTo(l, w, l - r, w);
+    path.lineTo(-l + r, w);
+    path.quadraticCurveTo(-l, w, -l, w - r);
+    path.lineTo(-l, -w + r);
+    path.quadraticCurveTo(-l, -w, -l + r, -w);
+    return path;
+  };
+  // A ring between two insets, `bottom` to `top` m up (the shape lies flat, extruded upwards).
+  const band = (
+    outer: number,
+    inner: number,
+    bottom: number,
+    top: number,
+    material: THREE.Material,
+  ): THREE.Mesh => {
+    const shape = ring(outer);
+    shape.holes.push(ring(inner));
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: top - bottom,
+      bevelEnabled: false,
+      curveSegments: 6,
+    });
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, bottom, 0);
+    return new THREE.Mesh(geometry, material);
+  };
+  const group = new THREE.Group();
+  const concrete = new THREE.MeshLambertMaterial({ color: '#d6d9dc' });
+  const seats = new THREE.MeshLambertMaterial({ color: '#1f97a3' });
+  const white = new THREE.MeshLambertMaterial({ color: '#f5f6f7', emissive: '#3a3d40' });
+  group.add(band(h.inset, h.inset + 3, 0, h.wall, concrete));
+  // The tiers, stepping down from under the canopy to the field.
+  for (let k = 0; k < h.tiers; k++) {
+    const outer = h.inset + 3 + k * h.tierDepth;
+    group.add(band(outer, outer + h.tierDepth, 0, h.wall * (1 - k / h.tiers), seats));
+  }
+  const field = new THREE.Mesh(
+    new THREE.ShapeGeometry(ring(h.field)),
+    new THREE.MeshLambertMaterial({ color: '#3f8d3a' }),
+  );
+  field.geometry.rotateX(-Math.PI / 2);
+  field.position.y = 0.3;
+  group.add(field);
+  group.add(band(h.inset - 1, h.opening, h.canopy, h.canopy + h.canopyThickness, white));
+  // Columns under the canopy's outer edge, every ~25 m round the wall.
+  const posts = new THREE.MeshLambertMaterial({ color: '#e9ebed' });
+  const l = length / 2 - h.inset;
+  const w = width / 2 - h.inset;
+  for (const [x0, z0, x1, z1] of [
+    [-l, -w, l, -w],
+    [l, -w, l, w],
+    [l, w, -l, w],
+    [-l, w, -l, -w],
+  ] as const) {
+    const count = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 25));
+    for (let i = 1; i < count; i++) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1.2, h.canopy - h.wall, 1.2), posts);
+      post.position.set(
+        x0 + ((x1 - x0) * i) / count,
+        (h.canopy + h.wall) / 2,
+        z0 + ((z1 - z0) * i) / count,
+      );
+      group.add(post);
+    }
+  }
+  // The four masts and their cables down to the canopy.
+  const cable = new THREE.MeshLambertMaterial({ color: '#5d6166' });
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const [sx, sz] of [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ] as const) {
+    const x = sx * (length / 2 - h.mastInset);
+    const z = sz * (width / 2 - h.mastInset);
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(h.mastRadius * 0.3, h.mastRadius, h.mast, 10),
+      white,
+    );
+    mast.position.set(x, h.mast / 2, z);
+    group.add(mast);
+    const top = new THREE.Vector3(x, h.mast * 0.92, z);
+    for (let k = 0; k < h.cables; k++) {
+      // Fanned out over the canopy, along both sides from the corner.
+      const along = (k + 1) / (h.cables + 1);
+      const end = new THREE.Vector3(
+        k % 2 === 0 ? x - sx * along * (length / 2) : x,
+        h.canopy + h.canopyThickness,
+        k % 2 === 0 ? z : z - sz * along * (width / 2),
+      );
+      const span = end.clone().sub(top);
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, span.length(), 4), cable);
+      wire.position.copy(top.clone().add(end).multiplyScalar(0.5));
+      wire.quaternion.setFromUnitVectors(up, span.normalize());
+      group.add(wire);
+    }
+  }
+  group.position.set(centre.x, 0, centre.z);
+  group.rotation.y = -angle;
+  return group;
+}
+
+/**
+ * The smallest rectangle round an outline (tried every degree): its centre, the angle of its long
+ * side (radians from +x towards +z) and its sides.
+ */
+export function outlineRectangle(outline: readonly Vec2[]): {
+  readonly centre: Vec2;
+  readonly angle: number;
+  readonly length: number;
+  readonly width: number;
+} {
+  let best = { area: Infinity, centre: { x: 0, z: 0 }, angle: 0, length: 0, width: 0 };
+  for (let degree = 0; degree < 90; degree++) {
+    const a = (degree * Math.PI) / 180;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const us = outline.map((p) => p.x * c + p.z * s);
+    const vs = outline.map((p) => -p.x * s + p.z * c);
+    const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    const area = (u1 - u0) * (v1 - v0);
+    if (area >= best.area) continue;
+    const [u, v] = [(u0 + u1) / 2, (v0 + v1) / 2];
+    const long = u1 - u0 >= v1 - v0;
+    best = {
+      area,
+      centre: { x: u * c - v * s, z: u * s + v * c },
+      angle: long ? a : a + Math.PI / 2,
+      length: Math.max(u1 - u0, v1 - v0),
+      width: Math.min(u1 - u0, v1 - v0),
+    };
+  }
+  return best;
 }

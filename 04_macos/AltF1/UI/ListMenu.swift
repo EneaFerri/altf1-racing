@@ -13,7 +13,8 @@ struct ListMenuItem<Value: Hashable>: Identifiable {
 
 /// Every list menu of the app (mode, track, …), as on the web (`view/menu/ListMenu.ts`): pick a
 /// row with the mouse, or W/S (↑/↓) + Enter; Esc goes back where there is a `back`. Liquid Glass
-/// rows over the backdrop; the selected one tinted in the game's red.
+/// rows over the backdrop; the selected one tinted in the game's red. More than `visibleRows` rows
+/// scroll inside a window of a standard size, following the selection.
 struct ListMenu<Value: Hashable>: View {
     let label: String
     let items: [ListMenuItem<Value>]
@@ -26,7 +27,14 @@ struct ListMenu<Value: Hashable>: View {
     let choose: (Value) -> Void
 
     @State private var selected: Int?
+    /// One row's height, measured: it sizes the scrolling list's window.
+    @State private var rowHeight: CGFloat = 49
     @Namespace private var glass
+
+    /// A longer list scrolls inside a window of this many rows (and half the next one, to show
+    /// there is more): the card keeps a standard size however many circuits there are.
+    private static var visibleRows: Int { 6 }
+    private static var spacing: CGFloat { 10 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -34,16 +42,18 @@ struct ListMenu<Value: Hashable>: View {
 
             if let content { content }
 
-            GlassEffectContainer(spacing: 10) {
-                VStack(spacing: 10) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        row(item, selected: index == current)
-                            .onHover { inside in
-                                if inside && !item.disabled { selected = index }
-                            }
-                            .onTapGesture { confirm(index) }
-                    }
+            if items.count > Self.visibleRows {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) { rows }
+                        .frame(height: CGFloat(Self.visibleRows) * (rowHeight + Self.spacing) + rowHeight / 2)
+                        .scrollEdgeEffectStyle(.soft, for: .vertical)
+                        .onChange(of: current) { _, index in
+                            guard let index else { return }
+                            withAnimation(.smooth(duration: 0.2)) { proxy.scrollTo(items[index].id) }
+                        }
                 }
+            } else {
+                rows
             }
 
             Text(hint)
@@ -57,6 +67,21 @@ struct ListMenu<Value: Hashable>: View {
         .onKeyDown(handleKey)
         .onChange(of: current, initial: true) {
             if let onSelect, let current { onSelect(items[current].value) }
+        }
+    }
+
+    private var rows: some View {
+        GlassEffectContainer(spacing: Self.spacing) {
+            VStack(spacing: Self.spacing) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    row(item, selected: index == current)
+                        .onHover { inside in
+                            if inside && !item.disabled { selected = index }
+                        }
+                        .onTapGesture { confirm(index) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 }
+                }
+            }
         }
     }
 

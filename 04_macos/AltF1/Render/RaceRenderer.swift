@@ -140,7 +140,7 @@ final class RaceRenderer {
             session.track, assets.materials, wallStyles: scenery?.wallStyles,
             groundPlane: !(scenery?.hasGround ?? false), runoff: scenery?.runoff, runoffPaint: scenery?.runoffPaint,
             runoffPaintAtKerbs: scenery?.runoffPaintAtKerbs, runoffPaintAcross: scenery?.runoffPaintAcross,
-            kerbs: scenery?.kerbs ?? [])
+            kerbs: scenery?.kerbs ?? [], flatLand: scenery?.flatLand ?? false)
         {
             anchor.addChild(track)
             // The grass to the horizon casts no shadow: the sun's shadows fit what casts them, and

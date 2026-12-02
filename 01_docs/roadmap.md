@@ -366,7 +366,26 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   strong close in) and widening behind the leader (`rangeTime`, `spread`); web, server and Mac
   (parity fixtures regenerated; [physics.md](physics.md#slipstream)). Awaiting the owner's test.
 
-After 2.4j: more circuits whenever the owner wants one.
+- 2.4k **Miami** (owner 2026-12-02: "as realistic as possible; you must brake hard where reality
+  brakes hard", the SVG and three photos) — the 2025 pole (Verstappen 1:26.204); flat; OSM's own
+  ways (`osmWays`); widths 12–15 m (estimated) × 1.2; run-off 6 m narrowing inside the tight
+  corners, gravel outside the slow ones; the slow corners at the real speeds (`sharpCorners`: turns
+  1, 7–8, 11, 12, 16, 17; the Hard bot 81–148 km/h in them, from up to 288); scale 0.9698, Hard bot
+  86.18 s, every level clean, every sector within 5%; never braking +4.0 s. Pit lane on the right,
+  from turn 18 to the inside of turn 2. Web: the run-off painted turquoise with palm shadows, red
+  and white kerbs, concrete walls, palms, the Hard Rock Stadium (canopy, four masts: `stadium`, a new
+  opt-in option), the marina's yachts inside turns 7–8 (`extra`, a new opt-in option), five
+  grandstands, the campus; Mac (X.5j): the same, PBR, lifelike palms. In every mode, web and Mac
+  ([circuits.md](circuits.md#miami-layoutsmiamits-step-24k)). Awaiting the owner's review.
+  - k.2 Owner (2026-12-02: "make the Mac much more real: palms, the marina; the small rise at the
+    chicane, over the bridge as in reality"): the chicane on its crest, 3.35 m over the access ramp
+    (`crest`, a new opt-in option of the tool; every platform: the web draws a bank); Mac: the
+    bridge with the road under it, royal and date palms all round, the marina as the photo (sand,
+    boardwalk, luxury yachts, the yacht club, marquees). Awaiting the owner's review.
+- The Mac's list menus (owner, 2026-12-02: the circuit menu grew with the circuits): a standard
+  size, past 6 rows the list scrolls inside it, following the selection (`ListMenu.swift`).
+
+After 2.4k: more circuits whenever the owner wants one.
 
 ### 2.5 — Lap records
 

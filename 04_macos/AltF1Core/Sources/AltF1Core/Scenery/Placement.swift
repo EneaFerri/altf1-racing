@@ -280,6 +280,12 @@ public struct Mooring: Sendable {
     public var bow: Vec2
     public var length: Double
 
+    public init(at: Vec2, bow: Vec2, length: Double) {
+        self.at = at
+        self.bow = bow
+        self.length = length
+    }
+
     /// Beam per length.
     public static let beam = 0.22
 

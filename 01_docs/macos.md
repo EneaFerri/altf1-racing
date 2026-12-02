@@ -12,7 +12,7 @@ is). Why and the owner's choices: [decisions.md](decisions.md) (2026-11-22). Ste
                          Security off, for the server's plain ws:// (X.7)
   AltF1/                 the app target (SwiftUI + RealityKit)
     App/                 `AltF1App` (@main, window), `StartView` (the start menus' flow → the race)
-    UI/                  `ListMenu` (every list menu, Liquid Glass; `MenuHeader`), `MenuBackdrop`
+    UI/                  `ListMenu` (every list menu, Liquid Glass, a standard size: past 6 rows it scrolls; `MenuHeader`), `MenuBackdrop`
     UI/Online/           `NicknameView` (server address + nickname), `RecordTableView` (lap
                          records)
     UI/HUD/              `TimingHud` + `TimingStrip` (lap, time, sector bars or the GP's sector
@@ -322,6 +322,26 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   `createSilverstoneWing`; `landmarks: .silverstone`): garages, glass floors (the towers' curtain
   wall), the wing-shaped roof (dark metal on top, white soffit, red edge and trusses) sweeping up to
   the media tower's dark chequered panels (`SceneryTextures.wingChequer`).
+
+- **Miami** (X.5j, 2026-12-02; owner: "as realistic as possible", three photos): `CircuitLook`
+  "miami": the grass, lifelike palms (`Trees.datePalms`, 700 in the open), red and white kerbs,
+  concrete walls (`.concrete`), the run-off painted turquoise all round with palm shadows on it
+  (`SceneryTextures.miamiRunoff`, `runoffPaint: .miami`); **the Hard Rock Stadium**
+  (`MiamiScenery.swift`, the web's `createHardRockStadium`; `landmarks: .miami` draws the stadiums
+  with it instead of Mexico City's bowls): its outer wall, aqua seats in tiers, the field, the white
+  canopy on columns, four masts and their cables; **the marina** inside turns 7–8 (the web's
+  `marina`), no tree there.
+  k.2 (owner, 2026-12-02: "make the Mac app much more real", the aerial photo of the marina, a
+  photo of the chicane): **palms** all round (`Trees.miami`: three in five a royal palm, Florida's,
+  `Trees.addRoyalPalm`: a tall smooth pale trunk, a green crownshaft, arching fronds; the others
+  date palms; 1400 in the open and a line of them behind the walls all round); **the marina** as
+  the photo: the dry dock's floor painted as a sandy beach, a wooden boardwalk round it, **luxury
+  yachts** (`addLuxuryYacht`: a hull rising to the bow with a dark band of windows, a swim
+  platform, the saloon's raked windscreen and tinted windows, an upper deck on the bigger ones, a
+  radar arch; `Mooring` gained a public init), the yacht club's two glass floors under a blue roof,
+  a dark grey marquee and white pagoda tents where the hairpin leaves room; **the chicane's
+  bridge** over the access road (`addMiamiBridge`, `CircuitLook.flatLand`:
+  [elevation.md](elevation.md#miamis-chicane-24k)).
 
 ## Online (X.7)
 

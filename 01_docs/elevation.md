@@ -237,6 +237,31 @@ land is as before. Heights aligned by the median gap to the land: OpenF1 + 36.0 
 | Under the land          | 180 m from 855 m, Azadliq Avenue                | SRTM's roofs beside the avenue |
 | Land for the client     | 253 × 188 heights, 12.5 m apart (`bakuLand.ts`) |                                |
 
+## Miami's chicane (2.4k)
+
+Miami is flat (OpenF1's z: ±0.7 m round the lap) but for its turn 14–15 chicane: the track climbs
+11 ft (3.35 m, [Autosport](https://www.autosport.com/f1/news/why-miamis-necessary-evil-f1-chicane-wont-be-a-2023-easy-fix/10304178/))
+to cross the southbound access ramp of the Florida Turnpike on a bridge, a blind crest, then dips
+under the Turnpike's two overpasses onto the back straight. The pole lap's z shows it: +3 m at
+3450–3460 m, a plateau to 3550 m, level again at 3600 m (and −0.5 m under the overpasses).
+
+`CircuitConfig.crest` (a new opt-in option of the tool, `crestHeights` in `elevation.ts`): over
+its stretch (3340–3610 m) the profile's heights above their level at its start, never under it,
+0 everywhere else, smoothed (two passes of a 5-station mean), then scaled so the highest is the
+published 3.35 m. No land: the ground stays flat at 0 (the dip under the overpasses is left out,
+it would put the road under the ground). The track is `elevated` (the slope force acts there, at
+most ~5%); the Hard bot laps as before (86.18 s); tests: the crest at the chicane, 3.35 m high,
+flat elsewhere, never steeper than 8% (`layouts/index.test.ts`).
+
+- **Web**: no land of its own, so the ground follows the road's heights (`trackGroundHeight`): the
+  crest is a small bank.
+- **Mac**: `CircuitLook.flatLand`: the ground plane stays at 0 (an elevated track's goes under
+  its lowest point) and the run-off keeps its paint all round; **the bridge**
+  (`MiamiScenery.addMiamiBridge`): the raised stretch walled in concrete down to the ground on
+  both sides behind its barriers, open where the access road passes under the crest (the deck's
+  girders and underside, an abutment at either end of the opening), and the road, two lanes with
+  their lines, square across under it as far as the other stretches allow.
+
 ## Spa-Francorchamps (2.4i)
 
 The fourth elevated circuit, on **EU-DEM 25 m** (Europe) as Monaco. Heights aligned by the median

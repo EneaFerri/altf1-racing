@@ -51,6 +51,15 @@ nonisolated struct SceneryParts: Sendable {
         /// Silverstone's Wing (`SilverstoneScenery`): its glass floors, cladding, the roof's top and
         /// soffit, the red trusses and edge, the media tower's chequered panels.
         case wingGlass, wingCladding, wingRoof, wingSoffit, wingRed, wingTower
+        /// Miami's Hard Rock Stadium (`MiamiScenery`): its pale outer wall, aqua seats, turf, the
+        /// white canopy, its masts and their cables.
+        case hardRockWall, hardRockSeats, hardRockField, hardRockCanopy, hardRockMast, hardRockCable
+        /// Miami's bridge at the chicane: the access road's white lines under it; its royal palms'
+        /// pale trunks and green crownshafts.
+        case roadLine, royalTrunk, crownshaft
+        /// Miami's marina: its sandy floor, the yacht club's walls and blue roof, the marquees'
+        /// dark and white canvas.
+        case marinaSand, clubWall, clubRoof, tentDark, tentWhite
     }
 
     var meshes: [Part: MeshBuilder] = [:]
@@ -112,7 +121,18 @@ nonisolated enum SceneryGeometry {
         var keepClear: [Circle] = []
         addStands(&parts, track, scenery, look, ground, &keepClear)
         addPit(&parts, track, scenery, look, ground, &keepClear)
-        if let stadiums = scenery.stadiums { addStadiums(&parts, track, stadiums, &keepClear) }
+        if let stadiums = scenery.stadiums {
+            if case .miami = look.landmarks {
+                for outline in stadiums { addHardRockStadium(&parts, open(outline)) }
+            } else {
+                addStadiums(&parts, track, stadiums, &keepClear)
+            }
+        }
+        var marina: [Vec2] = []
+        if case .miami = look.landmarks {
+            marina = addMiamiMarina(&parts, track)
+            addMiamiBridge(&parts, track)
+        }
         var town = scenery.city ?? []
         if let pitLane {
             let clear = BakuPit.clearance(pitLane)
@@ -150,7 +170,8 @@ nonisolated enum SceneryGeometry {
         if let tunnel = scenery.tunnel { addTunnel(&parts, track, tunnel) }
         if look.hills { addHills(&parts, track, sea) }
         if case .mexico = look.landmarks { addValleyOfMexico(&parts, track, north: scenery.surroundings?.north ?? Vec2(0, -1)) }
-        addTrees(&parts, track, scenery, city + lakes.map { TownBuilding(points: $0, height: 0, base: 0) }, look, ground, keepClear)
+        let covered = (lakes + (marina.isEmpty ? [] : [marina])).map { TownBuilding(points: $0, height: 0, base: 0) }
+        addTrees(&parts, track, scenery, city + covered, look, ground, keepClear)
         return Result(parts: parts, ground: grid)
     }
 
@@ -731,6 +752,8 @@ nonisolated enum SceneryGeometry {
                 addMexicoTree(&parts, base, &random, palms: i >= inWoods)
             case .datePalms:
                 addRealPalm(&parts, base, &random)
+            case .miami:
+                addMiamiPalm(&parts, base, &random)
             case .ardennes:
                 addArdennesTree(&parts, base, &random, close: false)
             case .english:
@@ -743,6 +766,15 @@ nonisolated enum SceneryGeometry {
             var wallRandom = SceneryRandom(17)
             for spot in behind {
                 addArdennesTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, close: true)
+            }
+            return
+        }
+        if case .miami = look.trees {
+            // A line of palms behind the walls all round, wherever the ground is free.
+            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
+            var wallRandom = SceneryRandom(17)
+            for spot in behind {
+                addMiamiPalm(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom)
             }
             return
         }

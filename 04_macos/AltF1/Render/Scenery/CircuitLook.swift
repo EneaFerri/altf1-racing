@@ -27,8 +27,10 @@ struct CircuitLook: Sendable {
     /// `ardennes`: Spa's forest of Norway spruces, a line of them behind the walls with their
     /// branches and a few broadleaf trees among them (`SceneryGeometry.addArdennesTree`);
     /// `english`: the English countryside's broadleaf trees, lifelike: plane trees for its oaks and
-    /// sycamores, and ashes (Silverstone: `SceneryGeometry.addEnglishTree`).
-    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms, ardennes, english }
+    /// sycamores, and ashes (Silverstone: `SceneryGeometry.addEnglishTree`); `miami`: Florida's
+    /// palms, lifelike: tall royal palms and date palms, in the open and in a line behind the walls
+    /// all round (`SceneryGeometry.addMiamiPalm`).
+    enum Trees: Sendable { case pines, broadleaf, real, mexico, datePalms, ardennes, english, miami }
 
     var ground: GroundKind
     var trees: Trees
@@ -59,7 +61,8 @@ struct CircuitLook: Sendable {
     /// A run-off painted on its ground, drawn as its own strip beside the road: Lusail's (maroon, an
     /// orange line, Sadu diamonds; `SceneryTextures.lusailRunoff`), all round its flat lap; Spa's
     /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) and Silverstone's (a striped teal strip
-    /// and a blue band; `SceneryTextures.silverstoneRunoff`) by the kerbs only (`runoffPaintAtKerbs`).
+    /// and a blue band; `SceneryTextures.silverstoneRunoff`) by the kerbs only (`runoffPaintAtKerbs`);
+    /// Miami's (turquoise, palm shadows painted on it; `SceneryTextures.miamiRunoff`) all round.
     var runoffPaint: RunoffPaint? = nil
     /// The paint only within this many metres along the lap of a kerb (Spa's corners), the grass on
     /// the rest of the run-off; nil: all round (Lusail's). The web's `TrackTheme.runoff.atKerbs`.
@@ -77,13 +80,16 @@ struct CircuitLook: Sendable {
     /// The camera's far plane when not `defaultFarPlane` (m): Jeddah's, so that its landmarks 10–13
     /// km away stand on the horizon beyond the track's ends (`SceneryGeometry.horizon`).
     var farPlane: Float? = nil
+    /// A flat circuit with one rise and no land of its own (Miami's chicane on its bridge): the
+    /// ground plane stays at 0 (not under the lowest point) and the run-off keeps its paint all round.
+    var flatLand: Bool = false
 
     /// The camera's far plane on every other circuit (m).
     nonisolated static let defaultFarPlane: Float = 5000
 
-    enum Landmarks: Sendable { case baku, mexico, jeddah, silverstone }
+    enum Landmarks: Sendable { case baku, mexico, jeddah, silverstone, miami }
 
-    enum RunoffPaint: Sendable { case lusail, spa, silverstone }
+    enum RunoffPaint: Sendable { case lusail, spa, silverstone, miami }
 
     /// How many trees at most in the woods, in all and in each wood.
     struct Forest: Sendable {
@@ -100,7 +106,7 @@ struct CircuitLook: Sendable {
 
     /// The circuits whose scenery is done: Monaco (X.5a), Singapore (X.5b), São Paulo (X.5c), Baku
     /// (X.5d), Mexico City (X.5e), Jeddah (X.5f), Lusail (X.5g), Spa-Francorchamps (X.5h),
-    /// Silverstone (X.5i). Others are added one at a time.
+    /// Silverstone (X.5i), Miami (X.5j). Others are added one at a time.
     static func of(_ circuitId: String) -> CircuitLook? {
         switch circuitId {
         case "monaco":
@@ -203,6 +209,16 @@ struct CircuitLook: Sendable {
                 highland: nil, night: false,
                 kerbs: [KerbPaint(from: 0, to: .infinity, colors: [SIMD3(0.92, 0.92, 0.92), SIMD3(0.13, 0.15, 0.2)])],
                 landmarks: .silverstone, runoffPaint: .silverstone, runoffPaintAtKerbs: 25, runoffPaintAcross: 8)
+        case "miami":
+            // Miami round the Hard Rock Stadium (owner: "as realistic as possible", after the photos):
+            // lawns and lifelike palms (royal and date palms, a line of them behind the walls), the run-off painted turquoise all round with palm shadows on
+            // it, red and white kerbs, concrete walls (a temporary circuit in the stadium's car
+            // parks); the stadium with its white canopy, four masts and cables, the fake marina's
+            // yachts inside turns 7–8, the campus's buildings and the F1's grandstands
+            // (`MiamiScenery.swift`).
+            CircuitLook(
+                ground: .grass, trees: .miami, parkTrees: 1400, barrier: .concrete, hills: false,
+                highland: nil, night: false, flatRoofs: 1, landmarks: .miami, runoffPaint: .miami, flatLand: true)
         default:
             nil
         }

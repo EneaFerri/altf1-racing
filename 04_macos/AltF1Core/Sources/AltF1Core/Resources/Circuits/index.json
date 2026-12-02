@@ -70,5 +70,11 @@
     "name": "Silverstone",
     "elevated": false,
     "length": 5323.7
+  },
+  {
+    "id": "miami",
+    "name": "Miami",
+    "elevated": false,
+    "length": 5262
   }
 ]
