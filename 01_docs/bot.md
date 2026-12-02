@@ -213,5 +213,5 @@ Plan (owner, 2026-11-19; roadmap section S): single player's Grand Prix against 
   Medium unless the player is at Mercedes, Ferrari or Red Bull.
 - **Colours** (`TEAM_LIVERIES`, `view/pixelTexture.ts`): the body colour with the team's stripe
   colour (`Livery.accent`): Mercedes silver and teal, Ferrari red and yellow, Red Bull dark blue and
-  red, McLaren papaya and black, Polimi blue and white with its sponsor "OF" in pixel letters under
-  the stripe (`Livery.sponsor`, `sponsorPixels`).
+  red, McLaren papaya and black, Polimi blue and white. The second colour is the nose tip and a
+  front-wing flap, as on the Mac (G.2; the pixel livery's sponsor letters went with it).

@@ -96,7 +96,7 @@ frame (`DriveSession.advance` → interpolated `CarPose` → car, camera, sun).
   the field of view widens with speed. First person is a **real onboard shot** (owner, 2026-11-22,
   after a TV onboard): low, just behind and above the helmet (0.12 m behind the centre, 1.17 m up,
   72° FOV, near plane 3 cm), looking through the halo at the whole car: both front tyres, mirrors,
-  the steering wheel, the helmet's top. The web's view is higher and wider (it has no cockpit).
+  the steering wheel, the helmet's top. The web's is the same since G.2.
 
 Elevated circuits (Monaco, São Paulo) drive on their heights; their land comes with the scenery
 (X.5), so until then the ground is a flat plane below the lowest road.

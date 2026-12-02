@@ -22,8 +22,22 @@ export interface QualitySettings {
 }
 
 export const QUALITY_SETTINGS: Readonly<Record<GraphicsQuality, QualitySettings>> = {
-  high: { pixelRatio: 'device', antialias: true, anisotropy: 8, textureScale: 1, maxFps: null, carDetail: 1 },
-  balanced: { pixelRatio: 1, antialias: false, anisotropy: 2, textureScale: 0.5, maxFps: 60, carDetail: 0.5 },
+  high: {
+    pixelRatio: 'device',
+    antialias: true,
+    anisotropy: 8,
+    textureScale: 1,
+    maxFps: null,
+    carDetail: 1,
+  },
+  balanced: {
+    pixelRatio: 1,
+    antialias: false,
+    anisotropy: 2,
+    textureScale: 0.5,
+    maxFps: 60,
+    carDetail: 0.5,
+  },
 };
 
 export const QUALITY_NAMES: Readonly<Record<GraphicsQuality, string>> = {

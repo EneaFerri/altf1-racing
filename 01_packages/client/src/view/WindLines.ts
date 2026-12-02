@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-/** Distance of the streaks' plane in front of the eye (m); beyond the near plane, before the cockpit. */
+/** Distance of the streaks' plane in front of the eye (m); just beyond the near plane. */
 const DEPTH = 0.45;
-/** Drawn after the world and without depth test, but under the cockpit overlay (CockpitView: 1000). */
+/** Drawn after the world and without depth test: over everything, the car too. */
 const RENDER_ORDER = 900;
 const COUNT = 14;
 /** Opacity of a streak at 100% slipstream: clearly visible, still see-through. */
@@ -30,7 +30,7 @@ export function windLineOpacity(factor: number): number {
 
 /**
  * Light wind streaks around the edges of the screen while the followed car is in a slipstream.
- * Attached to the camera and laid out in screen units like CockpitView, so they look the same in
+ * Attached to the camera and laid out in screen units, so they look the same in
  * the chase and first-person views; their strength follows the same factor as the HUD's SLIP %.
  */
 export class WindLines {

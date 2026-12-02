@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { CarPose } from '../CarView';
-import { CockpitView } from '../CockpitView';
 import { WindLines } from '../WindLines';
 import { ChaseCamera } from './ChaseCamera';
 import { FirstPersonCamera } from './FirstPersonCamera';
@@ -8,7 +7,7 @@ import type { CameraParams } from './params';
 
 export type CameraMode = 'chase' | 'pov';
 
-/** Near plane (m): close enough for the cockpit drawn half a metre in front of the eye. */
+/** Near plane (m): the driver's helmet, just ahead of and under the eye, never clipped. */
 const NEAR = 0.1;
 const FAR = 300;
 
@@ -24,8 +23,8 @@ export function viewYawOffset(lookBack: boolean): number {
 
 /**
  * The one scene camera, driven by the chase or the first-person camera (toggle with V); either
- * one looks behind the car while `lookBack` is set (Z held). Carries the screen overlays: the
- * cockpit (first person) and the slipstream wind lines (both views).
+ * one looks behind the car while `lookBack` is set (Z held). In first person the car itself is the
+ * cockpit (CarView: the halo, the steering wheel). Carries the slipstream's wind lines.
  */
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
@@ -36,7 +35,6 @@ export class CameraRig {
   private fov: number | null = null;
   private readonly chase: ChaseCamera;
   private readonly firstPerson: FirstPersonCamera;
-  private readonly cockpit = new CockpitView();
   private readonly wind = new WindLines();
 
   constructor(private readonly params: CameraParams) {
@@ -48,7 +46,7 @@ export class CameraRig {
     );
     this.chase = new ChaseCamera(this.camera, params);
     this.firstPerson = new FirstPersonCamera(this.camera, params);
-    this.camera.add(this.cockpit.object, this.wind.object);
+    this.camera.add(this.wind.object);
   }
 
   get mode(): CameraMode {
@@ -81,11 +79,8 @@ export class CameraRig {
     }
 
     const yawOffset = viewYawOffset(this.lookBack);
-    // Looking back from the cockpit, the wheel would hang in front of the rear view.
-    this.cockpit.object.visible = pov && !this.lookBack;
     if (pov) {
       this.firstPerson.update(pose, yawOffset);
-      this.cockpit.update(pose.steer, this.camera);
     } else {
       this.chase.update(pose, frameSeconds, yawOffset);
     }

@@ -807,3 +807,16 @@
   them all), once per page; a worker is not worth its complexity at that cost.
 - Balanced draws at one pixel per CSS pixel without antialiasing, half-size textures and at most
   60 frames a second: the frames' cost, not the simulation, is what lags on a weak machine.
+
+## 2026-12-01 — The web's car and onboard view as the Mac's (G.2)
+
+- The car is the Mac's `CarEntity` ported part for part (the same stations and sizes), so both apps
+  show the same car. Built from code, not a model file: no assets, any detail.
+- Each car is a few merged meshes, one per finish (gloss paint and carbon in Phong for the shine,
+  matte, lit displays, lamps, the tyres' band), the parts' colours baked into the vertices; the
+  geometry is made once per livery and shared, so 20 cars cost little. Balanced halves the curves'
+  segments.
+- First person is the Mac's onboard view, the eye behind the helmet: the car itself is the
+  cockpit. The screen-space cockpit overlay and the first-person hiding of the body are gone; the
+  view is narrower (72° from 100°) and lower, as the owner approved on the Mac.
+- The safety car keeps its look (owner: the car only).

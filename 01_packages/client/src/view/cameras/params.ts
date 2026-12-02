@@ -42,10 +42,11 @@ export const CAMERA_PARAMS: CameraParams = {
   yawStiffness: 5,
   fov: 70,
 
-  eyeAhead: -1.1,
-  eyeHeight: 2,
-  pitch: -0.07,
-  povFov: 100,
+  // Behind the driver's helmet, looking through the halo (the macOS app's onboard view).
+  eyeAhead: -0.12,
+  eyeHeight: 1.17,
+  pitch: -0.09,
+  povFov: 72,
 
   fovSpeedGain: 25,
   fovSpeedRef: 71,

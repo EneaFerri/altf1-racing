@@ -154,7 +154,6 @@ export class SafetyCarView {
   }
 
   /** The same calls as a CarView (SceneView treats every car alike); the safety car ignores them. */
-  setFirstPerson(_firstPerson: boolean): void {}
   setRearLights(_on: boolean): void {}
   setWetTyres(_wet: boolean): void {}
 

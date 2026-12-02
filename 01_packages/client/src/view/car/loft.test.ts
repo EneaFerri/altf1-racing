@@ -46,14 +46,18 @@ describe('loft', () => {
     const ring = (i: number): number[] =>
       Array.from({ length: around }, (_, j) => mesh.positions[(i * around + j) * 3]!);
     expect(mesh.positions[2]).toBe(-1);
-    expect(mesh.positions[(rows * around) * 3 + 2]).toBe(1);
+    expect(mesh.positions[rows * around * 3 + 2]).toBe(1);
     const middle = ring(rows / 2);
     expect(Math.max(...middle) - Math.min(...middle)).toBeCloseTo(1, 5);
   });
 
   it('has unit normals pointing outwards', () => {
     for (let v = 0; v < mesh.positions.length / 3; v++) {
-      const [nx, ny, nz] = [mesh.normals[v * 3]!, mesh.normals[v * 3 + 1]!, mesh.normals[v * 3 + 2]!];
+      const [nx, ny, nz] = [
+        mesh.normals[v * 3]!,
+        mesh.normals[v * 3 + 1]!,
+        mesh.normals[v * 3 + 2]!,
+      ];
       expect(Math.hypot(nx, ny, nz)).toBeCloseTo(1, 5);
     }
     // The middle ring's widest point (θ = 0, +x) faces +x.

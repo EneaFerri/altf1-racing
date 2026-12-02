@@ -107,9 +107,9 @@ Client only, purely cosmetic; drawn only for cars that have damage (so only in a
 - **On the car** (`CarView`, from `damageLook` in `view/carDamageLook.ts`, pure and tested):
   - front wing in two halves hinged at the nose: each hangs down with the damage (up to ~9°, to
     the road), most on the side whose front tyre is more damaged (where the hit was); from 80%
-    that half breaks off, at 100% both do. Seen in first person too (it is part of the tip);
-  - rear wing's main plane tilts trailing edge down (up to ~29°) and breaks off from 80% (the
-    endplates and post stay);
+    that half breaks off, at 100% both do. Seen in first person too, past the nose;
+  - rear wing (planes, endplates, DRS pod, round its axle) tilts trailing edge down (up to ~29°)
+    and breaks off from 80% (the pylon and the beam wing stay);
   - tyres stay round up to 50% damage, then flatten (drawn up to 35% lower, onto the road).
 - `CarPose.damage` carries it from the state (`SceneView`); a car redraws its damage only when
   it changes. Single player's time trial ghost never has any.

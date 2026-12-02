@@ -773,8 +773,13 @@ circuit at a time"); no lighting and no tree changes (owner). A stop for review 
   with normal maps: asphalt, gravel, kerbs, armco, tyre walls, concrete, catch fences, start line,
   grass, sand, paving, the painted run-offs ([themes.md](themes.md#surfaces)); the wood fence wall
   style (unused) removed.
-- G.2 the car and the safety car (the Mac's lofted car) · G.3 scenery (no trees) · G.4 rain ·
-  G.5 glass menus and HUD.
+- G.2 ✅ (awaiting the owner's review) **The car and the onboard view** (owner: the car only, the
+  safety car stays) — the Mac's lofted car ported (`view/car/`: `loft.ts`, `carModel.ts`): nose,
+  sidepods, floor, multi-element wings, beam wing, diffuser, suspension, halo, mirrors, the driver,
+  18-inch wheels with the compound's band; merged by finish (~25 draw calls a car, shared per
+  livery), fewer segments on Balanced. First person as the Mac's: behind the helmet, through the
+  halo, the steering wheel turning (`CockpitView` removed). The pixel livery textures removed.
+- G.3 scenery (no trees) · G.4 rain · G.5 glass menus and HUD.
 
 ## Later
 

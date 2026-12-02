@@ -309,7 +309,6 @@ export class SceneView {
       view.update(pose, frameSeconds);
       if (car.id === this.followId) {
         this.cameraRig.update(pose, frameSeconds, car.slipstream);
-        view.setFirstPerson(this.cameraRig.mode === 'pov');
       }
     }
     this.renderGhost(frameSeconds);

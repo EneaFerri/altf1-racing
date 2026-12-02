@@ -131,6 +131,11 @@ class Parts {
     matrix?: THREE.Matrix4,
   ): this {
     geometry.deleteAttribute('uv');
+    // Merged only with others alike: every part indexed (RoundedBoxGeometry comes without).
+    if (!geometry.index) {
+      const count = geometry.getAttribute('position').count;
+      geometry.setIndex(Array.from({ length: count }, (_, i) => i));
+    }
     if (matrix) geometry.applyMatrix4(matrix);
     geometry.translate(-this.origin[0], -this.origin[1], -this.origin[2]);
     this.pieces.push({ geometry, finish, tint });
@@ -442,7 +447,11 @@ function addHalo(parts: Parts): void {
   // Round the hoop: θ = 0 ahead, ±125° at the mounts; it rises towards the front.
   const point = (degrees: number): Vec3 => {
     const theta = (degrees * Math.PI) / 180;
-    return [0.36 * Math.sin(theta), 0.86 + 0.14 * Math.cos(theta * 0.75), -0.3 - 0.4 * Math.cos(theta)];
+    return [
+      0.36 * Math.sin(theta),
+      0.86 + 0.14 * Math.cos(theta * 0.75),
+      -0.3 - 0.4 * Math.cos(theta),
+    ];
   };
   const { titanium } = fixed;
   const steps = parts.n(20);

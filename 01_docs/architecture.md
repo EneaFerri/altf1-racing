@@ -44,20 +44,17 @@ between them, so motion is smooth at any refresh rate even though the Model tick
 - **Look back** (Z held): `SinglePlayerGame` sets `CameraRig.lookBack` every frame from the held key, and
   either camera turns its view by π (`viewYawOffset`): the chase camera moves in front of the car
   and looks back at it (its smoothed yaw keeps running, so release brings the normal view back with
-  no swing), the first-person eye looks backwards from the same spot and hides the cockpit overlay.
+  no swing), the first-person eye looks backwards from the same spot, over the airbox and the rear wing.
   The flip is instant both ways; the speed FOV is unchanged.
-- **Cockpit** (`CockpitView`): in first person the own car's body is hidden (the eye is inside it)
-  except its **nose and front wing**, and a slim front tub (first person only) links them down to the
-  steering wheel (`CarView.setFirstPerson`). These are real world geometry with
-  normal depth, so they show where the car points and how far lines, kerbs, walls and other cars really
-  are. On top of that, a small steering wheel (turns with the smoothed steer) and two thin cockpit sides
-  are drawn as an overlay.
-  They are attached to the camera and laid out in screen units (1 = half the screen height), so they
-  always cover the same small strip: the wheel stays in the bottom ~12% (centre), the sides in the
-  bottom corners. They are drawn last without depth test, so a wall can never cut through them.
+- **Onboard view** (G.2, as the macOS app's): first person is the car itself, no overlay. The eye
+  sits just behind and above the driver's helmet (`eyeAhead` −0.12 m, `eyeHeight` 1.17 m, pitch
+  −0.09 rad, `povFov` 72°), looking through the halo at the steering wheel (turned with the smoothed
+  steer, `CarView`), the driver's arms, the front tyres, the mirrors and the nose. All real
+  geometry with normal depth, so it shows where the car points and how far lines, kerbs, walls and
+  other cars really are; the same car the chase camera sees, nothing hidden or swapped.
 - **Wind lines** (`WindLines`): while the followed car is in a slipstream, ~14 thin white streaks
   flow outward along the sides of the screen (never across the car or the HUD). Attached to the
-  camera in screen units like the cockpit, same in both views, hidden while looking back. Opacity is
+  camera in screen units, same in both views, hidden while looking back. Opacity is
   `windLineOpacity(car.slipstream)` (max 0.5) and the streaks get a bit longer with it, so they grow
   in step with the HUD's SLIP %. Model: [physics.md](physics.md#slipstream).
 - `TrackView` builds asphalt, kerbs, high kerbs, gravel, walls, the start line and the sector
@@ -91,6 +88,7 @@ race starts:
 | Surface textures      | full size (256–1024 px)  | half                                              |
 | Anisotropic filtering | 8×                       | 2×                                                |
 | Frames                | the display's rate       | at most 60 (`GameLoop.start(maxFps)`, `frameDue`) |
+| Car curves            | full (`carDetail` 1)     | half the segments (`carDetail` 0.5)               |
 
 The simulation's ticks never depend on it. The surfaces are drawn once per page (High: ~0.7 s for
 all of them on an M-series Mac; Balanced ~0.2 s).
