@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Pure like the Model: no DOM, no Web Audio (the client's backends play its samples), and
+    // ported 1:1 to Swift (04_macos/AltF1Core: AltF1Audio).
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"]
+}

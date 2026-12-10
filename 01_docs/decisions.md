@@ -820,3 +820,16 @@
   cockpit. The screen-space cockpit overlay and the first-person hiding of the body are gone; the
   view is narrower (72° from 100°) and lower, as the owner approved on the Mac.
 - The safety car keeps its look (owner: the car only).
+
+## 2026-12-09 — The sound: synthesized, our own synthesizer, shared (A)
+
+- Synthesized, not recorded (owner): no files to find, license or download, and any car or
+  engine can be tuned with numbers, like the procedural surfaces.
+- One synthesizer in plain arithmetic (`@altf1/audio`), not the platforms' nodes: Web Audio's
+  oscillators and filters and AVAudioUnit differ, so web and Mac would not sound alike. Ported to
+  Swift with parity fixtures, as the Model is.
+- A package of its own beside `shared`: the server never needs it, and it stays pure (no DOM) so
+  the port is 1:1. The cues are worked out per tick from the state and the own input, nothing new
+  in the Model or the protocol: online, the own car's sound comes from the prediction.
+- On the web it runs on the audio thread (AudioWorklet), never the page's, so it costs no frame;
+  over plain http (no secure context) the same code runs in a ScriptProcessor.

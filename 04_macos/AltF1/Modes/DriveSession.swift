@@ -21,6 +21,8 @@ final class DriveSession: RaceSession {
     @ObservationIgnored private(set) var previous: GameState
     @ObservationIgnored private(set) var current: GameState
     @ObservationIgnored let keyboard = Keyboard()
+    /// The player's car's sound.
+    @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private var loop = GameLoop()
     /// The input of the last tick (for the debug overlay).
     @ObservationIgnored private(set) var lastInput = InputCommand.neutral
@@ -118,6 +120,7 @@ final class DriveSession: RaceSession {
         }
         previous = current
         current = stepGame(current, inputs, context)
+        audio.tick(current, Self.playerId, input)
         ghost?.record(current)
         if records != nil { submitLap() }
     }

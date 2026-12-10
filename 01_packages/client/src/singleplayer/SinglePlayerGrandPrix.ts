@@ -34,6 +34,7 @@ import {
   type TrackDefinition,
   type Weather,
 } from '@altf1/shared';
+import { CarAudio } from '../audio/CarAudio';
 import { KeyboardController } from '../controller/KeyboardController';
 import { GameLoop } from '../core/GameLoop';
 import { CustomLaps } from '../race/customLaps';
@@ -86,6 +87,7 @@ export class SinglePlayerGrandPrix {
   private onResults = false;
 
   private readonly controller = new KeyboardController();
+  private readonly audio = new CarAudio(this.controller);
   private readonly view: SceneView;
   private readonly hud = new Hud();
   private readonly minimap: Minimap;
@@ -228,9 +230,11 @@ export class SinglePlayerGrandPrix {
   private tick(): void {
     const { weather, tyres } = this.room.sim;
     const inputs = this.squad.inputs(this.room.state, this.room.held, weather, tyres);
-    inputs[PLAYER_SEAT_ID] = this.controller.sample();
+    const input = this.controller.sample();
+    inputs[PLAYER_SEAT_ID] = input;
     this.prevState = this.room.state;
     this.room.step(inputs);
+    this.audio.tick(this.onResults ? null : this.room.state, PLAYER_SEAT_ID, input);
     if (this.grandPrix.afterTick()) this.update();
   }
 

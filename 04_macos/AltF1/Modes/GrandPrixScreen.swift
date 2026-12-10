@@ -46,7 +46,10 @@ struct GrandPrixScreen: View {
         }
         .animation(.smooth(duration: 0.35), value: session?.onResults)
         .task { await load() }
-        .onDisappear { session?.keyboard.stop() }
+        .onDisappear {
+            session?.keyboard.stop()
+            session?.audio.stop()
+        }
     }
 
     private func overlay(_ session: GrandPrixSession) -> some View {
@@ -95,6 +98,7 @@ struct GrandPrixScreen: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
                             .glassEffect(.regular, in: .capsule)
+                        SoundBadge(audio: session.audio)
                         Spacer()
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(session.speedKmh)")
@@ -125,6 +129,7 @@ struct GrandPrixScreen: View {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
                 case .backToMenu: exit()
+                case .toggleSound: session.audio.toggle()
                 case .confirm where session.onResults: session.nextResultsCard()
                 default: session.handle(action)
                 }

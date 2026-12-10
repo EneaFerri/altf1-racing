@@ -38,7 +38,10 @@ struct RaceScreen: View {
             }
         }
         .task { await load() }
-        .onDisappear { session?.keyboard.stop() }
+        .onDisappear {
+            session?.keyboard.stop()
+            session?.audio.stop()
+        }
     }
 
     private var loading: some View {
@@ -101,6 +104,7 @@ struct RaceScreen: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .glassEffect(.regular, in: .capsule)
+                    SoundBadge(audio: session.audio)
                     Spacer()
                     speed(session)
                 }
@@ -138,6 +142,7 @@ struct RaceScreen: View {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
                 case .cycleBot: session.cycleBot()
+                case .toggleSound: session.audio.toggle()
                 case .backToMenu: exit()
                 case .confirm, .choice, .lapsDown, .lapsUp: break  // the Grand Prix's keys
                 }

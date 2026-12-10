@@ -39,6 +39,7 @@ import {
   type TrackDefinition,
   type Weather,
 } from '@altf1/shared';
+import { CarAudio } from '../audio/CarAudio';
 import { KeyboardController } from '../controller/KeyboardController';
 import { CAMERA_PARAMS } from '../view/cameras/params';
 import { DebugOverlay } from '../view/hud/DebugOverlay';
@@ -115,6 +116,7 @@ export class SinglePlayerGame {
   private ctx: SimContext;
 
   private readonly controller = new KeyboardController();
+  private readonly audio = new CarAudio(this.controller);
   private readonly view: SceneView;
   private readonly hud = new Hud();
   private readonly minimap: Minimap;
@@ -252,6 +254,7 @@ export class SinglePlayerGame {
     }
     this.prevState = this.state;
     this.state = stepGame(this.state, inputs, this.ctx);
+    this.audio.tick(this.state, PLAYER_ID, this.lastInput);
     if (this.ghost) this.ghost.record(this.state);
     if (this.records) this.submitLap();
   }

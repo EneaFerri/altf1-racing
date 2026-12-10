@@ -99,6 +99,7 @@ struct OnlineScreen: View {
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
                             .glassEffect(.regular, in: .capsule)
+                        SoundBadge(audio: session.audio)
                         Spacer()
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(session.speedKmh)")
@@ -145,6 +146,7 @@ struct OnlineScreen: View {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
                 case .backToMenu: exit()
+                case .toggleSound: session.audio.toggle()
                 case .confirm where session.onResults: session.playAgain()
                 default: session.handle(action)
                 }

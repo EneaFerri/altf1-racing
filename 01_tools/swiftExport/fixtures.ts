@@ -11,6 +11,8 @@
  *   driving in traffic (state and memory in, input and memory out), their qualifying laps.
  * - `protocol.json`: every message of the multiplayer protocol as the web sends it (`encodeMessage`),
  *   and nicknames as `checkNickname` and `nicknameKey` see them.
+ * - `audio.json`: the own car's sound (A.2): the cues of a drive (state, input and memory in, cues
+ *   and memory out) and the synthesizer's samples for a run of cues.
  *
  * Read only. Run from the repo root:
  * `node --import ./01_tools/resolveTs.ts 01_tools/swiftExport/fixtures.ts`.
@@ -88,6 +90,15 @@ import {
   type Forecast,
   type TyreCompound,
 } from '../../01_packages/shared/src/index.ts';
+import {
+  AUDIO_PARAMS,
+  CarSynth,
+  NEW_CUE_MEMORY,
+  SILENT_CUES,
+  soundCues,
+  type CueMemory,
+  type SoundCues,
+} from '../../01_packages/audio/src/index.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, '04_macos/AltF1Core/Tests/AltF1CoreTests/Fixtures');
@@ -806,4 +817,100 @@ writeFileSync(join(OUT, 'bot-plans.json'), JSON.stringify(plans));
   const debris = [...all.values()].map((flag) => ({ flag, pieces: debrisLayout(track, flag) }));
   writeFileSync(join(OUT, 'flags.json'), JSON.stringify({ circuit: 'Monza', steps, debris }));
   console.log(`flags: ${steps.length} steps, ${debris.length} crashes`);
+}
+
+/**
+ * The own car's sound (A.2): the cues of two cars lapping Monza (a weaving one off the track and on
+ * the kerbs, a faster one running into it), then the samples the synthesizer makes of a run of cues.
+ */
+{
+  const track = buildTrack(byName('Monza'));
+  const ctx: SimContext = {
+    track,
+    carParams: CAR_PARAMS,
+    surfaceParams: SURFACE_PARAMS,
+    collisionParams: COLLISION_PARAMS,
+    slipstreamParams: SLIPSTREAM_PARAMS,
+  };
+  const styles: Record<string, Style> = {
+    a: { offset: 0, speed: 92, weave: 13 },
+    b: { offset: 0, speed: 95, weave: 2 },
+  };
+  let state = createGame(track, ['a', 'b']);
+  const memories: Record<string, CueMemory> = { a: NEW_CUE_MEMORY, b: NEW_CUE_MEMORY };
+  const cueSteps: unknown[] = [];
+  const seen = { squeal: 0, scrub: 0, grass: 0, gravel: 0, kerb: 0, impacts: 0, shifts: 0 };
+  for (let t = 0; t < 3600; t++) {
+    const inputs: Record<string, InputCommand> = {};
+    for (const car of state.cars) inputs[car.id] = driver(car, track, styles[car.id]!, t);
+    state = stepGame(state, inputs as InputMap, ctx);
+    for (const id of ['a', 'b']) {
+      const before = memories[id]!;
+      const { cues, memory } = soundCues(state, id, inputs[id]!, before, AUDIO_PARAMS);
+      memories[id] = memory;
+      const event = cues.impacts.length > 0 || memory.gear !== before.gear;
+      const sounds = cues.squeal > 0 || cues.scrub > 0 || cues.grass + cues.gravel + cues.kerb > 0;
+      if (t % 40 === 0 || event || (sounds && t % 7 === 0)) {
+        cueSteps.push({ state, id, input: inputs[id], memory: before, cues, next: memory });
+        if (cues.squeal > 0) seen.squeal++;
+        if (cues.scrub > 0) seen.scrub++;
+        if (cues.grass > 0) seen.grass++;
+        if (cues.gravel > 0) seen.gravel++;
+        if (cues.kerb > 0) seen.kerb++;
+        seen.impacts += cues.impacts.length;
+        if (memory.gear !== before.gear) seen.shifts++;
+      }
+    }
+  }
+  // A car gone (spectating): silence, the memory forgotten.
+  cueSteps.push({
+    state,
+    id: 'gone',
+    input: NEUTRAL_INPUT,
+    memory: memories.a,
+    cues: SILENT_CUES,
+    next: NEW_CUE_MEMORY,
+  });
+
+  // The synthesizer: each scene's cues set once per tick (800 samples at 48 kHz), rendered in the
+  // platforms' 128-sample blocks; every 4th sample kept.
+  const scene = (ticks: number, cues: Partial<SoundCues>, volume = 1) => ({ ticks, volume, cues });
+  const quiet: SoundCues = { ...SILENT_CUES, running: true, rpm: 4000 };
+  const scenes = [
+    scene(4, quiet),
+    scene(8, { ...quiet, rpm: 11_500, load: 1 }),
+    scene(6, { ...quiet, rpm: 9_000, load: 0 }),
+    scene(5, { ...quiet, rpm: 8_000, squeal: 1, scrub: 0.4, speed: 60 }),
+    scene(4, { ...quiet, rpm: 10_000, load: 1, scrub: 1, kerb: 0.8, speed: 55 }),
+    scene(4, { ...quiet, rpm: 7_000, load: 0.5, grass: 0.6, gravel: 0.4, speed: 35 }),
+    scene(1, {
+      ...quiet,
+      impacts: [
+        { level: 0.9, wall: true },
+        { level: 0.4, wall: false },
+      ],
+    }),
+    scene(5, quiet),
+    scene(4, SILENT_CUES, 0),
+  ];
+  const synth = new CarSynth(48_000);
+  const block = new Float32Array(128);
+  const samples: number[] = [];
+  let left = 0;
+  let index = 0;
+  for (const { ticks, volume, cues } of scenes) {
+    synth.setVolume(volume);
+    for (let t = 0; t < ticks; t++) {
+      synth.set({ ...SILENT_CUES, ...cues, impacts: t === 0 ? (cues.impacts ?? []) : [] });
+      for (left += 800; left >= 128; left -= 128) {
+        synth.render(block);
+        for (const x of block) if (index++ % 4 === 0) samples.push(x);
+      }
+    }
+  }
+  writeFileSync(
+    join(OUT, 'audio.json'),
+    JSON.stringify({ circuit: 'Monza', cues: cueSteps, sampleRate: 48_000, scenes, samples }),
+  );
+  console.log(`audio: ${cueSteps.length} cue steps`, seen, `${samples.length} samples`);
 }

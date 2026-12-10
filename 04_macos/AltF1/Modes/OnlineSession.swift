@@ -19,6 +19,8 @@ final class OnlineSession: RaceSession {
     let mode: OnlineMode
     let track: Track
     @ObservationIgnored let keyboard = Keyboard()
+    /// The player's car's sound, from the predicted world.
+    @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let lobby: Lobby
     @ObservationIgnored private let predictor: Predictor
     @ObservationIgnored private var loop = GameLoop()
@@ -166,6 +168,7 @@ final class OnlineSession: RaceSession {
         }
         lobby.send(.input(seq: nextSeq, input: lastInput))
         predictor.step(nextSeq, lastInput)
+        audio.tick(predictor.current, playerId, lastInput)
         nextSeq += 1
     }
 
@@ -259,6 +262,7 @@ final class OnlineSession: RaceSession {
     /// Leaving the race: the lobby stops forwarding to it.
     func stop() {
         keyboard.stop()
+        audio.stop()
         lobby.onRaceMessage = nil
     }
 }

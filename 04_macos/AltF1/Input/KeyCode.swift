@@ -8,6 +8,7 @@ enum KeyCode {
     static let s: UInt16 = 1
     static let d: UInt16 = 2
     static let b: UInt16 = 11
+    static let m: UInt16 = 46
     static let z: UInt16 = 6
     static let v: UInt16 = 9
     static let w: UInt16 = 13

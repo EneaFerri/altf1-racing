@@ -35,6 +35,8 @@ export const ACTION_KEYS = {
   toggleCamera: ['KeyV'],
   /** In the rain: the falling drops on or off on this screen (the look only). */
   toggleRain: ['KeyN'],
+  /** The sound off and back on (01_docs/audio.md). */
+  toggleMute: ['KeyM'],
   /** Bot level: Off → Easy → Medium → Hard → Off. */
   cycleBot: ['KeyB'],
   /** Grand Prix manager: move the GP on (start it, end qualifying). */

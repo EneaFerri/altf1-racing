@@ -46,7 +46,7 @@ Leave it running. If macOS asks whether `node` may accept incoming connections, 
 2. In the game: **Multiplayer** → **Server**: the host's IP (the host leaves it empty) → a
    nickname → **Free practice** or **Grand Prix** → a circuit. The first one in a Grand Prix is
    its manager (Enter starts it, 1–3 choose the race distance).
-3. Keys: WASD drive, Space brake, R reset, V camera, Z look back; in the pit box 1 soft / 2
+3. Keys: WASD drive, Space brake, R reset, V camera, Z look back, M sound; in the pit box 1 soft / 2
    medium tyres; Esc leaves.
 
 **Or in a browser** (no Xcode): the host also runs `npm run dev` in a second terminal, and the

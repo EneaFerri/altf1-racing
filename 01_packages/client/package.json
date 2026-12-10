@@ -10,6 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@altf1/audio": "*",
     "@altf1/shared": "*",
     "three": "^0.186.1"
   },

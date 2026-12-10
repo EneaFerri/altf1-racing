@@ -21,6 +21,8 @@ enum DriveKeys {
 /// One-shot actions on a key press; they never reach the simulation.
 enum RaceAction {
     case toggleCamera, toggleDebug, cycleBot, backToMenu
+    /// M: the sound on or off (A.2).
+    case toggleSound
     /// The Grand Prix's keys: Enter moves it on; 1–3 a race distance, 4 any other (then ←/→).
     case confirm, choice(Int), lapsDown, lapsUp
 
@@ -29,6 +31,7 @@ enum RaceAction {
         case KeyCode.v: .toggleCamera
         case KeyCode.f3: .toggleDebug
         case KeyCode.b: .cycleBot
+        case KeyCode.m: .toggleSound
         case KeyCode.returnKey, KeyCode.keypadEnter: .confirm
         case KeyCode.digit1, KeyCode.keypad1: .choice(1)
         case KeyCode.digit2, KeyCode.keypad2: .choice(2)

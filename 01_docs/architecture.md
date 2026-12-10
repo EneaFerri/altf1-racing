@@ -106,7 +106,7 @@ all of them on an M-series Mac; Balanced ~0.2 s).
 - `bindings.ts`: key map + pure `inputFromKeys()`; `KeyboardController` samples it once per tick.
 - Bindings (now): W throttle · Space brake (held longer = harder) ·
   S reverse (brakes first if rolling forward) · A/D steer · R reset ·
-  V camera (chase / first person) · Z look back (held) · B bot level · Esc back to the track menu · F2 tuning panel (dev) · F3 debug overlay · F4 park the dummy car
+  V camera (chase / first person) · Z look back (held) · M sound on / off · B bot level · Esc back to the track menu · F2 tuning panel (dev) · F3 debug overlay · F4 park the dummy car
   ahead (dev). No key may be bound twice (tested).
 - Four kinds of keys: **drive keys** (held, sampled per tick), **view keys** (`VIEW_KEYS`, e.g. Z:
   held, read every frame with `KeyboardController.isHeld`, view only), **tick triggers**

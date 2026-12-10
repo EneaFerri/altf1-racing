@@ -1,0 +1,16 @@
+{
+  "name": "@altf1/audio",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./synth": "./src/synth.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@altf1/shared": "*"
+  }
+}

@@ -38,7 +38,7 @@ private enum Screen: Hashable {
 }
 
 private enum GameMode: Hashable {
-    case singleplayer, multiplayer, quality
+    case singleplayer, multiplayer, quality, sound
 }
 
 private let back = "W/S · Enter — Esc: back"
@@ -52,6 +52,8 @@ struct StartView: View {
     @State private var lobby = Lobby()
     /// The selected circuit of the online track menu, for its record board.
     @State private var recordsTrack: String?
+    /// The game's sound (A.2): the Sound row switches it in place.
+    @State private var soundOn = SoundSettings.on
 
     var body: some View {
         ZStack {
@@ -97,6 +99,7 @@ struct StartView: View {
                     ListMenuItem(name: "Singleplayer", detail: "tracks · bot", value: GameMode.singleplayer),
                     ListMenuItem(name: "Multiplayer", detail: "online lobby", value: GameMode.multiplayer),
                     ListMenuItem(name: "Quality", detail: GraphicsQuality.current.name, value: GameMode.quality),
+                    ListMenuItem(name: "Sound", detail: SoundSettings.label(soundOn), value: GameMode.sound),
                 ],
                 hint: "W/S · Enter"
             ) { mode in
@@ -104,6 +107,9 @@ struct StartView: View {
                 case .singleplayer: screen = .singleplayer
                 case .multiplayer: screen = .nickname
                 case .quality: screen = .quality
+                case .sound:
+                    soundOn.toggle()
+                    SoundSettings.on = soundOn
                 }
             }
         case .quality:

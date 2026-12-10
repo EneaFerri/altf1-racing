@@ -19,6 +19,8 @@ final class GrandPrixSession: RaceSession {
     let weather: Weather
     @ObservationIgnored let room: OfflineRoom
     @ObservationIgnored let keyboard = Keyboard()
+    /// The player's car's sound; silent on the results.
+    @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let squad: BotSquad
     /// Each class's flying lap by the wetness qualifying is run in (to the quarter).
     @ObservationIgnored private let classLaps: [Double: [BotLevel: Int]]
@@ -212,6 +214,7 @@ final class GrandPrixSession: RaceSession {
         previous = room.state
         room.step(inputs)
         if grandPrix.afterTick() { update() }
+        audio.tick(onResults ? nil : room.state, Self.playerId, input)
     }
 
     /// The Grand Prix changed: everything that shows it follows.

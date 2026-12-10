@@ -800,6 +800,24 @@ circuit at a time"); no lighting and no tree changes (owner). A stop for review 
   halo, the steering wheel turning (`CockpitView` removed). The pixel livery textures removed.
 - G.3 scenery (no trees) · G.4 rain · G.5 glass menus and HUD.
 
+## A — Audio (owner, 2026-12-09)
+
+Each player hears their own car (not the circuit): the engine, a hard stop, off the track, the
+crashes. Synthesized (no sound files), realistic and light, the same on web and Mac; Sound On /
+Off on the start screen, M in the race, the device's own volume ([audio.md](audio.md)).
+
+- A.1 ✅ (awaiting the owner's ear) **The web** — the `@altf1/audio` package (cues, gearbox,
+  synthesizer, tests), the AudioWorklet player (a ScriptProcessor over plain http), every mode,
+  Sound On / Off on the start screen, M with a badge. A.1b (owner: "too high, it screams") the
+  engine lower and rougher: the four-stroke cycle's harmonics, each firing different. A.1c (owner: "the braking is annoying, too often") the squeal only braking
+  hard from a very high speed, a light scrub in fast corners. A.1d (owner) the scrub a little louder, the squeal more often
+  (braking hard from 160 km/h).
+  A.1e (owner) the kerbs and off the track much louder, with a rattle and a hiss small speakers
+  play.
+- A.2 ✅ (awaiting the owner's ear) **The Mac** — `AltF1Audio` (the port, bit-identical cues and
+  samples: `audio.json`), the AVAudioEngine player (paused in the menus and while hidden), every
+  mode, the Sound row on the start screen, M with a badge.
+
 ## Later
 
-- Desktop packaging (Tauri/Electron), assets, audio.
+- Desktop packaging (Tauri/Electron), assets.

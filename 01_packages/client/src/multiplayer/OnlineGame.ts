@@ -13,6 +13,7 @@ import {
   type ServerMessage,
   type TrackDefinition,
 } from '@altf1/shared';
+import { CarAudio } from '../audio/CarAudio';
 import { KeyboardController } from '../controller/KeyboardController';
 import { GameLoop } from '../core/GameLoop';
 import { CAMERA_PARAMS } from '../view/cameras/params';
@@ -44,6 +45,7 @@ export function trackByName(name: string): TrackDefinition | null {
 export class OnlineGame {
   private readonly playerId: string;
   private readonly controller = new KeyboardController();
+  private readonly audio = new CarAudio(this.controller);
   private readonly predictor: Predictor;
   private readonly view: SceneView;
   private readonly hud = new Hud();
@@ -140,6 +142,7 @@ export class OnlineGame {
     }
     this.client.send({ type: 'input', seq: this.nextSeq, input: this.lastInput });
     this.predictor.step(this.nextSeq++, this.lastInput);
+    this.audio.tick(this.predictor.current, this.playerId, this.lastInput);
   }
 
   private render(alpha: number, frameSeconds: number): void {

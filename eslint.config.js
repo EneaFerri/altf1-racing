@@ -22,6 +22,14 @@ export default tseslint.config(
     },
   },
   {
+    // The sound's model and synthesizer (01_docs/audio.md): pure like the Model, ported to Swift;
+    // the client's backends play its samples.
+    files: ['01_packages/audio/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: ['three', 'three/*', '@altf1/client'] }],
+    },
+  },
+  {
     // The server runs the shared Model under Node: no rendering, no client code.
     files: ['01_packages/server/**/*.ts'],
     rules: {
@@ -43,7 +51,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['01_packages/client/src/{core,controller,dev,race,view}/**/*.ts'],
+    files: ['01_packages/client/src/{audio,core,controller,dev,race,view}/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
