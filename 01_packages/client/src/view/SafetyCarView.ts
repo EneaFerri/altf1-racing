@@ -141,7 +141,7 @@ export class SafetyCarView {
 
   update(pose: CarPose, frameSeconds: number): void {
     this.object.position.set(pose.x, pose.y ?? 0, pose.z);
-    this.object.rotation.set(pose.pitch ?? 0, pose.heading, 0, 'YXZ');
+    this.object.rotation.set(pose.pitch ?? 0, pose.heading, pose.roll ?? 0, 'YXZ');
     for (const pivot of this.frontPivots) pivot.rotation.y = -pose.steer * MAX_WHEEL_STEER;
     const spin = (pose.forwardSpeed * frameSeconds) / WHEEL_RADIUS;
     for (const wheel of this.wheels) wheel.rotation.x -= spin;

@@ -150,28 +150,32 @@ nonisolated extension SceneryGeometry {
     /// back in a wide veil drifting downwind.
     static func addKingFahdFountain(_ parts: inout SceneryParts, _ ring: [Vec2], horizon: Horizon) {
         let c = ring.reduce(Vec2.zero, +) * (1 / Double(ring.count))
-        let k = horizon.scale(c)
         func at(_ p: Vec2, _ y: Float) -> SIMD3<Float> { horizon.place(p, y, middle: c) }
         let top = fountainHeight * fountainColumn
         addTube(&parts[.fountainJet], c, bottom: 6, top: 14, from: 0, to: top, sides: 10, at)
-        parts[.fountainSpray].dome(at(c + Vec2(6, 0), top), rx: 30 * k, ry: (fountainHeight - top) * k, rz: 30 * k)
+        addTube(&parts[.fountainSpray], c + Vec2(6, 0), bottom: 14, top: 34, from: top * 0.8, to: fountainHeight, sides: 16, at)
         let veil = top * 0.95
         addTube(&parts[.fountainSpray], c + Vec2(25, 0), bottom: 85, top: 30, from: 0, to: veil, sides: 16, at)
-        parts[.fountainSpray].dome(at(c + Vec2(15, 0), 0), rx: 65 * k, ry: 18 * k, rz: 65 * k)
+        addTube(&parts[.fountainSpray], c + Vec2(15, 0), bottom: 75, top: 60, from: 0, to: 26, sides: 16, at)
     }
 
-    /// An open tube round `centre`, `bottom` to `top` radius (m) from `from` to `to` m up.
-    private static func addTube(
+    /// An open tube of water round `centre`, `bottom` to `top` radius (m) from `from` to `to` m up; its
+    /// uv: round it, up it (`spraySurface`).
+    static func addTube(
         _ builder: inout MeshBuilder, _ centre: Vec2, bottom: Double, top: Double, from: Float, to: Float, sides: Int,
         _ at: (Vec2, Float) -> SIMD3<Float>
     ) {
-        let inside = at(centre, (from + to) / 2)
-        for i in 0..<sides {
-            let (a0, a1) = (Double(i) / Double(sides) * 2 * .pi, Double(i + 1) / Double(sides) * 2 * .pi)
-            let (d0, d1) = (Vec2(cos(a0), sin(a0)), Vec2(cos(a1), sin(a1)))
-            builder.face(
-                [at(centre + d0 * bottom, from), at(centre + d1 * bottom, from), at(centre + d1 * top, to), at(centre + d0 * top, to)],
-                inside: inside, uv: [])
+        let base = UInt32(builder.positions.count)
+        for i in 0...sides {
+            let a = Double(i) / Double(sides) * 2 * .pi
+            let out = Vec2(cos(a), sin(a))
+            builder.positions += [at(centre + out * bottom, from), at(centre + out * top, to)]
+            builder.normals += [SIMD3(Float(out.x), 0, Float(out.z)), SIMD3(Float(out.x), 0, Float(out.z))]
+            builder.uvs += [SIMD2(Float(i) / Float(sides), 0), SIMD2(Float(i) / Float(sides), 1)]
+        }
+        for i in 0..<UInt32(sides) {
+            let k = base + 2 * i
+            builder.indices += [k, k + 1, k + 2, k + 2, k + 1, k + 3]
         }
     }
 }

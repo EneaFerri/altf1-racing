@@ -240,7 +240,7 @@ describe('stepGame — slopes (Phase 3)', () => {
 
   it('gives exactly the same race on a flat track whatever the slope settings', () => {
     const flat = race(ctx);
-    expect(race({ ...ctx, slopeParams: { gravity: 9.81, factor: 1 } })).toEqual(flat);
+    expect(race({ ...ctx, slopeParams: { gravity: 9.81, factor: 1, bankTurn: 1 } })).toEqual(flat);
   });
 
   it('gives exactly the same race on heights all at 0 as on the flat track', () => {
@@ -267,9 +267,37 @@ describe('stepGame — slopes (Phase 3)', () => {
       return Math.hypot(car.velocity.x, car.velocity.z);
     };
     const onHill = { ...ctx, track: hilly };
-    expect(speedAfter({ ...onHill, slopeParams: { gravity: 9.81, factor: 1 } })).toBeLessThan(
-      speedAfter({ ...onHill, slopeParams: { gravity: 9.81, factor: 0 } }),
+    expect(
+      speedAfter({ ...onHill, slopeParams: { gravity: 9.81, factor: 1, bankTurn: 1 } }),
+    ).toBeLessThan(
+      speedAfter({ ...onHill, slopeParams: { gravity: 9.81, factor: 0, bankTurn: 0 } }),
     );
+  });
+});
+
+describe('stepGame — banked corners (Zandvoort)', () => {
+  const banked = buildTrack(GP_TRACKS.find((d) => d.name === 'Zandvoort')!);
+  const corner = banked.samples.reduce((a, b) => (b.bank > a.bank ? b : a));
+  /** How far a car in Hugenholtz has turned after half a second at full lock `steer`. */
+  const turned = (steer: number, bankTurn: number): number => {
+    const game = createGame(banked, ['a']);
+    const heading = headingOf(corner.tangent);
+    const car = {
+      ...game.cars[0]!,
+      position: corner.position,
+      heading,
+      velocity: scale(corner.tangent, 40),
+    };
+    const on = { ...ctx, track: banked, slopeParams: { gravity: 9.81, factor: 0.5, bankTurn } };
+    const after = run({ ...game, cars: [car] }, { a: { ...THROTTLE, steer } }, 20, on);
+    return findCar(after, 'a')!.heading - heading;
+  };
+
+  it('turns a car harder towards the low side, less towards the high one', () => {
+    // Hugenholtz is a left-hander: its low side is the left.
+    expect(turned(-1, 0.6)).toBeGreaterThan(turned(-1, 0) * 1.05);
+    expect(turned(1, 0.6)).toBeGreaterThan(turned(1, 0) * 0.95);
+    expect(turned(1, 0.6)).toBeLessThan(0);
   });
 });
 
@@ -365,6 +393,17 @@ describe('stepGame — damage', () => {
 });
 
 /** Whether a car's centre going from `a` to `b` crossed one of the track's walls. */
+/** From `p` to the nearest wall (m). */
+function wallGap(track: Track, p: Vec2): number {
+  return Math.min(
+    ...track.walls.map(({ a, b }) => {
+      const along = sub(b, a);
+      const t = dot(sub(p, a), along) / dot(along, along);
+      return distance(p, add(a, scale(along, Math.min(1, Math.max(0, t)))));
+    }),
+  );
+}
+
 function crossesWall(track: Track, a: Vec2, b: Vec2): boolean {
   const side = (p: Vec2, from: Vec2, to: Vec2): number =>
     Math.sign((to.x - from.x) * (p.z - from.z) - (to.z - from.z) * (p.x - from.x));
@@ -443,6 +482,8 @@ describe.each(GP_TRACKS.map((d) => [d.name, d] as const))(
         ] as const) {
           const position = add(s.position, scale(s.normal, wallSide * across));
           if ((locateOnTrack(pits, position).route === lane) !== inLane) continue;
+          // Not already in the wall: where the run-off beside it changes it stands a little further off.
+          if (!inLane && wallGap(pits, position) < 1) continue;
           for (const [angle, speed] of [
             [0.1, 30],
             [0.25, 50],

@@ -44,8 +44,8 @@ their stint.
 - **HUD**: web: `SOFT 37%` under the timing strip (the compound's colour on its left), and
   `PIT STOP 2.1 · 1 SOFT 2 MEDIUM` in the box; Mac: `TyrePanel` above the speed (a ring in the
   compound's colour, the wear; in the box the stop's seconds and the two choices).
-- **The cars**: the sidewalls' band in the compound's colour (web: `TYRE_BANDS`; Mac: the band's
-  material); in the rain the web keeps the wets' blue band.
+- **The cars**: the sidewalls' band in the compound's colour (web: `TYRE_BANDS`; Mac: the
+  printed sidewalls and the wets' real treads, [macos.md](macos.md#car)); in the rain the web keeps the wets' blue band.
 
 ## Online
 

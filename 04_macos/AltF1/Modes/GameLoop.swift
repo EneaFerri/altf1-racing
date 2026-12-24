@@ -10,14 +10,17 @@ struct GameLoop {
     private static let epsilon = 1e-9
 
     private var accumulator = 0.0
+    /// Every impact of the ticks of the last frame (a slow frame has several ticks, a fast one none).
+    private(set) var impacts: [ImpactEvent] = []
 
-    /// Feeds one frame of real time: runs `tick` as many times as due, returns how far the view is
-    /// between the last two ticks (0..1) and the clamped frame time.
-    mutating func advance(_ frameSeconds: Double, tick: () -> Void) -> (alpha: Double, seconds: Double) {
+    /// Feeds one frame of real time: runs `tick` as many times as due (it gives that tick's impacts), returns
+    /// how far the view is between the last two ticks (0..1) and the clamped frame time.
+    mutating func advance(_ frameSeconds: Double, tick: () -> [ImpactEvent]) -> (alpha: Double, seconds: Double) {
         let seconds = min(max(frameSeconds, 0), Self.maxFrameSeconds)
         accumulator += seconds
+        impacts = []
         while accumulator >= fixedDt - Self.epsilon {
-            tick()
+            impacts += tick()
             accumulator -= fixedDt
         }
         return (min(max(accumulator / fixedDt, 0), 1), seconds)

@@ -275,7 +275,7 @@
 
 - **Width × 1.2 for Monaco only** (owner's choice over × 1.6 and × 1.0): the real car-to-road ratio
   (4.4–6.5 cars side by side), so overtaking is as hard as in reality. × 1.6 made it easy;
-  × 1.0 had the bots touching the walls. `WIDTH_FACTOR` stays the default (`widthFactor` per circuit).
+  × 1.0 had the bots touching the walls. (Every circuit at its real width since 2.4p.)
 - **Hairpins in the generator**: the Grand Hotel's legs are ~24 m apart and smoothing (how corners
   were opened) tightens a U-turn, so the limits never converged. Now opposite-facing neighbours
   are spread to 1.25 × both minimum radii (exactly 2 × leaves room only for a perfect semicircle,
@@ -833,3 +833,116 @@
   in the Model or the protocol: online, the own car's sound comes from the prediction.
 - On the web it runs on the audio thread (AudioWorklet), never the page's, so it costs no frame;
   over plain http (no secure context) the same code runs in a ScriptProcessor.
+
+## 2026-12-10 — The iOS app: a second target on the Mac's code (I.1)
+
+- A second app target in the same project, compiling the same `AltF1/` sources and `AltF1Core`:
+  the iOS game is the Mac's game, every fix lands on both. Rejected: a copy of the app (two code
+  bases drifting apart), one multiplatform target (the Mac's settings and schemes would change).
+- What differs is small and behind `#if os(...)`; iOS-only code lives in `04_macos/AltF1iOS/`.
+  The folder keeps its name (`04_macos`): renaming it would touch the tools and every doc.
+- The input became `RaceControls` (shared) fed by the Mac's keyboard or iOS's touch and tilt, so
+  the sessions and the model never know the device.
+- Tilt from gravity's angle in the screen's plane (Core Motion's fused device motion): it needs no
+  calibration and works however far the device leans back. Touch steering stays for accessibility
+  and devices without motion sensors (the HIG: never motion only).
+- Pedals as the screen's halves rather than small buttons: thumbs need no target while the eyes
+  are on the track. Ending qualifying or a race sits in the pause menu, away from a stray thumb.
+
+## 2026-12-23 — The rest of the championship: twelve circuits at once (2.4l, X.5k)
+
+- Twelve in one step, not one at a time (owner: "all the missing ones"). The thirteen existing
+  circuits stay bit for bit the same: every tool, model and look change is an option off by default.
+- Landmarks as **data shared by web and Mac** (`props`), not builders written twice in Three.js and
+  Swift as before: one source, exported with the circuit's JSON. The older circuits keep theirs.
+- Suzuka's bridge as a **level** on the car (`over` / `under`) with a view of the track for each,
+  only near the crossing. Rejected: a full 3D surface query (every circuit's results and cost would
+  change), and Suzuka flat with a crossroads.
+- Sepang because the 2026 Bahrain Grand Prix is held there, and Sakhir because it is Bahrain's own
+  circuit and the 2025 pole's: both, so nothing of the calendar is missing.
+- The carbon images are formula1.com's; where none exists (Sepang, Madrid) a drawing in the same
+  style, said so in the docs.
+- What no source gives (temporary stands' sizes, some widths and colours) is estimated and listed in
+  [circuits2026.md](circuits2026.md) as such.
+
+## 2026-12-23 — The Mac's lifelike look (X.9)
+
+- Behind a switch per circuit (`CircuitLook.lifelike`), on only for the twelve new ones: the owner
+  asked to leave the older circuits as they are. What belongs to no circuit (the film pass, the car)
+  changed everywhere.
+- RealityKit kept, with `CustomMaterial` shaders and one post-process pass. Rejected: a renderer of
+  our own in Metal (months of work to get back shadows, reflections and image-based light).
+- Everything drawn by code, as before: no image files, no real sponsors on boards or cars.
+- The rubber on the road, the braking marks and the distance boards come from the bot's own racing
+  plan, so they sit where the cars really drive and brake, with nothing to place by hand.
+- Motion blur from the camera's movement and the depth, with the cars' boxes left out, rather than
+  per-object velocities, which RealityKit does not give.
+
+## 2026-12-24 — Heights everywhere, one look, the 2026 car (2.4m, X.10)
+
+- **Every circuit elevated**, even those within a few metres (Jeddah 2.3 m, Mexico City 2.7 m): one kind
+  of circuit, and the owner asked for all of them. Real metres and unchanged scales: the lap times did
+  not move. A new protocol version, since a client with the flat circuits would drive elsewhere.
+- **The pit lane takes the road's height** wherever it overlaps it, in the model and not in the drawing: the
+  car, the bots and both apps then agree. Rejected: hiding the step with a taller run-off.
+- **The plain look deleted**, not kept behind a switch: two looks for every surface would have to be
+  maintained, and none would use the old one.
+- **The car after photographs, not after a model**: shapes and proportions of the 2026 Ferrari, the teams'
+  own colours, no sponsors or logos. Its wheels stand where the real ones are; the simulation's stay
+  where they were, so the handling is untouched.
+- **The web keeps its car** (the owner stopped its port).
+- **Spray, smoke and dust in a mesh of our own** (`Mist`) instead of RealityKit's particles, which write
+  depth and broke the film pass.
+
+## 2026-12-24 — Banking, a hard Monza, the car to measure (2.4n, X.11)
+
+- **The banking is in the model**, not only drawn: height and slope across the road for every query, so the
+  car, the bots, the server and both apps agree. It turns the car harder towards the low side instead of
+  adding a vertical force: the simulation has no wheel loads, and the car's baseline stays frozen.
+- **Monza by its layout, not by the car**: narrower, sharper, the walls closer. A driver who never brakes still
+  gains without damage, as on other circuits: only the car's own scrub would change that, on every
+  circuit, and the bots would need re-tuning: the owner's call.
+- **Barriers behind the Roggia's inside kerbs** are the game's own (no source says how close the real ones stand): the owner wants only
+  normal kerbs on real circuits, and nothing else kept the chicane from being cut.
+- **The car's sizes from the regulations first**, photos second, and what is measured on a photo said so. The page
+  the owner gave (ferrari.com) could not be read by the tools: it answered empty.
+
+## 2026-12-24 — The Ferrari's marks, the wets' treads, damage in pieces (X.12)
+
+- **Sponsors on the Ferrari**, at the owner's request (X.10 had left them out). Drawn by hand as vector shapes: no
+  image files in the repo, sharp at any size. They stay in a private game: distributing the app would need the
+  brands' permission, and one flag removes them.
+- **One sheet of marks, looked up by the meshes' own texture coordinates**, instead of decal planes over the
+  body: planes would float off curved panels, flicker and add a draw each.
+- **The treads as relief in a texture**, not as geometry: grooves that catch the light, for the price of a slick.
+- **Damage redone in the look only**: the rules, the thresholds and the protocol are the owner's tuned ones and
+  shared with the web and the server. Where a car was hit comes from the impacts the simulation already reports.
+- **The car in one piece until it breaks**: fourteen separate pieces for every car would multiply the draws of a
+  full grid; an intact car costs what it did.
+- **Shards made ready, not cut at the moment of the hit**: the breaks are the same on every car, and nothing is
+  built while racing.
+
+## 2026-12-24 — As hard as the real ones: corners and run-offs (2.4o)
+
+- **The roads, not the car**: the car's baseline is frozen and shared by every circuit. Its grip lets it take
+  the real radii of fast corners flat, so those corners are tighter than the real ones, and slower. Said so in the docs.
+- **"Not flat out" is measured**: 36 steerings per corner with the throttle held, rather than one driver's
+  opinion or the bot's line. A corner a few of them survive was accepted when the whole lap still can't be.
+- **Run-offs as bands in the model**, not painted by the views: the car, the bots, the server and both apps
+  agree on where the gravel starts. Rejected: more `runoffAreas`, one surface each and always on top of a
+  common width.
+- **Only for the twelve**: the older circuits kept their own run-offs, bit for bit (until 2.4p, below).
+
+## 2026-12-24 — The first thirteen as the real ones too (2.4p)
+
+- **One way to make a run-off**: with every circuit on real bands, the options they replace are gone
+  (`runoffAreas`, `grassStrip`, `narrowInsideRunoff`, the tool's width factors). Only the Test Ring keeps
+  the plain grass and the automatic gravel.
+- **The real widths everywhere**, over the owner's earlier choices (Barcelona × 1.6, Mexico City and Las Vegas
+  × 1.4, the street circuits × 1.2): "make everything match reality" is the later word.
+- **Corners the pole barely lifts for stay fast** (Eau Rouge, Pouhon, Copse, two at Lusail): slowing them
+  enough to need the brake would have made them another corner. The lap still can't be driven flat.
+- **City streets from the race, not the photographs**: these show ordinary days, without the race's walls.
+  Their walls stand at the road's edge, open only where the corners have their escape roads.
+- **A bot queueing behind a car stopped in its box isn't stuck**: on the narrower lanes the second car of a
+  team waited over 2 s and reset itself to the track.

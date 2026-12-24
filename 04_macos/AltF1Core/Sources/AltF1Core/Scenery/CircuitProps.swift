@@ -1,0 +1,113 @@
+import Foundation
+
+/// A circuit's own props (landmarks, main stands, bridges…) as plain data: solids in metres, each
+/// with a finish of the circuit's palette. Written once in the web's `scenery/props/<id>.ts`
+/// (`solids.ts` documents every field) and exported into the circuit's JSON.
+public struct CircuitProps: Decodable, Sendable {
+    public struct Finish: Decodable, Sendable {
+        public enum Pattern: String, Decodable, Sendable {
+            case plain, concrete, glass, windows, crowd, panels, lattice, screen
+        }
+        public var pattern: Pattern?
+        public var color: String
+        public var accent: String?
+        public var shirts: [String]?
+        public var tile: Double?
+        public var roughness: Double?
+        public var metallic: Double?
+        public var lit: Double?
+        public var glow: Double?
+        public var alpha: Double?
+        public var membrane: Bool?
+    }
+
+    public enum Solid: Sendable {
+        /// Its middle and size; turned round y, then x, then z (rad).
+        case box(finish: String, at: SIMD3<Double>, size: SIMD3<Double>, yaw: Double, pitch: Double, roll: Double)
+        case tube(finish: String, from: SIMD3<Double>, to: SIMD3<Double>, r0: Double, r1: Double, sides: Int)
+        case prism(finish: String, roof: String?, ring: [SIMD2<Double>], bottom: Double, top: Double)
+        case sheet(finish: String, rows: [[SIMD3<Double>]])
+    }
+
+    /// Solids sharing a frame: its place, the way its +z faces, its level (nil: on the ground).
+    public struct Prop: Decodable, Sendable {
+        public var at: Vec2
+        public var yaw: Double
+        public var level: Double?
+        /// On the horizon: hazy, no shadow.
+        public var far: Bool?
+        public var solids: [Solid]
+    }
+
+    /// A run-off painted in bands, from the road's edge out; `repeat` m along the lap per repeat.
+    public struct Paint: Decodable, Sendable {
+        public struct Band: Decodable, Sendable {
+            public enum Pattern: String, Decodable, Sendable { case stripes, stars, diamonds }
+            public var to: Double
+            public var color: String
+            public var alt: String?
+            public var pattern: Pattern?
+            public var size: Double?
+            public var slant: Double?
+        }
+        public var bands: [Band]
+        public var `repeat`: Double
+        public var atKerbs: Double?
+    }
+
+    public struct Grass: Decodable, Sendable {
+        public var dark: String
+        public var light: String
+    }
+
+    public struct Crowd: Decodable, Sendable {
+        public var seat: String
+        public var shirts: [String]
+    }
+
+    public var finishes: [String: Finish]
+    public var kerbs: [String]
+    /// The length of a kerb's block (m); nil: 1.5.
+    public var kerbBlock: Double?
+    public var paint: Paint?
+    public var grass: Grass?
+    public var crowd: Crowd?
+    public var props: [Prop]
+    /// Ground they cover: no tree, plain building, stand or pit building there.
+    public var covers: [[Vec2]]
+}
+
+extension CircuitProps.Solid: Decodable {
+    private enum Key: String, CodingKey {
+        case kind, finish, at, size, yaw, pitch, roll, from, to, r0, r1, sides, roof, ring, bottom, top, rows
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        let finish = try c.decode(String.self, forKey: .finish)
+        let kind = try c.decode(String.self, forKey: .kind)
+        func number(_ key: Key) throws -> Double { try c.decode(Double.self, forKey: key) }
+        switch kind {
+        case "box":
+            self = .box(
+                finish: finish, at: try c.decode(SIMD3<Double>.self, forKey: .at),
+                size: try c.decode(SIMD3<Double>.self, forKey: .size),
+                yaw: try c.decodeIfPresent(Double.self, forKey: .yaw) ?? 0,
+                pitch: try c.decodeIfPresent(Double.self, forKey: .pitch) ?? 0,
+                roll: try c.decodeIfPresent(Double.self, forKey: .roll) ?? 0)
+        case "tube":
+            self = .tube(
+                finish: finish, from: try c.decode(SIMD3<Double>.self, forKey: .from),
+                to: try c.decode(SIMD3<Double>.self, forKey: .to), r0: try number(.r0), r1: try number(.r1),
+                sides: try c.decode(Int.self, forKey: .sides))
+        case "prism":
+            self = .prism(
+                finish: finish, roof: try c.decodeIfPresent(String.self, forKey: .roof),
+                ring: try c.decode([SIMD2<Double>].self, forKey: .ring), bottom: try number(.bottom), top: try number(.top))
+        case "sheet":
+            self = .sheet(finish: finish, rows: try c.decode([[SIMD3<Double>]].self, forKey: .rows))
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown solid \(kind)")
+        }
+    }
+}

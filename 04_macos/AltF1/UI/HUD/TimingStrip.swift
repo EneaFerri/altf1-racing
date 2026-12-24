@@ -2,50 +2,17 @@ import AltF1Core
 import SwiftUI
 
 /// The timing strip, top centre, in Liquid Glass: lap, running time, sector bars, last and best,
-/// slipstream; the chip with the sector's gap under it.
+/// slipstream; the chip with the sector's gap under it. On an iPhone (I.1) two short lines: the
+/// lap and its time, the last and best laps; no sector table.
 struct TimingStrip: View {
     let hud: TimingHud
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 14) {
-                Text(hud.lapName)
-                    .font(.system(size: 12, weight: .heavy))
-                    .tracking(1.2)
-                    .foregroundStyle(.secondary)
-                Text(hud.time)
-                    .font(.system(size: 22, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(hud.valid ? .primary : .secondary)
-                if !hud.valid {
-                    Text("INVALID")
-                        .font(.system(size: 10, weight: .black))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(Color.altF1Red, in: .capsule)
-                }
-                if hud.table == nil {
-                HStack(spacing: 3) {
-                    ForEach(Array(hud.bars.enumerated()), id: \.offset) { _, shade in
-                        Capsule()
-                            .fill(shade?.color ?? Color.white.opacity(0.18))
-                            .frame(width: 30, height: 6)
-                    }
-                }
-                }
-                label("LAST")
-                Text(hud.last)
-                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                    .strikethrough(hud.lastStruck)
-                label("BEST")
-                Text(hud.best)
-                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                slipstream
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .glassEffect(.regular, in: .capsule)
+            if onPhone { phoneStrip } else { strip }
 
-            if let table = hud.table { sectorTable(table) }
+            // An iPhone has no room for the GP's sector table beside the damage panel.
+            if let table = hud.table, !onPhone { sectorTable(table) }
 
             if let chip = hud.chip {
                 Text(chip.text)
@@ -57,6 +24,78 @@ struct TimingStrip: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: hud.chip)
+    }
+
+    private var phoneStrip: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 10) {
+                Text(hud.lapName)
+                    .font(.system(size: 11, weight: .heavy))
+                    .tracking(1.2)
+                    .foregroundStyle(.secondary)
+                Text(hud.time)
+                    .font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit())
+                    .foregroundStyle(hud.valid ? .primary : .secondary)
+                if !hud.valid {
+                    Text("INVALID")
+                        .font(.system(size: 9, weight: .black))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.altF1Red, in: .capsule)
+                }
+            }
+            HStack(spacing: 8) {
+                label("LAST")
+                Text(hud.last)
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .strikethrough(hud.lastStruck)
+                label("BEST")
+                Text(hud.best)
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+    }
+
+    private var strip: some View {
+        HStack(spacing: 14) {
+            Text(hud.lapName)
+                .font(.system(size: 12, weight: .heavy))
+                .tracking(1.2)
+                .foregroundStyle(.secondary)
+            Text(hud.time)
+                .font(.system(size: 22, weight: .heavy, design: .rounded).monospacedDigit())
+                .foregroundStyle(hud.valid ? .primary : .secondary)
+            if !hud.valid {
+                Text("INVALID")
+                    .font(.system(size: 10, weight: .black))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color.altF1Red, in: .capsule)
+            }
+            if hud.table == nil {
+            HStack(spacing: 3) {
+                ForEach(Array(hud.bars.enumerated()), id: \.offset) { _, shade in
+                    Capsule()
+                        .fill(shade?.color ?? Color.white.opacity(0.18))
+                        .frame(width: 30, height: 6)
+                }
+            }
+            }
+            label("LAST")
+            Text(hud.last)
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                .strikethrough(hud.lastStruck)
+            label("BEST")
+            Text(hud.best)
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+            slipstream
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: .capsule)
     }
 
     /// The Grand Prix's sector table: this lap's sectors and the own bests, in F1's colours.

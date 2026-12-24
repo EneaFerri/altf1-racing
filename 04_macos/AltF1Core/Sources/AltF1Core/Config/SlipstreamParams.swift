@@ -30,6 +30,9 @@ public struct SlopeParams: Codable, Hashable, Sendable {
     public var gravity: Double
     /// Share of the real pull felt (0 = none, 1 = full gravity along the slope).
     public var factor: Double
+    /// Banked corners (Zandvoort): how much harder the car turns towards the low side, per unit of
+    /// slope across the road (0.34 at 19°), and how much less towards the high one.
+    public var bankTurn: Double
 
-    public static let baseline = SlopeParams(gravity: 9.81, factor: 0.5)
+    public static let baseline = SlopeParams(gravity: 9.81, factor: 0.5, bankTurn: 0.6)
 }

@@ -37,6 +37,13 @@ import Testing
             },
             "routes": try track.routes.map(summary),
         ]
+        if let left = track.sides.left.bands, let right = track.sides.right.bands {
+            // A width as JavaScript prints it: 3, 2.5.
+            func code(_ bands: [RunoffBand]) -> String {
+                bands.map { runoffCode[$0.kind]! + String(format: "%g", $0.width) }.joined(separator: " ")
+            }
+            out["bands"] = ["left": every(left).map(code), "right": every(right).map(code)]
+        }
         if let b = track.branch {
             out["branch"] = [
                 "from": b.from, "to": b.to, "mainFrom": b.mainFrom, "mainTo": b.mainTo,
@@ -62,7 +69,7 @@ import Testing
         return try buildTrack(CircuitCatalog.definition(entry.id), pitLane: true)
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Zandvoort", "Suzuka", "Madrid", "Austin"])
     func compilesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)
@@ -70,7 +77,7 @@ import Testing
         #expect(diffs.isEmpty, "\(name): \(diffs.joined(separator: "\n"))")
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Zandvoort", "Suzuka", "Madrid", "Austin"])
     func locatesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)
@@ -83,7 +90,7 @@ import Testing
             let actual: [String: Any] = [
                 "p": point, "route": loc.route, "index": loc.index, "distance": loc.distance,
                 "lateral": loc.lateral, "halfWidth": loc.halfWidth, "height": loc.height,
-                "grade": loc.grade, "surface": surfaceAt(track, p).rawValue,
+                "grade": loc.grade, "bank": loc.bank, "surface": surfaceAt(track, p).rawValue,
             ]
             diffs += differences(actual, probe, path: "probe \(k)", limit: 3)
         }

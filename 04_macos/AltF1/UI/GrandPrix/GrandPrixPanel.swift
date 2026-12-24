@@ -3,8 +3,13 @@ import SwiftUI
 
 /// The Grand Prix panel, top left (the web's `GrandPrixPanel`): the phase, every driver in order
 /// with their note (time, gap), PIT/BOX, stops made / required, the purple fastest lap; the hint.
+/// On an iPhone (I.1), whose landscape screen is ~400 pt tall, a TV-style tower: the leader and
+/// the drivers round the player's own place.
 struct GrandPrixPanel: View {
     let content: GrandPrixContent
+
+    /// The rows an iPhone shows past the leader: the own one and two either side.
+    private static let phoneAround = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -12,7 +17,7 @@ struct GrandPrixPanel: View {
                 .font(.system(size: 11, weight: .heavy))
                 .tracking(1.3)
             VStack(alignment: .leading, spacing: 3) {
-                ForEach(Array(content.rows.enumerated()), id: \.offset) { _, row in
+                ForEach(shownRows, id: \.offset) { _, row in
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: 2).fill(row.color).frame(width: 4, height: 15)
                         Text(row.name)
@@ -49,10 +54,20 @@ struct GrandPrixPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: 330, alignment: .leading)
+        .frame(width: onPhone ? 300 : 330, alignment: .leading)
         .padding(14)
         .glassEffect(.regular, in: .rect(cornerRadius: 22))
     }
+
+    /// Every row; on an iPhone the leader and the window round the own row.
+    private var shownRows: [(offset: Int, element: GrandPrixContent.Row)] {
+        let all = Array(content.rows.enumerated())
+        guard onPhone, all.count > 2 * Self.phoneAround + 2 else { return all }
+        let own = content.rows.firstIndex { $0.own } ?? 0
+        let first = max(1, min(own - Self.phoneAround, all.count - 2 * Self.phoneAround - 1))
+        return [all[0]] + all[first...(first + 2 * Self.phoneAround)]
+    }
+
 
     private func badge(_ text: String, _ color: Color) -> some View {
         Text(text)

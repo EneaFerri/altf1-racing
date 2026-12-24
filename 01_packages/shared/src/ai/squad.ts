@@ -17,7 +17,7 @@ import type { CarId, CarState } from '../sim/car';
 import { length } from '../math/vec2';
 import { isPunctured, puncturedTyres } from '../sim/damage';
 import { findCar, findLap, type GameState } from '../sim/game';
-import { locateOnTrack } from '../track/query';
+import { locateOnTrack, roadOn } from '../track/query';
 import type { Track } from '../track/types';
 import { NEUTRAL_INPUT, type InputCommand } from '../types/input';
 import { botInput, NEW_BOT_MEMORY, type BotMemory } from './driver';
@@ -249,7 +249,10 @@ export class BotSquad {
       const want = flat || owed || weatherStop ? 'pit' : 'race';
       if (
         want !== racer.using &&
-        canSwitchPlan(this.track, locateOnTrack(this.track, car.position).distance)
+        canSwitchPlan(
+          this.track,
+          locateOnTrack(roadOn(this.track, car.level), car.position).distance,
+        )
       ) {
         racer.using = want;
       }

@@ -5,6 +5,7 @@ import { SLOPE_PARAMS, type SlopeParams } from '../config/slope';
 import type { WetParams } from '../config/weather';
 import { wrapAngle } from '../math/angle';
 import { add, distance, dot, headingOf, scale, sub, type Vec2 } from '../math/vec2';
+import { bankSlope } from '../track/query';
 import type { Track, TrackSample } from '../track/types';
 
 /**
@@ -128,9 +129,12 @@ function planRoad(
 
   const topSpeed = bot.topSpeed * car.maxSpeed;
   const curvature = line.map((_, i) => lineCurvature(line, i, at));
-  const speed = curvature.map((k, i) =>
-    Math.min(topSpeed, cornerSpeed(Math.abs(k), car, bot), cap ? cap(track.samples[i]!) : Infinity),
-  );
+  const speed = curvature.map((k, i) => {
+    // A banked corner holds the car: it turns harder towards the low side (`slopeUnder`).
+    const tilt = slope.bankTurn * -bankSlope(track.samples[i]!, lateral[i]!) * Math.sign(k);
+    const turning = cornerSpeed(Math.abs(k), car, bot, 1 + tilt);
+    return Math.min(topSpeed, turning, cap ? cap(track.samples[i]!) : Infinity);
+  });
 
   // Braking: going backwards round the loop (twice, so the start line wraps), no point may need
   // more deceleration than planned to reach the next one's speed.
@@ -170,10 +174,11 @@ function lineCurvature(
 /**
  * Highest speed at which the car's grip-mode yaw rate can follow `curvature`, using `cornerSpeed`
  * of it. Yaw at speed v is `maxYawRate · (1 − highSpeedSteerLoss · v / maxSpeed)`, and following
- * the curve needs `v · curvature`: solving the equality for v gives the formula below.
+ * the curve needs `v · curvature`: solving the equality for v gives the formula below. `hold`: the
+ * banking's share of the yaw rate (1 on a level road).
  */
-function cornerSpeed(curvature: number, car: CarParams, bot: BotParams): number {
-  const yaw = bot.cornerSpeed * car.maxYawRate;
+function cornerSpeed(curvature: number, car: CarParams, bot: BotParams, hold: number): number {
+  const yaw = bot.cornerSpeed * car.maxYawRate * hold;
   return yaw / (curvature + (yaw * car.highSpeedSteerLoss) / car.maxSpeed);
 }
 

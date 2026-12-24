@@ -15,9 +15,9 @@ struct CameraParams {
     /// First person: the onboard camera, just behind and above the helmet like a real F1's: along
     /// the car (m, + = towards the nose), its height (m), tilt (rad), FOV. The web's view is higher
     /// and wider (−1.1, 2, −0.07, 100): it has no halo or cockpit to look through.
-    var eyeAhead: Double = -0.12
-    var eyeHeight: Double = 1.17
-    var pitch: Double = -0.09
+    var eyeAhead: Double = -0.08
+    var eyeHeight: Double = 1.12
+    var pitch: Double = -0.16
     var povFov: Double = 72
     /// Both: extra FOV (degrees) at `fovSpeedRef` m/s, and how fast it follows the speed (1/s).
     var fovSpeedGain: Double = 25
@@ -40,6 +40,9 @@ final class CameraRig {
     var params = CameraParams.baseline
     private var yaw: Double?
     private var fov: Double?
+    private var seconds = 0.0
+    /// What is left of the last hits' shaking (0…1).
+    private var jolted = 0.0
 
     init() {
         // Close enough for the halo, a few tens of centimetres from the onboard camera.
@@ -53,7 +56,14 @@ final class CameraRig {
         fov = nil
     }
 
-    func update(_ pose: CarPose, frameSeconds: Double, lookBack: Bool) {
+    /// The car hit something at `strength` m/s.
+    func jolt(_ strength: Double) {
+        guard strength > 1.5 else { return }
+        jolted = min(1, max(jolted, strength / 32))
+    }
+
+    /// `ground`: what the car runs on (the onboard camera shakes with it).
+    func update(_ pose: CarPose, frameSeconds: Double, lookBack: Bool, ground: Surface = .asphalt) {
         let p = params
         let pov = mode == .firstPerson
         // Field of view: wider with speed, smoothed (frame-rate independent).
@@ -76,9 +86,12 @@ final class CameraRig {
             let eye = Vec2.toWorld(pose.position, pose.heading, ahead: p.eyeAhead, side: 0)
             camera.position = SIMD3(Float(eye.x), Float(pose.y + p.eyeHeight), Float(eye.z))
             let carPitch = pose.pitch * cos(yawOffset)
+            let shake = shaken(pose.forwardSpeed, ground, frameSeconds)
+            camera.position.y += Float(shake.lift)
             camera.orientation =
                 simd_quatf(angle: Float(pose.heading + yawOffset), axis: SIMD3(0, 1, 0))
-                * simd_quatf(angle: Float(p.pitch + carPitch), axis: SIMD3(1, 0, 0))
+                * simd_quatf(angle: Float(p.pitch + carPitch + shake.tilt), axis: SIMD3(1, 0, 0))
+                * simd_quatf(angle: Float(pose.roll * cos(yawOffset)), axis: SIMD3(0, 0, 1))
         } else {
             // Only the yaw is smoothed: the distance stays the same at any speed.
             let followed = yaw.map { lerpAngle($0, pose.heading, 1 - exp(-p.yawStiffness * frameSeconds)) } ?? pose.heading
@@ -92,5 +105,33 @@ final class CameraRig {
                 Float(pose.position.z + behind.z * p.lookAhead))
             camera.look(at: aim, from: eye, relativeTo: nil)
         }
+        shakeOff(pov: pov, frameSeconds)
+    }
+
+    /// The hit's shaking, dying away in about half a second; harder on board, bolted to the car.
+    private func shakeOff(pov: Bool, _ frameSeconds: Double) {
+        guard jolted > 0.01 else { return }
+        seconds = (seconds + frameSeconds).truncatingRemainder(dividingBy: 1000)
+        let size = jolted * (pov ? 1 : 0.55)
+        func wave(_ rate: Double, _ phase: Double) -> Float { Float((sin(seconds * rate + phase) * 0.65 + sin(seconds * rate * 1.7 + phase * 3) * 0.35) * size) }
+        camera.position += SIMD3(wave(61, 0) * 0.05, wave(73, 1) * 0.06, wave(67, 2) * 0.05)
+        camera.orientation *=
+            simd_quatf(angle: wave(53, 0.4) * 0.035, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: wave(47, 1.1) * 0.045, axis: SIMD3(0, 0, 1))
+            * simd_quatf(angle: wave(41, 2.3) * 0.025, axis: SIMD3(0, 1, 0))
+        jolted *= exp(-7 * frameSeconds)
+    }
+
+    /// The onboard camera on its mount: a millimetre's buzz flat out, more over kerbs and grass.
+    private func shaken(_ speed: Double, _ ground: Surface, _ frameSeconds: Double) -> (lift: Double, tilt: Double) {
+        seconds = (seconds + frameSeconds).truncatingRemainder(dividingBy: 1000)
+        let pace = min(1, abs(speed) / 85)
+        let size: Double =
+            switch ground {
+            case .asphalt: 0.0012 * pace * pace
+            case .kerb, .highKerb: 0.005 * pace
+            case .grass, .gravel: 0.009 * pace
+            }
+        let wave = sin(seconds * 83) * 0.6 + sin(seconds * 131 + 1.3) * 0.4
+        return (wave * size, sin(seconds * 97 + 0.6) * size * 0.45)
     }
 }

@@ -11,6 +11,8 @@ public enum Ground {
     /// Past the walls the ground follows the road up to `landFrom` m, then blends into the land.
     private static let landFrom: Double = 40
     private static let landTo: Double = 200
+    /// Past the walls of a banked corner, its side falls to the ground around over this (m).
+    private static let bankFoot: Double = 14
 
     /// The road's heights round a point (1/d⁴ weighted), and how far beyond the walls it lies.
     static func roadSurround(_ track: Track) -> @Sendable (Vec2) -> (beyond: Double, height: Double) {
@@ -21,6 +23,20 @@ public enum Ground {
         var spacing = 0.0
         for i in 1..<track.samples.count { spacing = max(spacing, track.samples[i].distance - track.samples[i - 1].distance) }
         let wallReach = track.maxHalfWidth + (track.maxRunoffWidth ?? track.runoffWidth) + 2 * Double(every) * spacing
+        let banked = track.samples.filter { $0.bank != 0 }
+        /// What the side of a banked corner adds to the ground at `p`, `beyond` m past its walls.
+        @Sendable func bankSide(_ p: Vec2, _ beyond: Double) -> Double {
+            if beyond >= bankFoot { return 0 }
+            var nearest: TrackSample?
+            var best = (wallReach + bankFoot) * (wallReach + bankFoot)
+            for s in banked {
+                let (dx, dz) = (s.position.x - p.x, s.position.z - p.z)
+                if dx * dx + dz * dz < best { (nearest, best) = (s, dx * dx + dz * dz) }
+            }
+            guard let nearest else { return 0 }
+            let f = 1 - beyond / bankFoot
+            return bankRise(nearest, (p - nearest.position).dot(nearest.normal)) * f * f * (3 - 2 * f)
+        }
         return { p in
             var sum = 0.0
             var weights = 0.0
@@ -35,7 +51,7 @@ public enum Ground {
             if nearest < wallReach * wallReach {
                 let beyond = clearance(track, p)
                 if beyond <= 0 { return (beyond, locateOnTrack(track, p).height) }
-                return (beyond, sum / weights)
+                return (beyond, sum / weights + bankSide(p, beyond))
             }
             return (nearest.squareRoot(), sum / weights)
         }
@@ -73,6 +89,17 @@ public enum Ground {
         }
     }
 
+    /// `track` as the ground sees it where a bridge carries it (`stretch`, shares of the lap): level
+    /// from one end to the other.
+    public static func under(bridge stretch: ClosedRange<Double>, of track: Track) -> Track {
+        let on = track.samples.indices.filter { stretch.contains(track.samples[$0].distance / track.length) }
+        guard let first = on.first, let last = on.last, first < last else { return track }
+        var level = track
+        let (a, b) = (track.samples[first].height, track.samples[last].height)
+        for i in on { level.samples[i].height = a + (b - a) * Double(i - first) / Double(last - first) }
+        return level
+    }
+
     /// On the real land, a lake's bed lies this far under its water (m; the web's `LAKE_DEPTH`).
     public static let lakeDepth: Double = 2
     /// Past its shore, the land eases from the lake's level to its own over this far (m).
@@ -86,6 +113,17 @@ public enum Ground {
             let steps = max(1, Int((jsHypot(b.x - a.x, b.z - a.z) / 4).rounded(.up)))
             return (0..<steps).map { k in a + (b - a) * (Double(k) / Double(steps)) }
         }
+    }
+
+    /// Distance from `p` to a ring's edges (m; the web's `distanceToRing`).
+    public static func distance(_ p: Vec2, to ring: [Vec2]) -> Double {
+        var d = Double.infinity
+        for (i, a) in ring.enumerated() {
+            let e = ring[(i + 1) % ring.count] - a
+            let t = max(0, min(1, ((p.x - a.x) * e.x + (p.z - a.z) * e.z) / (e.x * e.x + e.z * e.z == 0 ? 1 : e.x * e.x + e.z * e.z)))
+            d = min(d, jsHypot(p.x - a.x - e.x * t, p.z - a.z - e.z * t))
+        }
+        return d
     }
 
     /// A lake's water level on the land (the web's `lakeLevel`): the median of the dry ground along
@@ -107,12 +145,7 @@ public enum Ground {
                     continue
                 }
                 if insidePolygon(p, shore.ring) { return shore.level - lakeDepth }
-                var d = Double.infinity
-                for (i, a) in shore.ring.enumerated() {
-                    let e = shore.ring[(i + 1) % shore.ring.count] - a
-                    let t = max(0, min(1, ((p.x - a.x) * e.x + (p.z - a.z) * e.z) / (e.x * e.x + e.z * e.z == 0 ? 1 : e.x * e.x + e.z * e.z)))
-                    d = min(d, jsHypot(p.x - a.x - e.x * t, p.z - a.z - e.z * t))
-                }
+                let d = distance(p, to: shore.ring)
                 if d >= shoreBand { continue }
                 let f = d / shoreBand
                 return shore.level + (h - shore.level) * f * f * (3 - 2 * f)
@@ -193,7 +226,7 @@ public enum Ground {
                     let p = s.position + s.normal * o
                     guard let t = grid.triangle(p.x, p.z) else { continue }
                     let h = zip(t.vertices, t.weights).reduce(0) { $0 + grid.heights[$1.0] * $1.1 }
-                    let excess = h - (s.height - drop)
+                    let excess = h - (surfaceHeight(s, o) - drop)
                     if excess <= 0.01 { continue }
                     raised += 1
                     for i in t.vertices { grid.heights[i] -= excess }

@@ -1,4 +1,5 @@
 import { pavingSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
 import {
   LAS_VEGAS_CITY,
@@ -15,12 +16,13 @@ import {
   LAS_VEGAS_TUNNEL,
   LAS_VEGAS_WOODS,
 } from './lasVegasLayout';
+import { LAS_VEGAS_LAND } from './lasVegasLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /**
  * Las Vegas (Las Vegas Strip Circuit), a night race (Singapore's night look, 01_docs/themes.md): a
  * deep navy sky with stars, the track bright under floodlights, the ground dark paving (car parks
- * and sidewalks), guard rails with catch fences (a street circuit); the Strip's hotels and casinos
+ * and sidewalks), concrete walls with catch fences (a street circuit); the Strip's hotels and casinos
  * from OpenStreetMap with their real heights and lit windows, the Sphere, Paris's Eiffel Tower, the
  * Fountains of Bellagio and the Stratosphere far to the north (2.4d.2); the real pit lane and pit
  * buildings (positions in the generated lasVegasLayout.ts).
@@ -54,7 +56,10 @@ export const LAS_VEGAS_THEME = realCircuitTheme(
     edgeLineInset: 0,
     trees: createTrees,
     parkTrees: 0,
-    barrier: 'armcoFence',
+    groundHeight: landGroundHeight(LAS_VEGAS_LAND, []),
+    groundUnderRoutes: true,
+    inlandWater: true,
+    barrier: 'concrete',
     night: { floodlightSpacing: 30 },
   },
 );

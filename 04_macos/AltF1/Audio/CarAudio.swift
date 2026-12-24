@@ -51,6 +51,12 @@ final class CarAudio {
         }
     }
 
+    /// The race paused (iOS, I.1): silence until the next tick's cues.
+    func silence() {
+        memory = .new
+        feed?.send(.silent)
+    }
+
     /// The race left the screen.
     func stop() {
         guard feed != nil else { return }

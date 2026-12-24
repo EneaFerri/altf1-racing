@@ -11,11 +11,10 @@ nonisolated struct SceneryParts: Sendable {
         case belleEpoque, copper, chapel
         case sea, piers, pool
         case hullWhite, hullNavy, superstructure, cabinGlass
-        case palmTrunk, palmFronds, treeTrunk, treeCrown
-        /// Lifelike trees (`CircuitLook.Trees.real`): leaf and needle cards, their cores, bark.
+        /// The trees (`Trees.swift`): leaf and needle cards, their cores, bark.
         case leaves, leafCore, needles, needleCore, barkPlane, barkPine, palmLeaf, palmDry, palmBark
-        /// Spa's Norway spruces (`CircuitLook.Trees.ardennes`): their darker needles and cores.
-        case spruceNeedles, spruceCore
+        /// The woods' conifers (`Trees.addConifer`): whole trees on crossed cards.
+        case conifers
         case standCrowd, standConcrete, standRoof, pitConcrete, pitGarage, pitLane
         case tunnelInside, tunnelOutside, tunnelLights
         case hills
@@ -29,9 +28,11 @@ nonisolated struct SceneryParts: Sendable {
         /// Baku's: the old town's limestone (the Maiden Tower, the walls), the Flame Towers' glass,
         /// the Carpet Museum's carpet and its wound ends.
         case limestone, flameGlass, carpet, carpetEnd
-        /// Baku's pit boxes (`BakuPit`): each team's crew (overalls, helmets; the last kit neutral),
+        /// Baku's pit boxes (`PitScenery`): each team's crew (overalls, helmets; the last kit neutral),
         /// gloves, boots and tyres, the gantries' steel, their lights, the garages' band.
         case crewSuit(Int), crewHelmet(Int), pitBlack, pitSteel, pitLight, pitBand
+        /// A pit building's (`CircuitLook.PitBuilding`): its cladding and slabs, its glazed floors.
+        case pitCladding, pitGlass
         /// Mexico City's (`MexicoScenery`): the stadiums' crowds (the Foro Sol's, the ballpark's),
         /// fascias with boards, outer facades, steel (masts, trusses, scaffolding), floodlights,
         /// screens, the ballpark's white roof, the GP's canopy and podium, mown turf, roof water
@@ -42,9 +43,9 @@ nonisolated struct SceneryParts: Sendable {
         /// the main stand's roof (steel on top, rust-brown under), the run-off painted green and
         /// blue, the hospitality's white parasols.
         case fasciaGreen, roofSteel, roofUnder, paintGreen, paintBlue, parasol
-        /// Mexico City's lifelike trees: ash, eucalyptus, cypress, fan palm.
+        /// More trees: ash, eucalyptus, cypress, fan palm.
         case ashLeaves, ashCore, barkAsh, eucalyptusLeaves, eucalyptusCore, barkEucalyptus
-        case cypressLeaves, cypressCore, fanLeaf, palmSkirt, barkFanPalm
+        case cypresses, eldarPines, fanLeaf, palmSkirt, barkFanPalm
         /// Jeddah's (`JeddahScenery`), on the horizon: the Jeddah Tower's glass and its floodlit
         /// unfinished top, the cranes, aviation and work lights; King Fahd's Fountain's jet and spray.
         case towerGlass, towerTop, craneSteel, aviationLight, workLight, fountainJet, fountainSpray
@@ -60,19 +61,48 @@ nonisolated struct SceneryParts: Sendable {
         /// Miami's marina: its sandy floor, the yacht club's walls and blue roof, the marquees'
         /// dark and white canvas.
         case marinaSand, clubWall, clubRoof, tentDark, tentWhite
+        /// The trackside (`Trackside.swift`): the distance boards, a light panel's
+        /// dark lamps, the marshals' canopies and extinguishers.
+        case brakeBoard, lightPanel, marshalWhite, extinguisher
+        /// A finish of the circuit's own props (`CircuitProps`); `far`: on the horizon.
+        case prop(String, far: Bool)
+        /// Las Vegas' (`LasVegasScenery.swift`): the Sphere's LEDs, the Eiffel Tower's gilded steel and lit
+        /// platforms, the Strat's concrete, the hotels' neon.
+        case ledSphere, goldSteel, goldLight, stratConcrete, neon(Int)
+        /// The weathered concrete of Monza's old oval (`MonzaScenery.swift`).
+        case oldConcrete
+        /// An exhibition hall's or a works' cladding (a big low building of a circuit with its props).
+        case hallWall
     }
 
     var meshes: [Part: MeshBuilder] = [:]
+    /// The stands' rows of seats, for the crowd.
+    var seats: [SeatRow] = []
     /// The style of each of `track.walls`.
     var wallStyles: [WallStyle] = []
 
+    /// `part`'s mesh, changed in place: a wood adds its leaves without copying those already there.
     subscript(part: Part) -> MeshBuilder {
         get { meshes[part] ?? MeshBuilder() }
-        set { meshes[part] = newValue }
+        _modify { yield &meshes[part, default: MeshBuilder()] }
     }
 
     /// `part`'s mesh changed in place (no copy of what it already holds).
     mutating func edit(_ part: Part, _ change: (inout MeshBuilder) -> Void) { change(&meshes[part, default: MeshBuilder()]) }
+
+    /// What `build` adds, drawn on flat ground at 0, stood on the ground: every point raised by
+    /// `height` under it.
+    mutating func raised(by height: (Vec2) -> Double, _ build: (inout SceneryParts) -> Void) {
+        var flat = SceneryParts()
+        build(&flat)
+        func up(_ p: SIMD3<Float>) -> SIMD3<Float> { SIMD3(p.x, p.y + Float(height(Vec2(Double(p.x), Double(p.z)))), p.z) }
+        for (part, mesh) in flat.meshes {
+            var mesh = mesh
+            mesh.positions = mesh.positions.map(up)
+            self[part].append(mesh)
+        }
+        seats += flat.seats.map { SeatRow(front: $0.front.map(up), back: $0.back.map(up), finish: $0.finish) }
+    }
 }
 
 /// Builds a real circuit's surroundings (the web's `realCircuitTheme.ts` and `scenery/*`): on the
@@ -93,52 +123,75 @@ nonisolated enum SceneryGeometry {
 
     struct Result: Sendable {
         var parts: SceneryParts
-        /// The drawn ground (nil on a flat circuit: the plain ground plane stays).
-        var ground: Ground.Grid?
+        var ground: Ground.Grid
     }
 
-    /// `pitLane`: the circuit built with its drivable pit lane, for a circuit whose town is cleared
-    /// off it and whose boxes get garages, gantries and crews (Baku: `BakuPit`).
+    /// `pitLane`: the circuit built with its drivable pit lane, the town cleared off it, its boxes with
+    /// their garages, gantries and crews (`PitScenery`). `props`: its own props, everything plain
+    /// giving way where they stand.
     static func build(
-        _ track: Track, _ scenery: CircuitScenery, _ land: LandGrid?, _ look: CircuitLook, pitLane: Track? = nil
+        _ track: Track, _ scenery: CircuitScenery, _ land: LandGrid, _ look: CircuitLook, pitLane: Track, props: CircuitProps?
     ) -> Result {
         var parts = SceneryParts()
+        var scenery = scenery
+        let covers = props?.covers ?? []
+        if !covers.isEmpty { clear(&scenery, track, of: covers) }
         let sea = scenery.sea ?? []
         let lakes = scenery.surroundings?.lakes ?? []
-        // The ground: on the real land (Monaco, São Paulo: its lakes sunk into it), else flat at 0.
-        var grid: Ground.Grid?
-        var lakeLevels: [Double] = []
-        if let land, track.elevated {
-            let dry = Ground.onLand(track, land, sea: sea)
-            lakeLevels = lakes.map { Ground.lakeLevel(dry, $0) }
-            let height = lakes.isEmpty ? dry : Ground.withLakes(dry, lakes)
-            grid = Ground.grid(track, height: height, routes: track.routes.contains(where: \.pit))
+        // The ground: the real land, its lakes sunk into it; level under a bridge.
+        let onGround = look.bridge.map { Ground.under(bridge: $0, of: track) } ?? track
+        let laneOnGround = look.bridge.map { Ground.under(bridge: $0, of: pitLane) } ?? pitLane
+        let dry = Ground.onLand(onGround, land, sea: look.inlandWater ? [] : sea)
+        let lakeLevels = lakes.map { Ground.lakeLevel(dry, $0) }
+        let waters = lakes + (look.inlandWater ? sea : [])
+        // Settled under the pit lane in every mode: it is drawn at its heights.
+        let grid = Ground.grid(laneOnGround, height: waters.isEmpty ? dry : Ground.withLakes(dry, waters), routes: true)
+        let ground: (Vec2) -> Double = { grid.height($0) ?? 0 }
+        // The town's water: the sea at 0, or inland, each piece at its own level.
+        var waterLevel: (Vec2) -> Double = { _ in 0 }
+        if look.inlandWater, !sea.isEmpty {
+            let levels = sea.map { Ground.lakeLevel(dry, $0) }
+            waterLevel = { p in
+                levels[sea.firstIndex { insidePolygon(p, $0) } ?? sea.indices.min { Ground.distance(p, to: sea[$0]) < Ground.distance(p, to: sea[$1]) }!]
+            }
         }
-        let ground: (Vec2) -> Double = { p in grid?.height(p) ?? 0 }
-        if let grid { addGround(&parts, grid, look) }
+        addGround(&parts, grid, look)
 
         parts.wallStyles = wallStyles(track, scenery, look.barrier)
         var keepClear: [Circle] = []
         addStands(&parts, track, scenery, look, ground, &keepClear)
-        addPit(&parts, track, scenery, look, ground, &keepClear)
+        let lane = PitScenery.clearance(pitLane)
+        if look.pitBuilding != nil {
+            // The boxes' own garages stand along the lane: OSM's pit buildings there give way.
+            scenery.pitBuildings.removeAll { PitScenery.blocks(footprintBox(track, $0).corners, lane) }
+        }
+        addPit(&parts, track, scenery, look, ground, &keepClear, lane: pitLane.routes.first(where: \.pit))
         if let stadiums = scenery.stadiums {
             if case .miami = look.landmarks {
-                for outline in stadiums { addHardRockStadium(&parts, open(outline)) }
+                for outline in stadiums {
+                    let level = outline.map(ground).min()!
+                    parts.raised(by: { _ in level }) { addHardRockStadium(&$0, open(outline)) }
+                }
             } else {
-                addStadiums(&parts, track, stadiums, &keepClear)
+                parts.raised(by: ground) { addStadiums(&$0, track, stadiums, grid, &keepClear) }
             }
         }
         var marina: [Vec2] = []
         if case .miami = look.landmarks {
-            marina = addMiamiMarina(&parts, track)
-            addMiamiBridge(&parts, track)
+            // Laid on the ground, level, as the real one is: at the highest point under it.
+            var flat = SceneryParts()
+            marina = addMiamiMarina(&flat, track)
+            let level = marina.map(ground).max() ?? 0
+            parts.raised(by: { _ in level }) { $0 = flat }
+            addMiamiBridge(&parts, track, on: onGround)
         }
         var town = scenery.city ?? []
-        if let pitLane {
-            let clear = BakuPit.clearance(pitLane)
-            town.removeAll { BakuPit.blocks(open($0.points), clear) }
-            if track.routes.contains(where: \.pit) { BakuPit.add(&parts, track, ground, &keepClear) }
+        town.removeAll { PitScenery.blocks(open($0.points), lane) }
+        scenery.surroundings?.buildings.removeAll { PitScenery.blocks(open($0.points), lane) }
+        if let building = look.pitBuilding {
+            PitScenery.addBuilding(&parts, pitLane, building, ground, &keepClear, glassTile: look.night ? 28 : 4)
         }
+        if track.routes.contains(where: \.pit) { PitScenery.add(&parts, track, &keepClear) }
 
         // A park circuit's town round it (São Paulo): its buildings like a town circuit's, domes apart.
         let around = scenery.surroundings?.buildings ?? []
@@ -161,18 +214,42 @@ nonisolated enum SceneryGeometry {
         addTown(&parts, track, city, look, domes: domes)
         if let walls = scenery.cityWalls { addCityWalls(&parts, track, walls, ground) }
         if look.night { addFloodlights(&parts, track, ground) }
-        addWater(&parts, track, scenery, ground)
+        parts.raised(by: waterLevel) { addWater(&$0, track, scenery) }
+        for fountains in city where fountains.landmark == "fountains" {
+            let ring = open(fountains.points)
+            let middle = ring.reduce(Vec2.zero, +) * (1 / Double(ring.count))
+            guard let lake = sea.first(where: { insidePolygon(middle, $0) }) else { continue }
+            addBellagioFountains(&parts, ring, lake: open(lake), level: Float(waterLevel(middle)))
+        }
+        if let oval = scenery.oval, let width = scenery.ovalWidth { addOldRaceway(&parts, track, oval, width: width, ground, &keepClear) }
+        addPools(&parts, scenery, ground)
         for (ring, level) in zip(lakes, lakeLevels) {
             // The water a little under the level its banks ease to, so the shore never shows through.
             parts[.lake].polygon(open(ring), y: Float(level - 0.15), tile: 12)
         }
-        if look.skyline, let land { addSkyline(&parts, track, scenery.surroundings?.north ?? Vec2(0, -1), land) }
+        if look.skyline { addSkyline(&parts, track, scenery.surroundings?.north ?? Vec2(0, -1), land) }
+        for tunnel in scenery.tunnels ?? [] { addTunnel(&parts, track, tunnel) }
         if let tunnel = scenery.tunnel { addTunnel(&parts, track, tunnel) }
+        if let props { addProps(&parts, props, ground) }
         if look.hills { addHills(&parts, track, sea) }
         if case .mexico = look.landmarks { addValleyOfMexico(&parts, track, north: scenery.surroundings?.north ?? Vec2(0, -1)) }
-        let covered = (lakes + (marina.isEmpty ? [] : [marina])).map { TownBuilding(points: $0, height: 0, base: 0) }
+        let covered = (lakes + covers + (marina.isEmpty ? [] : [marina])).map { TownBuilding(points: $0, height: 0, base: 0) }
+        addTrackside(&parts, track, blocked: (city + covered).map(\.points) + sea, ground, &keepClear)
         addTrees(&parts, track, scenery, city + covered, look, ground, keepClear)
         return Result(parts: parts, ground: grid)
+    }
+
+    /// Takes the plain stands, pit buildings and buildings off the ground the circuit's own props
+    /// cover (the web's `CircuitExtra.clears`).
+    private static func clear(_ scenery: inout CircuitScenery, _ track: Track, of covers: [[Vec2]]) {
+        func covered(_ points: [Vec2]) -> Bool {
+            let c = points.reduce(Vec2.zero, +) * (1 / Double(points.count))
+            return covers.contains { insidePolygon(c, $0) }
+        }
+        scenery.stands.removeAll { covered(footprintBox(track, $0.footprint).corners) }
+        scenery.pitBuildings.removeAll { covered(footprintBox(track, $0).corners) }
+        scenery.city?.removeAll { covered($0.points) }
+        scenery.surroundings?.buildings.removeAll { covered($0.points) }
     }
 
     // MARK: Ground
@@ -215,14 +292,56 @@ nonisolated enum SceneryGeometry {
                 }
             }
         }
+        addFarLand(&low, grid)
         parts[.groundLow] = low
         parts[.groundHigh] = high
     }
 
+    /// How far past the grid its land runs on (m), and the steps it is drawn in there.
+    private static let farLand: [Float] = [0, 260, 900, 2800]
+
+    /// The land past the grid's edge, out to the horizon: from the edge's own heights to their mean;
+    /// the sea's floor stays under the sea.
+    private static func addFarLand(_ builder: inout MeshBuilder, _ grid: Ground.Grid) {
+        let (c1, r1) = (grid.cols - 1, grid.rows - 1)
+        // Once round the edge.
+        let edge = (0..<c1).map { ($0, 0) } + (0..<r1).map { (c1, $0) } + (0..<c1).map { (c1 - $0, r1) } + (0..<r1).map { (0, r1 - $0) }
+        let heights = edge.map { Float(grid.heights[$0.1 * grid.cols + $0.0]) }
+        func isSea(_ h: Float) -> Bool { h <= Float(Ground.seaFloor) + 0.5 }
+        let dry = heights.filter { !isSea($0) }
+        guard !dry.isEmpty else { return }
+        let mean = dry.reduce(0, +) / Float(dry.count)
+        let base = UInt32(builder.positions.count)
+        for (k, (c, r)) in edge.enumerated() {
+            let out = SIMD2<Float>(c == 0 ? -1 : c == c1 ? 1 : 0, r == 0 ? -1 : r == r1 ? 1 : 0)
+            let from = SIMD2(Float(grid.minX + Double(c) * grid.cell), Float(grid.minZ + Double(r) * grid.cell))
+            for far in farLand {
+                let p = from + out * far
+                let f = far / farLand.last!
+                let h = isSea(heights[k]) ? heights[k] : heights[k] + (mean - heights[k]) * f * f * (3 - 2 * f)
+                builder.positions.append(SIMD3(p.x, h, p.y))
+                builder.normals.append(SIMD3(0, 1, 0))
+                builder.uvs.append(p / 6)
+            }
+        }
+        let steps = UInt32(farLand.count)
+        for k in 0..<UInt32(edge.count) {
+            let next = (k + 1) % UInt32(edge.count)
+            for step in 0..<(steps - 1) {
+                let (a, b) = (base + k * steps + step, base + next * steps + step)
+                // Counter-clockwise seen from above.
+                builder.indices += [a, b, a + 1, a + 1, b, b + 1]
+            }
+        }
+    }
+
     // MARK: Walls
 
-    /// Concrete by the stands and the pit lane, tyres beside gravel, else the circuit's barrier; a
-    /// street circuit's walls (Jeddah's) all round the lap, by the stands and the gravel too.
+    /// Beyond a real run-off wider than this the barrier is tyres (m): a car may arrive fast there.
+    private static let tyresBeyond = 12.0
+
+    /// Concrete by the stands and the pit lane, tyres beyond a wide run-off, else the circuit's
+    /// barrier; a street circuit's walls (Jeddah's) all round the lap, by the stands too.
     static func wallStyles(_ track: Track, _ scenery: CircuitScenery, _ barrier: WallStyle) -> [WallStyle] {
         let margin = 15 / track.length
         func stretches(_ spots: [TrackSpot]) -> [(TrackSide, Double, Double)] {
@@ -240,12 +359,12 @@ nonisolated enum SceneryGeometry {
         let concrete = scenery.stands.flatMap { stretches($0.footprint) } + stretches(scenery.pitLane.path)
         return track.walls.map { wall in
             if wall.route >= 0 { return .concrete }
-            if case .streetWall = barrier { return barrier }
             let side: TrackSide = wall.normal.dot(track.samples[wall.sample].normal) < 0 ? .right : .left
+            let wide = runoffAt(track, side, wall.sample) > tyresBeyond
+            if case .streetWall = barrier { return wide ? .tyres : barrier }
             let at = wall.progress / track.length
             if concrete.contains(where: { $0.0 == side && at >= $0.1 && at <= $0.2 }) { return .concrete }
-            if track.sides[side].runoff[wall.sample] == .gravel { return .tyres }
-            return barrier
+            return wide ? .tyres : barrier
         }
     }
 
@@ -273,10 +392,28 @@ nonisolated enum SceneryGeometry {
                         frame * placed(SIMD3(0, height / 2, -(Float(row) + 0.5) * rowDepth), scale: SIMD3(length, height, rowDepth)),
                         tile: 4)
                 }
+                parts.seats += (0..<rows).map { row in
+                    func edge(_ z: Float) -> [SIMD3<Float>] {
+                        [-1, 1].map { frame.point(SIMD3($0 * length / 2, Float(row + 1) * rowRise, -z * rowDepth)) }
+                    }
+                    return SeatRow(front: edge(Float(row)), back: edge(Float(row + 1)))
+                }
                 let back = Float(rows) * rowRise + 5
                 parts[.standConcrete].box(frame * placed(SIMD3(0, back / 2, -depth - 0.3), scale: SIMD3(length, back, 0.6)), tile: 3)
                 parts[.standRoof].box(
                     frame * placed(SIMD3(0, back, -depth / 2 + 1), pitch: 0.12, scale: SIMD3(length + 2, 0.4, depth + 4)), tile: 3)
+                // The steel that carries it, and at night the lamps over the seats.
+                for k in 0..<4 {
+                    let x = length * ((Float(k) + 0.5) / 4 - 0.5)
+                    parts[.pitSteel].box(
+                        frame * placed(SIMD3(x, back - 0.42, -depth / 2 + 1), pitch: 0.12, scale: SIMD3(0.16, 0.5, depth + 3.4)))
+                    parts[.pitSteel].bar(
+                        frame.point(SIMD3(x, back - 3, -depth)), frame.point(SIMD3(x, back - 1.1, -depth * 0.45)), width: 0.12, height: 0.12)
+                    if look.night {
+                        parts[.floodLamp].box(
+                            frame * placed(SIMD3(x, back - 0.75, -depth * 0.2), pitch: 0.12, scale: SIMD3(1.3, 0.1, 0.28)))
+                    }
+                }
                 keepClear.append(box.cover)
             }
         }
@@ -285,7 +422,7 @@ nonisolated enum SceneryGeometry {
     /// The pit buildings (garages facing the lane) and, outside the Grand Prix, the pit lane itself.
     private static func addPit(
         _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ look: CircuitLook,
-        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle]
+        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle], lane: Track?
     ) {
         let drivable = track.routes.contains(where: \.pit)
         let onLane = pitLaneFootprint(track, margin: 1)
@@ -310,8 +447,31 @@ nonisolated enum SceneryGeometry {
             keepClear += pitLaneFootprint(track, margin: 4)
         } else {
             let path = alongTrack(track, scenery.pitLane.path, step: 8)
-            addRibbon(&parts[.pitLane], path, width: Float(scenery.pitLane.width), lift: 0.03, ground: ground, tile: 8)
+            if let lane {
+                addLane(&parts[.pitLane], track, lane)
+                let drawn = lane.samples.filter { $0.distance >= lane.branch?.from ?? 0 }
+                keepClear += polylineFootprint(drawn.map(\.position), r: (drawn.map(\.halfWidth).max() ?? 0) + 4, step: 4)
+            }
             keepClear += polylineFootprint(path, r: scenery.pitLane.width / 2 + 4, step: 8)
+        }
+    }
+
+    /// The real pit lane where it isn't the track itself, at its own heights.
+    private static func addLane(_ builder: inout MeshBuilder, _ track: Track, _ lane: Track) {
+        guard let branch = lane.branch else { return }
+        let up = SIMD3<Float>(0, 1, 0)
+        for (a, b) in zip(lane.samples, lane.samples.dropFirst()) where a.distance >= branch.from && b.distance <= branch.to {
+            let main = locateOnLoop(track, a.position)
+            guard abs(main.lateral) > main.halfWidth else { continue }
+            func at(_ s: TrackSample, _ k: Double) -> SIMD3<Float> {
+                let p = s.position + s.normal * (k * s.halfWidth)
+                return SIMD3(Float(p.x), Float(s.height) + 0.018, Float(p.z))
+            }
+            let wide = Float(a.halfWidth * 2) / 8
+            let (from, to) = (Float(a.distance) / 8, Float(b.distance) / 8)
+            builder.quad(
+                at(a, -1), at(a, 1), at(b, -1), at(b, 1), normals: up, up,
+                uv: SIMD2(0, from), SIMD2(wide, from), SIMD2(0, to), SIMD2(wide, to))
         }
     }
 
@@ -382,6 +542,17 @@ nonisolated enum SceneryGeometry {
             case "kingFahd":
                 addKingFahdFountain(&parts, ring, horizon: horizon(track, look))
                 continue
+            case "sphere":
+                addSphere(&parts, ring, base: Float(b.base), height: Float(b.height))
+                continue
+            case "eiffel":
+                addEiffelTower(&parts, ring, base: Float(b.base), height: Float(b.height))
+                continue
+            case "strat":
+                addStrat(&parts, ring, base: Float(b.base), height: Float(b.height), horizon: horizon(track, look))
+                continue
+            case "fountains":
+                continue
             default: break
             }
             let pick = Int(random.next() * Double(palette))
@@ -391,9 +562,14 @@ nonisolated enum SceneryGeometry {
                 let wall: SceneryParts.Part = b.height > tower ? .nightTower : .nightWall(pick % 3)
                 parts[wall].walls(ring, bottom: Float(b.base), top: top, cells: 8)
                 parts[.roofNight].polygon(ring, y: top)
+                if case .lasVegas = look.landmarks, b.height > neonFrom {
+                    addNeon(&parts, ring, top: top, height: Float(b.height), colour: index % neonColours)
+                }
             } else {
                 if b.height > tower {
                     parts[.glass].walls(ring, bottom: Float(b.base), top: top, bay: 3, floor: 3.6)
+                } else if look.props, b.height < tower, ringArea(ring) > hallArea {
+                    parts[.hallWall].walls(ring, bottom: Float(b.base), top: top, bay: 12, floor: Float(b.height))
                 } else {
                     parts[.facade(pick)].walls(ring, bottom: Float(b.base), top: top)
                 }
@@ -409,6 +585,20 @@ nonisolated enum SceneryGeometry {
         // Marina Bay Sands: its three towers are buildings; the SkyPark joins them on top.
         let sands = city.filter { $0.landmark == "sands" }
         if sands.count > 1 { addSkyPark(&parts, sands) }
+    }
+
+    /// Las Vegas' hotels from this height on wear neon (m), in this many colours.
+    private static let neonFrom = 45.0
+    static let neonColours = 4
+
+    /// From this area on a low building is a hall, not a house (m²).
+    private static let hallArea: Double = 1500
+
+    private static func ringArea(_ ring: [Vec2]) -> Double {
+        abs(ring.indices.reduce(0) { sum, i in
+            let (a, b) = (ring[i], ring[(i + 1) % ring.count])
+            return sum + a.x * b.z - b.x * a.z
+        } / 2)
     }
 
     /// A domed roof (a gym, a church): rings stepping in towards the middle, flat on top.
@@ -567,8 +757,8 @@ nonisolated enum SceneryGeometry {
 
     // MARK: Water
 
-    /// The sea, Port Hercule's piers and their yachts moored stern-to, the pools.
-    private static func addWater(_ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ ground: (Vec2) -> Double) {
+    /// The sea, Port Hercule's piers and their yachts moored stern-to.
+    private static func addWater(_ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery) {
         let sea = scenery.sea ?? []
         for ring in sea { parts[.sea].polygon(open(ring), y: seaLevel, tile: 12) }
         for ring in scenery.islands ?? [] { parts[.groundLow].polygon(open(ring), y: seaLevel + 0.01, tile: 6) }
@@ -582,6 +772,10 @@ nonisolated enum SceneryGeometry {
         }
         let boats = mooredBoats(piers, water: sea, clear: { clearance(track, $0) > 3 }, seed: 17)
         addYachts(&parts, boats)
+    }
+
+    /// Swimming pools, draped over the ground.
+    private static func addPools(_ parts: inout SceneryParts, _ scenery: CircuitScenery, _ ground: (Vec2) -> Double) {
         for ring in scenery.pools ?? [] {
             let r = open(ring)
             parts[.pool].polygon(r, y: 0, tile: 4, heights: r.map { Float(ground($0)) + 0.06 })
@@ -627,16 +821,19 @@ nonisolated enum SceneryGeometry {
         func at(_ i: Int) -> Double { track.samples[i].distance / track.length }
         func inSpan(_ i: Int) -> Bool { span.from <= span.to ? at(i) >= span.from && at(i) <= span.to : at(i) >= span.from || at(i) <= span.to }
         guard let first = (0..<n).first(where: { inSpan($0) && !inSpan(($0 - 1 + n) % n) }) else { return }
-        var samples: [TrackSample] = []
-        var k = 0
-        while k < n && inSpan((first + k) % n) {
-            samples.append(track.samples[(first + k) % n])
-            k += 1
-        }
+        let indices = Array((0..<n).lazy.map { (first + $0) % n }.prefix(while: inSpan))
+        let samples = indices.map { track.samples[$0] }
         guard samples.count >= 2 else { return }
+        /// How far the run-off's wall is from the road's edge (m), by the sample's distance.
+        func walls(_ side: TrackSide) -> [Double: Double] {
+            Dictionary(uniqueKeysWithValues: indices.map { (track.samples[$0].distance, runoffAt(track, side, $0)) })
+        }
+        let (left, right) = (walls(.left), walls(.right))
         let innerHeight: Float = 6.5
         let roof = Float(span.height)
-        func inner(_ s: TrackSample, _ side: Double) -> Double { side * (s.halfWidth + track.runoffWidth + 0.3) }
+        func inner(_ s: TrackSample, _ side: Double) -> Double {
+            side * (s.halfWidth + (side > 0 ? right : left)[s.distance]! + 0.3)
+        }
         func outer(_ s: TrackSample, _ side: Double) -> Double { inner(s, side) + side * 1.5 }
         func point(_ s: TrackSample, _ offset: Double, _ y: Float) -> SIMD3<Float> {
             let p = s.position + s.normal * offset
@@ -695,15 +892,43 @@ nonisolated enum SceneryGeometry {
         let water = sea.flatMap { $0 }
         let toSea = water.isEmpty ? 0 : atan2(water.map(\.z).reduce(0, +) / Double(water.count) - centre.z, water.map(\.x).reduce(0, +) / Double(water.count) - centre.x)
         let land = toSea + .pi
-        var random = SceneryRandom(23)
-        let count = 34
-        for i in 0..<count {
-            let angle = land - 1.2 + 2.4 * Double(i) / Double(count) + random.next() * 0.15
-            let distance = 1100 + random.next() * 550
-            let height = Float(160 + random.next() * 260)
-            let radius = height * Float(0.9 + random.next() * 0.6)
-            let p = centre + Vec2(cos(angle), sin(angle)) * distance
-            parts[.hills].pyramid(placed(SIMD3(Float(p.x), -10, Float(p.z)), yaw: Float(random.next() * 6)), sides: 5 + Int(random.next() * 3), radius: radius, height: height)
+        // From above the town's last slopes to the crests: a fan of ridges, their spurs running down to
+        // it, lower to either end where they reach the sea.
+        let (rays, steps) = (150, 34)
+        let spread = 1.45
+        func point(_ i: Int, _ j: Int) -> SIMD3<Float> {
+            let across = Double(i) / Double(rays) * 2 - 1
+            let out = Double(j) / Double(steps)
+            let angle = land + across * spread
+            let p = centre + Vec2(cos(angle), sin(angle)) * (980 + out * 2100)
+            let (u, v) = (Float(p.x / 1900 + 40), Float(p.z / 1900 + 40))
+            let warp = ProceduralTextures.fbm(u * 0.5, v * 0.5, period: 64, octaves: 2, seed: 401)
+            let ridge = 1 - abs(2 * ProceduralTextures.fbm(u + warp, v + warp * 0.6, period: 128, octaves: 4, seed: 402) - 1)
+            let crag = ProceduralTextures.fbm(u * 6, v * 6, period: 512, octaves: 3, seed: 403)
+            let rise = Float(sin(min(1, out * 1.35) * .pi / 2)) * Float(1 - pow(abs(across), 3))
+            let height = rise * (170 + 430 * pow(ridge, 2.4) + 60 * crag) - 12
+            return SIMD3(Float(p.x), height, Float(p.z))
+        }
+        let points = (0...rays).map { i in (0...steps).map { j in point(i, j) } }
+        parts.edit(.hills) { hills in
+            for i in 0...rays {
+                for j in 0...steps {
+                    let along = points[min(rays, i + 1)][j] - points[max(0, i - 1)][j]
+                    let up = points[i][min(steps, j + 1)] - points[i][max(0, j - 1)]
+                    let n = simd_normalize(simd_cross(along, up))
+                    hills.positions.append(points[i][j])
+                    hills.normals.append(n.y < 0 ? -n : n)
+                    hills.uvs.append(SIMD2(points[i][j].x, points[i][j].z) / 200)
+                }
+            }
+            let row = UInt32(steps + 1)
+            for i in 0..<UInt32(rays) {
+                for j in 0..<UInt32(steps) {
+                    let a = i * row + j
+                    // Seen from the town: wound to face up.
+                    hills.indices += [a, a + row, a + 1, a + 1, a + row, a + row + 1]
+                }
+            }
         }
     }
 
@@ -728,98 +953,21 @@ nonisolated enum SceneryGeometry {
             spots += scatter(track, count: count, area: b, seed: 101 + i, margin: 8, spacing: 9, avoid: keepClear, inside: wood)
         }
         spots = Array(spots.prefix(forest.trees))
-        let inWoods = spots.count
         if look.parkTrees > 0 {
             spots += scatter(track, count: look.parkTrees, area: trackBounds(track, margin: 350), seed: 7, margin: 8, spacing: 24, avoid: keepClear)
         }
         var random = SceneryRandom(5)
-        for (i, spot) in spots.enumerated() where free(spot) {
-            let size = Float(0.8 + random.next() * 0.5)
-            let y = Float(ground(spot))
-            let turn = Float(random.next() * 6.28)
-            let base = SIMD3(Float(spot.x), y, Float(spot.z))
-            switch look.trees {
-            case .pines:
-                // An umbrella pine: a slim leaning trunk, a wide flat crown.
-                parts[.treeTrunk].prism(placed(base, yaw: turn, pitch: Float(random.next() - 0.5) * 0.25), sides: 6, bottom: 0.45 * size, top: 0.3 * size, height: 8 * size)
-                parts[.treeCrown].prism(placed(base + SIMD3(0, 7.8 * size, 0), yaw: turn), sides: 9, bottom: 5 * size, top: 3 * size, height: 1.6 * size)
-            case .broadleaf:
-                parts[.treeTrunk].prism(placed(base, yaw: turn), sides: 6, bottom: 0.4 * size, top: 0.3 * size, height: 5 * size)
-                parts[.treeCrown].prism(placed(base + SIMD3(0, 3.5 * size, 0), yaw: turn), sides: 8, bottom: 3.2 * size, top: 1.2 * size, height: 5.5 * size)
-            case .real:
-                addRealTree(&parts, base, &random)
-            case .mexico:
-                addMexicoTree(&parts, base, &random, palms: i >= inWoods)
-            case .datePalms:
-                addRealPalm(&parts, base, &random)
-            case .miami:
-                addMiamiPalm(&parts, base, &random)
-            case .ardennes:
-                addArdennesTree(&parts, base, &random, close: false)
-            case .english:
-                addEnglishTree(&parts, base, &random)
-            }
-        }
-        if case .ardennes = look.trees {
-            // The forest up to the walls all round: a line of trees behind them too.
-            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
-            var wallRandom = SceneryRandom(17)
-            for spot in behind {
-                addArdennesTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, close: true)
-            }
-            return
-        }
-        if case .miami = look.trees {
-            // A line of palms behind the walls all round, wherever the ground is free.
-            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
-            var wallRandom = SceneryRandom(17)
-            for spot in behind {
-                addMiamiPalm(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom)
-            }
-            return
-        }
-        if case .mexico = look.trees {
-            // A line of trees behind the walls too, wherever the ground is free.
-            let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: [])
-            var wallRandom = SceneryRandom(17)
-            for spot in behind {
-                addMexicoTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, palms: false)
-            }
-            return
-        }
-        // Palms along the promenades.
-        var palmRandom = SceneryRandom(13)
-        if case .datePalms = look.trees {
-            // Only the palms the layout plants (Jeddah's rows along the Corniche).
-            for spot in scenery.palms ?? [] {
-                addRealPalm(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &palmRandom)
-            }
-            return
-        }
-        if case .real = look.trees {
-            // Lifelike ones, and a line of trees behind the walls wherever the ground is free.
-            for spot in scenery.palms ?? [] {
-                addRealPalm(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &palmRandom)
-            }
-            let behind = wallTreeSpots(
-                track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: scenery.palms ?? [])
-            var wallRandom = SceneryRandom(17)
-            for spot in behind {
-                addRealTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom)
-            }
-            return
-        }
-        for spot in scenery.palms ?? [] {
-            let size = Float(0.8 + palmRandom.next() * 0.4)
-            let lean = SIMD2(Float(palmRandom.next() - 0.5) * 0.15, Float(palmRandom.next() - 0.5) * 0.15)
+        for spot in spots where free(spot) {
             let base = SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z))
-            parts[.palmTrunk].prism(placed(base, pitch: lean.y, roll: -lean.x), sides: 6, bottom: 0.32 * size, top: 0.22 * size, height: 9 * size)
-            let top = base + SIMD3(lean.x * 9 * size, 9 * size, lean.y * 9 * size)
-            let turn = Float(palmRandom.next() * 6.28)
-            for k in 0..<7 {
-                let droop = Float(0.35 + palmRandom.next() * 0.25)
-                let frond = placed(top, yaw: turn + Float(k) / 7 * 2 * .pi, pitch: droop) * placed(SIMD3(0, 0, 1.8 * size), scale: SIMD3(0.9, 0.08, 3.6) * size)
-                parts[.palmFronds].box(frond)
+            addTree(&parts, base, &random, from: look.trees, close: clearance(track, spot) < closeTrees)
+        }
+        // The layout's own trees (a town's streets), and a line of them behind the walls.
+        let planted = (scenery.palms ?? []).filter(free)
+        let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: planted)
+        var wallRandom = SceneryRandom(17)
+        for (row, kinds) in [(planted, look.planted ?? look.trees), (behind, look.trees)] {
+            for spot in row {
+                addTree(&parts, SIMD3(Float(spot.x), Float(ground(spot)), Float(spot.z)), &wallRandom, from: kinds, close: true)
             }
         }
     }

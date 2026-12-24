@@ -22,7 +22,7 @@ import {
 import { circuitById, type Landmark, type PalmRow } from './circuits.ts';
 import { elevationOf } from './elevation.ts';
 import { generate, toGame } from './generate.ts';
-import { realLocator } from './locate.ts';
+import { realLocator, type RealLocation } from './locate.ts';
 import { PIT_LANE_WIDTH, PIT_WALL, pitLaneOf, realPitLane, wrapped } from './pitLane.ts';
 import { chain, type Point } from './geometry.ts';
 import {
@@ -38,7 +38,8 @@ import {
   type SceneryFeature,
 } from './openf1.ts';
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+/** Another public server with OVERPASS_URL, when the main one is down (README.md). */
+const OVERPASS = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
 /** Area searched around the circuit (degrees). */
 const MARGIN = 0.008;
 /** Buildings further than this from the circuit are town, not circuit (m). */
@@ -104,6 +105,8 @@ const WALL_STEP = 5;
 const LANDMARK_REACH = 40;
 /** Tunnel: height of its roof's top, where the buildings over it stand (m). */
 const TUNNEL_TOP = 8;
+/** Tunnel ways whose ends are this near are one tunnel (m, real). */
+const TUNNEL_JOIN = 5;
 /** Town: the sea is drawn this far around the track (m, game) and kept this far beyond the wall. */
 const SEA_REACH = 700;
 const SEA_GAP = 2;
@@ -170,6 +173,8 @@ ${
   way["natural"="wood"](${bbox});
   way["highway"="raceway"](${bbox});${(circuit.stadiums ?? [])
     .map((st) => `\n  way(${st.osmWay});`)
+    .join('')}${Object.values(circuit.places ?? {})
+    .map((p) => (typeof p === 'number' ? `\n  way(${p});` : ''))
     .join('')}${
     circuit.surroundings || circuit.town
       ? `\n  way["natural"="water"](${bbox});\n  relation["natural"="water"](${bbox});` +
@@ -240,7 +245,12 @@ out geom;`;
         if (ring && ring.some(near)) {
           features.push(
             circuit.town
-              ? { kind: 'townBuilding', name, points: ring, height: heightOf(tags) }
+              ? {
+                  kind: 'townBuilding',
+                  name,
+                  points: ring,
+                  height: heightOf(tags, circuit.townHeight),
+                }
               : { kind: 'building', name, points: ring, height: heightOf(tags, PARK_HEIGHT) },
           );
         }
@@ -255,8 +265,13 @@ out geom;`;
     }
     if (!e.geometry) continue;
     const points = geometry(e.geometry);
-    if (own?.pitLane.includes(e.id)) {
+    if ((own?.pitLane ?? circuit.pitLaneWays)?.includes(e.id)) {
       features.push({ kind: 'pitLane', name: 'pit lane', points });
+      continue;
+    }
+    const placed = Object.entries(circuit.places ?? {}).find(([, way]) => way === e.id);
+    if (placed) {
+      features.push({ kind: 'place', name: placed[0], points });
       continue;
     }
     const stadium = circuit.stadiums?.find((st) => st.osmWay === e.id);
@@ -271,7 +286,12 @@ out geom;`;
     else if (tags.building) {
       if (!points.some(near) && !isLandmark(name)) continue;
       if (circuit.town) {
-        features.push({ kind: 'townBuilding', name, points, height: heightOf(tags) });
+        features.push({
+          kind: 'townBuilding',
+          name,
+          points,
+          height: heightOf(tags, circuit.townHeight),
+        });
       } else if (circuit.surroundings) {
         features.push({ kind: 'building', name, points, height: heightOf(tags, PARK_HEIGHT) });
       } else features.push({ kind: 'building', name, points });
@@ -388,6 +408,11 @@ function writeLayout(): void {
     : [];
 
   const relative = realLocator(profile, circuit, FOOTPRINT_REACH);
+  /** The run-off where a real point is (m, game): spots are measured from the barrier. */
+  const runoffBeside = (r: RealLocation): number => {
+    const n = track.samples.length;
+    return runoffAt(track, r.lateral >= 0 ? 'right' : 'left', Math.round(r.at * n) % n);
+  };
 
   /**
    * Real points → track spots, all moved out by the same amount so the nearest is at least `minGap`
@@ -404,7 +429,7 @@ function writeLayout(): void {
     const rel = points.map((p) => relative(p, around));
     const side = Math.sign(rel[0]!.lateral);
     if (rel.some((r) => Math.sign(r.lateral) !== side)) return null; // straddles the track
-    const gaps = rel.map((r) => r.edgeGap * circuit.scale - circuit.runoffWidth);
+    const gaps = rel.map((r) => r.edgeGap * circuit.scale - runoffBeside(r));
     const shift = Math.max(0, minGap - Math.min(...gaps));
     const spots = rel.map((r, i): Spot => [round(r.at, 5), round(side * (gaps[i]! + shift))]);
     return spots.every((spot) => clearOfWalls(spot, minGap)) ? spots : null;
@@ -421,9 +446,11 @@ function writeLayout(): void {
     ps.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - ps[i]![0], p[1] - ps[i]![1]), 0);
 
   // Pit lane and the buildings along it, moved out together past the pit wall.
-  const { points: laneReal, located: laneRel, side: laneSide } = realPitLane(profile, circuit, raw);
+  const { points: laneReal, located, side: laneSide } = realPitLane(profile, circuit, raw);
+  // Beside real run-offs the barrier moves in and out: spots close enough to keep the lane straight.
+  const laneRel = denser(located, track.length);
   const laneHalf = (PIT_LANE_WIDTH * circuit.scale) / 2;
-  const laneGaps = laneRel.map((r) => Math.max(0, r.edgeGap) * circuit.scale - circuit.runoffWidth);
+  const laneGaps = laneRel.map((r) => Math.max(0, r.edgeGap) * circuit.scale - runoffBeside(r));
   const laneShift = PIT_WALL + laneHalf - Math.min(...laneGaps);
   // The longest run that really is beyond the wall, points and the way between them: past a tight
   // corner an offset along the normal can land on another stretch, and where the real lane cuts a
@@ -598,6 +625,18 @@ function writeLayout(): void {
     return { name: wall.name, height: wall.height, thickness: round(thickness), path, footprint };
   });
 
+  // The places of the circuit's own props: footprints, or single points, in game coordinates.
+  const places = Object.entries(circuit.places ?? {}).map(([name, where]) => {
+    if (typeof where !== 'number') return { name, ring: [toWorld(toProfile(where))] };
+    const f = raw.features.find((g) => g.kind === 'place' && g.name === name);
+    if (!f) throw new Error(`${name}: not in the data, run with --fetch`);
+    return {
+      name,
+      ring: simplify(f.points.map((p) => toWorld(toProfile(p))).slice(0, -1), SIMPLIFY),
+    };
+  });
+  const footprints = places.map((p) => p.ring).filter((ring) => ring.length >= 3);
+
   // Woods: absolute, in game coordinates.
   const woods = raw.features
     .filter((f) => f.kind === 'wood' && f.points.length >= 4)
@@ -613,6 +652,7 @@ function writeLayout(): void {
             f.map((spot) => fromSpot(track, spot)),
           ),
           ...stadiums,
+          ...footprints,
         ],
         (PIT_LANE_WIDTH * circuit.scale) / 2 + GARAGE_DEPTH * circuit.scale + 2,
         circuit.surroundings.reach * circuit.scale,
@@ -635,6 +675,13 @@ function writeLayout(): void {
     (OVAL_WIDTH * circuit.scale) / 2,
   );
 
+  // Several tunnels (Madrid's two under the motorway): each one's span, no buildings on their roofs.
+  // Monaco's is one, with its gallery open to the sea between two ways.
+  const tunnelWays = joined(raw.features.filter((f) => f.kind === 'tunnel').map(real));
+  const tunnels =
+    tunnelWays.length > 1 && !circuit.oneTunnel
+      ? tunnelWays.map((ps) => tunnelSpan(ps, relative)!)
+      : [];
   const town = circuit.town
     ? townLayers(
         raw,
@@ -645,9 +692,11 @@ function writeLayout(): void {
           ...pitBuildings,
           pitLane,
           ...cityWalls.map((w) => w.footprint),
-        ].map((f) => f.map((spot) => fromSpot(track, spot))),
+        ]
+          .map((f) => f.map((spot) => fromSpot(track, spot)))
+          .concat(footprints),
         (PIT_LANE_WIDTH * circuit.scale) / 2 + GARAGE_DEPTH * circuit.scale + 2,
-        tunnelSpan(raw.features.filter((f) => f.kind === 'tunnel').flatMap(real), relative),
+        tunnels.length > 0 ? null : tunnelSpan(tunnelWays.flat(), relative),
         circuit.landmarks ?? [],
         circuit.townReach !== undefined ? circuit.townReach * circuit.scale : CITY_REACH,
         palmRowSpots(circuit.palmRows ?? [], profile.length),
@@ -713,6 +762,31 @@ function writeLayout(): void {
           `export const ${circuit.constName}_STADIUMS: readonly (readonly Vec2[])[] = [`,
           ...stadiums.map((ring) => `  [${ring.map(pt).join(', ')}],`),
           `];`,
+          ``,
+        ]
+      : []),
+    ...(tunnels.length > 0
+      ? [
+          `/** Its tunnels: the lap fractions each covers (driving order), and its roof's top (m). */`,
+          `export const ${circuit.constName}_TUNNELS: readonly {`,
+          `  readonly from: number;`,
+          `  readonly to: number;`,
+          `  readonly height: number;`,
+          `}[] = [`,
+          ...tunnels.map((t) => `  { from: ${t.from}, to: ${t.to}, height: ${TUNNEL_TOP} },`),
+          `];`,
+          ``,
+        ]
+      : []),
+    ...(circuit.places
+      ? [
+          `/** Where the circuit's own props stand (${circuit.id}Props.ts): footprints or points (OSM). */`,
+          `export const ${circuit.constName}_PLACES = {`,
+          ...places.map(({ name, ring }) => `  ${name}: [${ring.map(pt).join(', ')}],`),
+          `} as const satisfies Readonly<Record<string, readonly Vec2[]>>;`,
+          ``,
+          `/** North in game coordinates (unit). */`,
+          `export const ${circuit.constName}_NORTH: Vec2 = vec2(${round(north[0]!, 3)}, ${round(north[1]!, 3)});`,
           ``,
         ]
       : []),
@@ -834,12 +908,30 @@ function fromSpot(track: Track, [at, gap]: Spot): Point {
   return [s.position.x + s.normal.x * offset, s.position.z + s.normal.z * offset];
 }
 
+/** A pit lane's located points with others between them, at most about LANE_CHECK m apart (game). */
+function denser(located: readonly RealLocation[], lapLength: number): RealLocation[] {
+  return located.flatMap((b, i) => {
+    const a = located[i - 1];
+    if (!a) return [b];
+    const dAt = wrapped(b.at - a.at);
+    const parts = Math.max(1, Math.ceil((Math.abs(dAt) * lapLength) / LANE_CHECK));
+    return Array.from({ length: parts }, (_, k): RealLocation => {
+      const f = (k + 1) / parts;
+      return {
+        ...b,
+        at: (a.at + dAt * f + 1) % 1,
+        edgeGap: a.edgeGap + (b.edgeGap - a.edgeGap) * f,
+      };
+    });
+  });
+}
+
 /** Metres beyond the walls (negative: on the asphalt or the run-off). */
 function clearance(track: Track, [x, z]: Point): number {
   return beyondWall(track, locateOnTrack(track, vec2(x, z)));
 }
 
-/** How far a located point is beyond its side's wall (the run-off wider in a run-off area). */
+/** How far a located point is beyond its side's wall (the run-off's width changes along the lap). */
 function beyondWall(track: Track, loc: TrackLocation): number {
   const side = loc.lateral >= 0 ? 'right' : 'left';
   return Math.abs(loc.lateral) - loc.halfWidth - runoffAt(track, side, loc.index);
@@ -893,6 +985,16 @@ function garageRow(
     }
   }
   return boxes;
+}
+
+/** Ways that meet (an end within TUNNEL_JOIN m of the other's) as one list of points each. */
+function joined(ways: readonly Point[][]): Point[][] {
+  const near = (a: Point, b: Point): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < TUNNEL_JOIN;
+  return ways.reduce<Point[][]>((groups, way) => {
+    const ends = [way[0]!, way[way.length - 1]!];
+    const meets = (g: Point[]): boolean => g.some((p) => ends.some((e) => near(p, e)));
+    return [...groups.filter((g) => !meets(g)), [...groups.filter(meets).flat(), ...way]];
+  }, []);
 }
 
 /** The tunnel's lap fractions [from, to] (driving order), from its real points; null without one. */

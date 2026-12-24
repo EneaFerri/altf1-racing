@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CarDamage, Punctures, TyreCompound } from '@altf1/shared';
+import type { CarDamage, CrossingLevel, Punctures, TyreCompound } from '@altf1/shared';
 import { carModel, type Finish, type Merged } from './car/carModel';
 import {
   damageLook,
@@ -24,6 +24,10 @@ export interface CarPose {
   readonly y?: number;
   /** Nose-up angle from the slope along the heading (rad; left out on a flat track: 0). */
   readonly pitch?: number;
+  /** Lean from a banked corner's tilt, right side up (rad; left out where the road is level: 0). */
+  readonly roll?: number;
+  /** The road it is on where the track crosses over itself (Suzuka's bridge); left out elsewhere. */
+  readonly level?: CrossingLevel;
   /** The car's damage (Grand Prix only); left out: drawn as new. */
   readonly damage?: CarDamage;
   /** Its flat tyres (Grand Prix only, `puncturedTyres`); left out: none. */
@@ -205,7 +209,8 @@ export class CarView {
     this.object.position.set(pose.x, pose.y ?? 0, pose.z);
     // Euler order YXZ: roll (local Z) first, then pitch (local X), then yaw: the car leans to the
     // outside of the slide and noses up a climb. With no pitch it is the same as yaw then roll.
-    this.object.rotation.set(pose.pitch ?? 0, pose.heading, pose.slip * ROLL_PER_SLIP, 'YXZ');
+    const roll = (pose.roll ?? 0) + pose.slip * ROLL_PER_SLIP;
+    this.object.rotation.set(pose.pitch ?? 0, pose.heading, roll, 'YXZ');
 
     // Steering right (+) turns the wheels clockwise seen from above (negative Y rotation), and the
     // steering wheel clockwise as the driver sees it (negative Z).

@@ -80,7 +80,10 @@ private func planRoad(
 
     let topSpeed = bot.topSpeed * car.maxSpeed
     var speed = (0..<n).map { i in
-        min(topSpeed, cornerSpeed(abs(lineCurvature(line, i)), car, bot), cap?(samples[i]) ?? .infinity)
+        let k = lineCurvature(line, i)
+        // A banked corner holds the car: it turns harder towards the low side (`slopeUnder`).
+        let tilt = slope.bankTurn * -bankSlope(samples[i], lateral[i]) * jsSign(k)
+        return min(topSpeed, cornerSpeed(abs(k), car, bot, 1 + tilt), cap?(samples[i]) ?? .infinity)
     }
 
     // Braking: backwards round the loop (twice, so the start line wraps).
@@ -109,8 +112,9 @@ private func lineCurvature(_ line: [Vec2], _ i: Int) -> Double {
 }
 
 /// Highest speed at which the car's yaw rate can follow `curvature`, using `cornerSpeed` of it.
-private func cornerSpeed(_ curvature: Double, _ car: CarParams, _ bot: BotParams) -> Double {
-    let yaw = bot.cornerSpeed * car.maxYawRate
+/// `hold`: the banking's share of the yaw rate (1 on a level road).
+private func cornerSpeed(_ curvature: Double, _ car: CarParams, _ bot: BotParams, _ hold: Double) -> Double {
+    let yaw = bot.cornerSpeed * car.maxYawRate * hold
     return yaw / (curvature + (yaw * car.highSpeedSteerLoss) / car.maxSpeed)
 }
 

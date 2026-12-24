@@ -8,12 +8,16 @@ import {
   normalize,
   sub,
   TRACK_RULES,
+  type RunoffBand,
+  type RunoffStretch,
   type Track,
   type TrackDefinition,
+  type TrackSide,
 } from '../../01_packages/shared/src/index.ts';
-import { KERB_BAND, widthFactorOf, type CircuitConfig, type WidthMark } from './circuits.ts';
+import { KERB_BAND, type CircuitConfig, type WidthMark } from './circuits.ts';
 import type { Point } from './geometry.ts';
 import type { CircuitProfile } from './openf1.ts';
+import type { RunoffStretchMark } from './runoffs.ts';
 
 /** Target distance between control points (m, game scale). */
 const CONTROL_SPACING = 10;
@@ -28,6 +32,18 @@ const HAIRPIN_FACING = 0.7;
 const HAIRPIN_ROOM = 1.25;
 /** Pushing stations apart stops this close to the target distance (m): it approaches it geometrically. */
 const CLOSE_ENOUGH = 0.01;
+/**
+ * Real run-offs (`CircuitConfig.runoffs`): stretches of road are only pushed apart to leave each of
+ * them this much of its run-off (m); the barriers of two that run closer stand `RUNOFF_GAP` m apart,
+ * both run-offs giving way alike. Stations at least `RUNOFF_LEGS` m apart along the lap (a hairpin's
+ * legs) count as two stretches. Widths are written to the nearest `RUNOFF_STEP` m.
+ */
+const RUNOFF_KEPT = 4;
+const RUNOFF_GAP = 1;
+const RUNOFF_LEGS = 50;
+const RUNOFF_STEP = 0.5;
+/** Either side of a crossing (`CircuitConfig.crossing`), its two roads are not pushed apart (real m). */
+const CROSSING_REACH = 90;
 
 export interface Generated {
   readonly definition: TrackDefinition;
@@ -54,9 +70,8 @@ export function generate(
   heights?: readonly number[],
 ): Generated {
   const n = profile.stations.length;
-  // Real width at each station, then game width.
-  const widths = profile.stations.map(
-    (_, i) => widthAt(circuit.widths, i * profile.spacing, profile.length) * widthFactorOf(circuit),
+  const widths = profile.stations.map((_, i) =>
+    widthAt(circuit.widths, i * profile.spacing, profile.length),
   );
   const half = widths.map((w) => w / 2);
 
@@ -64,20 +79,35 @@ export function generate(
   const original = points;
   const spacing = profile.spacing * scale;
 
-  // Game limits: corners wide enough for the walls not to fold, distant sections kept apart. An
-  // open circuit's run-off narrows on a corner's inside instead (`narrowInsideRunoff`): only the
-  // road and the least run-off must fit within the wall's share of the radius.
-  const minRadius = half.map((h) =>
-    circuit.narrowInsideRunoff
-      ? (h + TRACK_RULES.insideRunoffMin + MARGIN) / TRACK_RULES.insideRunoffShare
-      : h + circuit.runoffWidth + MARGIN,
+  // Game limits: corners wide enough for the walls not to fold, distant sections kept apart. The
+  // run-off narrows on a corner's inside (buildTrack): only the road and the least run-off must fit
+  // within the wall's share of the radius.
+  const minRadius = half.map(
+    (h) => (h + TRACK_RULES.insideRunoffMin + MARGIN) / TRACK_RULES.insideRunoffShare,
   );
   for (const corner of circuit.sharpCorners ?? []) {
     const apex = Math.round(corner.at / profile.spacing);
     const radius = Math.max(minRadius[apex]! + 1, corner.radius ?? 0);
-    points = sharpen(points, apex, Math.round(corner.span / profile.spacing), radius);
+    const span = Math.round(corner.span / profile.spacing);
+    points = sharpen(points, apex, span, radius, corner.push ?? 0);
   }
   const apart = Math.round(NEIGHBOURS / spacing);
+  const { crossing } = circuit;
+  const nearStation = (i: number, metres: number): boolean => {
+    const gap = Math.abs(i * profile.spacing - metres) % profile.length;
+    return Math.min(gap, profile.length - gap) < CROSSING_REACH;
+  };
+  /** Stations of the two roads of the crossing, near it: one passes over the other. */
+  const cross = (i: number, j: number): boolean =>
+    crossing !== undefined &&
+    ((nearStation(i, crossing.under) && nearStation(j, crossing.over)) ||
+      (nearStation(j, crossing.under) && nearStation(i, crossing.over)));
+  /** The real run-off's bands on `side` of each station. */
+  const bandsOf = (side: TrackSide): (readonly RunoffBand[])[] =>
+    points.map((_, i) => bandsAt(circuit.runoffs[side], i * profile.spacing));
+  const real = { left: bandsOf('left'), right: bandsOf('right') };
+  const clearance = (i: number, side: TrackSide): number =>
+    Math.min(RUNOFF_KEPT, widthOf(real[side][i]!)) + MARGIN;
   let radiusRounds = 0;
   let separationRounds = 0;
   const applyLimits = (): void => {
@@ -85,7 +115,7 @@ export function generate(
       if (round === 500) throw new Error(`${circuit.name}: the game's limits do not converge`);
       const spread = spreadHairpins(points, minRadius, apart);
       const opened = openTightCorners(spread.points, minRadius, spread.spreading);
-      const separated = separate(opened.points, half, circuit.runoffWidth + MARGIN, apart);
+      const separated = separate(opened.points, half, clearance, apart, cross);
       points = separated.points;
       if (spread.changed || opened.changed) radiusRounds++;
       if (separated.changed) separationRounds++;
@@ -102,18 +132,20 @@ export function generate(
   const toDefinition = (stations: readonly Point[]): TrackDefinition => ({
     name: circuit.name,
     minWidth: Math.floor(Math.min(...widths) * 10) / 10,
-    runoffWidth: circuit.runoffWidth,
+    runoffWidth: RUNOFF_KEPT,
     ...(circuit.kerbs === 'everywhere' ? { kerbs: 'everywhere' as const } : {}),
     kerbBand: KERB_BAND,
     sectorPoints: profile.sectorStarts.map(controlAt),
     highKerbs: [],
-    ...(circuit.narrowInsideRunoff && { narrowInsideRunoff: true }),
-    ...(circuit.runoffAreas && {
-      runoffAreas: circuit.runoffAreas.map((area) => ({
-        fromPoint: controlAt(area.at - area.length / 2 + profile.length),
-        toPoint: controlAt(area.at + area.length / 2),
-        side: area.side,
-        width: area.width,
+    ...(crossing && { crossing: crossingPoint(stations, crossing, profile.spacing) }),
+    runoffs: runoffStretches(stations, half, real, controls, spacing, cross),
+    ...(circuit.banking && {
+      banking: circuit.banking.map((corner) => ({
+        fromPoint: controlAt(corner.at - corner.length / 2 + profile.length),
+        toPoint: controlAt(corner.at + corner.length / 2),
+        inside: corner.inside,
+        bottom: corner.bottom,
+        top: corner.top,
       })),
     }),
     points: controls.map((i) => ({
@@ -228,19 +260,35 @@ function radiusAt(points: readonly Point[], i: number): number {
 /**
  * Rebuilds the corner at station `apex` (a `SharpCorner`): from `span` stations before it to `span`
  * after, the entry leg straight on to the exit leg, joined by an arc of `radius`, the stations
- * spread evenly over the new path.
+ * spread evenly over the new path. The legs meet `push` m further out than straight on.
  */
-function sharpen(points: readonly Point[], apex: number, span: number, radius: number): Point[] {
+function sharpen(
+  points: readonly Point[],
+  apex: number,
+  span: number,
+  radius: number,
+  push: number,
+): Point[] {
   const n = points.length;
   const i0 = (apex - span + n) % n;
   const p0 = points[i0]!;
   const p1 = points[(apex + span) % n]!;
-  const d0 = tangentAt(points, i0);
-  const d1 = tangentAt(points, (apex + span) % n);
+  let d0 = tangentAt(points, i0);
+  let d1 = tangentAt(points, (apex + span) % n);
   // Where the legs meet: p0 + t·d0 = p1 − s·d1.
   const cross = d0[0] * d1[1] - d0[1] * d1[0];
-  const t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / cross;
-  const s = (d0[0] * (p1[1] - p0[1]) - d0[1] * (p1[0] - p0[0])) / cross;
+  let t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / cross;
+  let s = (d0[0] * (p1[1] - p0[1]) - d0[1] * (p1[0] - p0[0])) / cross;
+  if (push > 0) {
+    // Away from the corner's inside: along d0 − d1.
+    const out = Math.hypot(d0[0] - d1[0], d0[1] - d1[1]);
+    const x = p0[0] + d0[0] * t + ((d0[0] - d1[0]) / out) * push;
+    const z = p0[1] + d0[1] * t + ((d0[1] - d1[1]) / out) * push;
+    t = Math.hypot(x - p0[0], z - p0[1]);
+    s = Math.hypot(p1[0] - x, p1[1] - z);
+    d0 = [(x - p0[0]) / t, (z - p0[1]) / t];
+    d1 = [(p1[0] - x) / s, (p1[1] - z) / s];
+  }
   const turn = Math.acos(Math.max(-1, Math.min(1, d0[0] * d1[0] + d0[1] * d1[1])));
   const leg = radius * Math.tan(turn / 2);
   if (!(t > leg && s > leg)) {
@@ -386,13 +434,139 @@ function spreadHairpins(points: Point[], minRadius: readonly number[], apart: nu
   };
 }
 
+/** Where the crossing's two roads cross (game m, to 0.1), each as its stations' polyline. */
+function crossingPoint(
+  points: readonly Point[],
+  crossing: NonNullable<CircuitConfig['crossing']>,
+  spacing: number,
+): { x: number; z: number } {
+  const n = points.length;
+  const reach = Math.round(CROSSING_REACH / spacing);
+  const around = (metres: number): number[] =>
+    Array.from({ length: 2 * reach }, (_, k) => (Math.round(metres / spacing) - reach + k + n) % n);
+  for (const i of around(crossing.under)) {
+    for (const j of around(crossing.over)) {
+      const [a, b] = [points[i]!, points[(i + 1) % n]!];
+      const [c, d] = [points[j]!, points[(j + 1) % n]!];
+      const [ux, uz] = [b[0] - a[0], b[1] - a[1]];
+      const [vx, vz] = [d[0] - c[0], d[1] - c[1]];
+      const det = ux * vz - uz * vx;
+      const t = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / det;
+      const s = ((c[0] - a[0]) * uz - (c[1] - a[1]) * ux) / det;
+      if (t < 0 || t >= 1 || s < 0 || s >= 1) continue;
+      return { x: Math.round((a[0] + ux * t) * 10) / 10, z: Math.round((a[1] + uz * t) * 10) / 10 };
+    }
+  }
+  throw new Error(`the roads don't cross at ${crossing.under} and ${crossing.over} m`);
+}
+
+/** A side's real run-off `metres` from the line: the bands of the stretch it is in. */
+function bandsAt(marks: readonly RunoffStretchMark[], metres: number): readonly RunoffBand[] {
+  const mark = marks.findLast((m) => m[0] <= metres) ?? marks[marks.length - 1]!;
+  const [, ...bands] = mark;
+  return bands.map(([kind, width]) => ({ kind, width }));
+}
+
+/** From the road's edge to the barrier (m). */
+function widthOf(bands: readonly RunoffBand[]): number {
+  return bands.reduce((sum, band) => sum + band.width, 0);
+}
+
 /**
- * Pushes apart distant sections closer than both half-widths plus both run-offs (e.g. where the
- * real track crosses at another height), moving a smooth stretch of each.
+ * The real run-offs on the game's `stations`, per side: a stretch from each control point where they
+ * change. Where a barrier would stand in another stretch's road or run-off (the game's lap is shorter
+ * than the real one, its roads nearer), both give way alike until RUNOFF_GAP m lie between them.
  */
-function separate(points: Point[], half: readonly number[], clearance: number, apart: number) {
+function runoffStretches(
+  stations: readonly Point[],
+  half: readonly number[],
+  real: Readonly<Record<TrackSide, readonly (readonly RunoffBand[])[]>>,
+  controls: readonly number[],
+  spacing: number,
+  cross: (i: number, j: number) => boolean,
+): Record<TrackSide, RunoffStretch[]> {
+  const n = stations.length;
+  const legs = Math.round(RUNOFF_LEGS / spacing);
+  const tangents = stations.map((_, i) => tangentAt(stations, i));
+  const widths = { left: real.left.map(widthOf), right: real.right.map(widthOf) };
+  // (x, z) with x right and z down the page: right of the tangent (tx, tz) is (−tz, tx).
+  for (let round = 0, clash = true; clash && round < 200; round++) {
+    clash = false;
+    for (const side of ['left', 'right'] as const) {
+      const sign = side === 'right' ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const [tx, tz] = tangents[i]!;
+        const reach = sign * (half[i]! + widths[side][i]!);
+        const [x, z] = [stations[i]![0] - tz * reach, stations[i]![1] + tx * reach];
+        for (let j = 0; j < n; j++) {
+          const gap = Math.min(Math.abs(i - j), n - Math.abs(i - j));
+          const dx = x - stations[j]![0];
+          const dz = z - stations[j]![1];
+          // Far away, the same stretch, or one road over the other.
+          if (gap < legs || Math.abs(dx) > 90 || Math.abs(dz) > 90 || cross(i, j)) continue;
+          const [ux, uz] = tangents[j]!;
+          if (Math.abs(dx * ux + dz * uz) > spacing) continue;
+          const lateral = dz * ux - dx * uz;
+          const other: TrackSide = lateral >= 0 ? 'right' : 'left';
+          if (Math.abs(lateral) >= half[j]! + widths[other][j]! + RUNOFF_GAP) continue;
+          clash = true;
+          widths[side][i]! *= 0.95;
+          widths[other][j]! *= 0.95;
+          break;
+        }
+      }
+    }
+  }
+  const step = (width: number): number =>
+    Math.max(1, Math.round(width / RUNOFF_STEP) * RUNOFF_STEP);
+  const compile = (side: TrackSide): RunoffStretch[] => {
+    const all = controls.map((station, fromPoint): RunoffStretch => {
+      // The least room of the stations up to the next control point.
+      const next = controls[fromPoint + 1] ?? n;
+      const own = real[side][station]!;
+      const most = Math.min(
+        ...widths[side]
+          .slice(station, next)
+          .map((w, k) => (w < widthOf(real[side][station + k]!) ? w : Infinity)),
+      );
+      return { fromPoint, bands: most < widthOf(own) ? cut(own, step(most)) : own };
+    });
+    const same = (a: RunoffStretch, b: RunoffStretch): boolean =>
+      JSON.stringify(a.bands) === JSON.stringify(b.bands);
+    return all.filter((stretch, k) => k === 0 || !same(stretch, all[k - 1]!));
+  };
+  return { left: compile('left'), right: compile('right') };
+}
+
+/** `bands` up to `width` m from the road's edge. */
+function cut(bands: readonly RunoffBand[], width: number): readonly RunoffBand[] {
+  let left = width;
+  return bands.flatMap((band) => {
+    const own = Math.min(band.width, left);
+    left -= own;
+    return own > 0 ? [{ kind: band.kind, width: own }] : [];
+  });
+}
+
+/**
+ * Pushes apart distant sections closer than both half-widths plus both run-offs (`clearance` of a
+ * station on its side towards the other; e.g. where the real track crosses at another height), moving
+ * a smooth stretch of each; not the pairs that `cross` (the crossing's two roads, one over the other).
+ */
+function separate(
+  points: Point[],
+  half: readonly number[],
+  clearance: (i: number, side: TrackSide) => number,
+  apart: number,
+  cross: (i: number, j: number) => boolean,
+) {
   const n = points.length;
   const shift = points.map((): [number, number] => [0, 0]);
+  /** The side of station `i` that (dx, dz) from it points to. */
+  const towards = (i: number, dx: number, dz: number): TrackSide => {
+    const [tx, tz] = tangentAt(points, i);
+    return dz * tx - dx * tz >= 0 ? 'right' : 'left';
+  };
   let changed = false;
   for (let i = 0; i < n; i += 2) {
     for (let j = i + apart; j < n; j += 2) {
@@ -400,8 +574,10 @@ function separate(points: Point[], half: readonly number[], clearance: number, a
       const dx = points[i]![0] - points[j]![0];
       const dz = points[i]![1] - points[j]![1];
       const d = Math.hypot(dx, dz);
-      const need = half[i]! + half[j]! + 2 * clearance;
-      if (d >= need - CLOSE_ENOUGH) continue;
+      if (d > 120) continue;
+      const own = clearance(i, towards(i, -dx, -dz)) + clearance(j, towards(j, dx, dz));
+      const need = half[i]! + half[j]! + own;
+      if (d >= need - CLOSE_ENOUGH || cross(i, j)) continue;
       changed = true;
       const push = (need - d) / 2 / 4; // a quarter of the gap per round: converges smoothly
       const ux = dx / d;

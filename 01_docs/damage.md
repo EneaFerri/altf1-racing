@@ -74,7 +74,8 @@ is untouched):
   counter-steers; the bot's line following corrects it by itself.
 
 Measured: the Hard bot, its plan built for the damaged car, best of two timed laps (no new damage
-during the run). Undamaged: the real pole, as calibrated.
+during the run). Undamaged: the real pole, as calibrated. (Monza measured on its layout before
+2026-12-24.)
 
 | Damage                         | Monza          | Monaco         |
 | ------------------------------ | -------------- | -------------- |
@@ -164,7 +165,8 @@ online.
 - **Mac**: `puncturedTyres`, `puncturedParams`, `puncturedInput`, `limpSpeed` in
   `AltF1Core/Sim/Damage.swift` (parity: the Monaco sim fixture has a punctured car);
   `CarDamageLook(damage, punctures:)` with the same loose tread (`looseTread`, an open band mesh
-  in `CarEntity`) and the blinking `DamagePanel`.
+  in `CarEntity`) and the blinking `DamagePanel`. The Mac and iOS draw far more of the damage than the web, with
+  the same rules: [macos.md](macos.md#damage).
 
 Note for players: softs last 4 laps, so a full 4-lap stint on softs now ends in a puncture just
 before the stop (at 3.8 laps); mediums puncture after ~8.5 laps.

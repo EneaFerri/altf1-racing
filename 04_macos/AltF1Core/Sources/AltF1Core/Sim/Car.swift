@@ -31,6 +31,9 @@ public struct CarState: Codable, Hashable, Sendable {
     public var pitStop: PitStop?
     /// Its tyres; only in a race with tyres (the Grand Prix); nil: new mediums.
     public var tyres: TyreState?
+    /// Which road it is on where the track crosses over itself (`Track.crossing`: Suzuka), from
+    /// getting near the bridge until it leaves it; nil everywhere else.
+    public var level: CrossingLevel?
 
     public init(id: CarId = "car", position: Vec2 = .zero, heading: Double = 0) {
         self.id = id
@@ -53,7 +56,9 @@ public func slipAngle(_ car: CarState) -> Double {
 }
 
 /// Advances one car by `dt` seconds on the given surface, towed by `slip`, pushed along its heading
-/// by `slopeAccel` (m/s², + = forward: downhill). Pure. Tyres always grip; see 01_docs/physics.md.
+/// by `slopeAccel` (m/s², + = forward: downhill). `bankTurn` is what the road's tilt adds to turning
+/// left and takes from turning right (a share of the turn rate; 0 on a level road). Pure. Tyres
+/// always grip; see 01_docs/physics.md.
 public func stepCar(
     _ car: CarState,
     _ input: InputCommand,
@@ -61,7 +66,8 @@ public func stepCar(
     _ dt: Double,
     surface: SurfaceEffect = .neutral,
     slip: SlipstreamEffect = .none,
-    slopeAccel: Double = 0
+    slopeAccel: Double = 0,
+    bankTurn: Double = 0
 ) -> CarState {
     let steer = smoothSteer(car.steer, input.steer, p, dt)
     let spin = (car.spin + surface.spinKick + powerSlide(car, input, surface, dt)) * exp(-p.spinDamping * dt)
@@ -80,7 +86,9 @@ public func stepCar(
     let lowSpeedFactor = min(1, speed / p.fullTurnSpeed)
     let highSpeedFactor = 1 - p.highSpeedSteerLoss * min(1, speed / p.maxSpeed)
     // Steering right (+) turns clockwise (heading decreases); reversing flips it, like a real car.
-    let targetYaw = -steer * p.maxYawRate * lowSpeedFactor * highSpeedFactor * jsSign(vForward)
+    let levelYaw = -steer * p.maxYawRate * lowSpeedFactor * highSpeedFactor * jsSign(vForward)
+    // Turning towards the low side of a banked corner, the tilt holds the car in.
+    let targetYaw = bankTurn == 0 ? levelYaw : levelYaw * (1 + bankTurn * jsSign(levelYaw))
     let yawRate = approach(car.yawRate, targetYaw, p.yawResponse, dt)
 
     let velocity = fwd * vForward + side * vLateral

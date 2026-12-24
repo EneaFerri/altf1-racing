@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrack, locateOnTrack, MONZA, TEST_TRACK, vec2 } from '@altf1/shared';
+import { BARCELONA, buildTrack, locateOnTrack, MONZA, TEST_TRACK, vec2 } from '@altf1/shared';
 import {
   bowlPieces,
   clearance,
@@ -91,23 +91,24 @@ describe('pitLaneFootprint', () => {
 });
 
 describe('floodlightSpots', () => {
-  const monza = buildTrack(MONZA);
-  const spots = floodlightSpots(monza, 30, 1.5);
+  const circuit = buildTrack(BARCELONA);
+  const spots = floodlightSpots(circuit, 30, 1.5);
 
   it('lines both sides of the lap, about one pole per 30 m per side', () => {
-    const perSide = monza.length / 30;
+    const perSide = circuit.length / 30;
     expect(spots.length).toBeGreaterThan(perSide * 1.6);
     expect(spots.length).toBeLessThan(perSide * 2.1);
-    const sides = new Set(spots.map((s) => Math.sign(locateOnTrack(monza, s.at).lateral)));
+    const sides = new Set(spots.map((s) => Math.sign(locateOnTrack(circuit, s.at).lateral)));
     expect(sides).toEqual(new Set([1, -1]));
   });
 
   it('stands just behind the wall, facing the track', () => {
     for (const { at, facing } of spots) {
-      expect(clearance(monza, at)).toBeGreaterThan(1);
-      expect(clearance(monza, at)).toBeLessThan(2);
+      expect(clearance(circuit, at)).toBeGreaterThan(1);
+      // Measured straight across: more where the wall steps out with the run-off.
+      expect(clearance(circuit, at)).toBeLessThan(5);
       const towards = vec2(at.x + facing.x * 2, at.z + facing.z * 2);
-      expect(clearance(monza, towards)).toBeLessThan(clearance(monza, at));
+      expect(clearance(circuit, towards)).toBeLessThan(clearance(circuit, at));
     }
   });
 });

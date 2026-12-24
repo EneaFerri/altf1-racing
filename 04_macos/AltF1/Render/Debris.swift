@@ -1,109 +1,219 @@
+import AltF1Core
 import RealityKit
 import simd
 
-/// Pieces flying off damaged cars: a wing half or the rear wing that breaks off, carbon shards on
-/// every hit that damages a wing. Purely cosmetic (the simulation never sees them): thrown with
-/// the car's speed, tumbling, falling, bouncing and sliding on the road, then fading away.
+/// Pieces flying off damaged cars (01_docs/macos.md#damage): wings, panels, shards of carbon, shreds of
+/// rubber. Purely cosmetic (the simulation never sees them). Thrown with the car's speed, they tumble,
+/// sail and flutter in the air, strike the road where it really is and the barriers, slide to a stop
+/// flat on it, are kicked up again by whoever drives over them, and in the end fade away.
 @MainActor
 final class Debris {
     /// Added to the scene's anchor (at the world's origin).
     let root = Entity()
+    private let track: Track
 
     private struct Piece {
+        /// Its middle at its origin.
         let entity: Entity
+        /// Half its size along its own axes (m); the way it is thinnest.
+        let half: SIMD3<Float>
+        let flat: SIMD3<Float>
+        /// How the air holds it face on (1/m): much for a shard, little for a wing.
+        let drag: Float
+        let life: Float
         var velocity: SIMD3<Float>
-        let spinAxis: SIMD3<Float>
-        var spinRate: Float
-        /// The road's height where it fell.
-        let groundY: Float
-        /// Half its thickness: how far above the road it rests.
-        let rest: Float
+        /// How it turns (rad/s, about this axis in the world).
+        var spin: SIMD3<Float>
+        /// The road under it: its height and the way up from it, as last looked up at `seen`.
+        var ground: Float
+        var up = SIMD3<Float>(0, 1, 0)
+        var seen: SIMD2<Float>
         var age: Float = 0
+        var still = false
     }
 
     private var pieces: [Piece] = []
-    private var generator = SystemRandomNumberGenerator()
 
-    static let gravity: Float = 9.81
-    /// Kept on the road this long, then faded out over `fadeSeconds`.
-    static let lifeSeconds: Float = 7
-    static let fadeSeconds: Float = 1.5
+    private static let gravity: Float = 9.81
+    private static let fadeSeconds: Float = 1.5
     /// Pieces at most at once (the oldest go first).
-    static let maxPieces = 90
+    private static let maxPieces = 130
+    /// What a barrier stops (m above the road).
+    private static let barrier: Float = 1.05
 
-    /// Throws `entity` (already placed in world space) off at `velocity`.
-    func launch(_ entity: Entity, velocity: SIMD3<Float>, groundY: Float, rest: Float = 0.03) {
-        if pieces.count >= Self.maxPieces { remove(at: 0) }
-        let axis = simd_normalize(
-            SIMD3<Float>(.random(in: -1...1, using: &generator), .random(in: -1...1, using: &generator), .random(in: -1...1, using: &generator))
-                + SIMD3(0, 0, 0.001))
-        root.addChild(entity)
-        pieces.append(
-            Piece(
-                entity: entity, velocity: velocity, spinAxis: axis, spinRate: .random(in: 5...14, using: &generator),
-                groundY: groundY, rest: rest))
+    init(_ track: Track) { self.track = track }
+
+    /// Throws `entity`, where it stands in the world, off at `velocity`: a large part of a car, on the road for a
+    /// good while.
+    func launch(_ entity: Entity, velocity: SIMD3<Float>, ground: Float) {
+        let bounds = entity.visualBounds(relativeTo: entity)
+        let holder = Entity()
+        holder.setTransformMatrix(entity.transformMatrix(relativeTo: nil), relativeTo: nil)
+        holder.position = entity.convert(position: bounds.center, to: nil)
+        entity.setParent(holder)
+        entity.transform = Transform(translation: -bounds.center)
+        let size = simd_length(bounds.extents)
+        let turn = simd_cross(velocity, SIMD3(0, 1, 0)) * 0.03 + Self.any(5) / max(0.5, size)
+        add(holder, half: bounds.extents / 2, drag: 0.03 / max(0.35, size), life: 28, velocity: velocity, spin: turn, ground: ground)
     }
 
-    /// `count` small shards of `materials` from `origin` (world space), thrown with `carVelocity`.
-    func shards(_ count: Int, at origin: SIMD3<Float>, carVelocity: SIMD3<Float>, groundY: Float, materials: [any RealityKit.Material]) {
+    /// `count` shards from `origin` (world), of `materials`, `size` m across, thrown at `velocity` and
+    /// every way at up to `burst` m/s.
+    func shards(
+        _ count: Int, at origin: SIMD3<Float>, velocity: SIMD3<Float>, burst: Float, size: ClosedRange<Float> = 0.03...0.17,
+        ground: Float, materials: [any RealityKit.Material]
+    ) {
         for _ in 0..<count {
-            let size = SIMD3<Float>(
-                .random(in: 0.03...0.14, using: &generator), .random(in: 0.006...0.02, using: &generator),
-                .random(in: 0.03...0.1, using: &generator))
-            let material = materials.randomElement(using: &generator) ?? SimpleMaterial()
-            let shard = ModelEntity(mesh: .generateBox(size: size), materials: [material])
-            shard.position = origin + SIMD3(.random(in: -0.3...0.3, using: &generator), 0, .random(in: -0.2...0.2, using: &generator))
-            let kick = SIMD3<Float>(
-                .random(in: -4...4, using: &generator), .random(in: 2...6, using: &generator), .random(in: -3...3, using: &generator))
-            launch(shard, velocity: carVelocity * Float.random(in: 0.6...0.95, using: &generator) + kick, groundY: groundY, rest: size.y / 2)
+            guard let shape = Self.shapes.randomElement(), let material = materials.randomElement() else { return }
+            // Many small ones, few large.
+            let share = Float.random(in: 0...1)
+            let across = size.lowerBound + (size.upperBound - size.lowerBound) * share * share
+            let shard = ModelEntity(mesh: shape, materials: [material])
+            shard.scale = SIMD3(repeating: across)
+            shard.position = origin + Self.any(0.16)
+            shard.orientation = simd_quatf(angle: .random(in: 0...(2 * .pi)), axis: simd_normalize(Self.any(1) + SIMD3(0, 0.01, 0)))
+            let kick = Self.any(burst) + SIMD3(0, Float.random(in: 0.2...1) * burst, 0)
+            add(
+                shard, half: SIMD3(0.5, 0.03, 0.4) * across, drag: 0.012 / across, life: .random(in: 10...18),
+                velocity: velocity * Float.random(in: 0.55...1) + kick, spin: Self.any(24), ground: ground)
         }
     }
 
-    func update(_ seconds: Double) {
-        let dt = Float(seconds)
+    private static func any(_ size: Float) -> SIMD3<Float> {
+        SIMD3(.random(in: -size...size), .random(in: -size...size), .random(in: -size...size))
+    }
+
+    private static let shapes: [MeshResource] = (0..<9).compactMap { try? MeshBuilder.shard($0 * 17 + 3, thick: 0.035).mesh(name: "shard") }
+
+    private func add(
+        _ entity: Entity, half: SIMD3<Float>, drag: Float, life: Float, velocity: SIMD3<Float>, spin: SIMD3<Float>, ground: Float
+    ) {
+        if pieces.count >= Self.maxPieces { remove(at: 0) }
+        root.addChild(entity)
+        let flat: SIMD3<Float> = half.y <= half.x && half.y <= half.z ? SIMD3(0, 1, 0) : half.x <= half.z ? SIMD3(1, 0, 0) : SIMD3(0, 0, 1)
+        pieces.append(
+            Piece(
+                entity: entity, half: half, flat: flat, drag: drag, life: life, velocity: velocity, spin: spin, ground: ground,
+                seen: SIMD2(.infinity, .infinity)))
+    }
+
+    /// One frame; `cars`: what may run over what lies on the road.
+    func update(_ seconds: Double, cars: some Collection<CarPose>) {
+        let dt = min(Float(seconds), 1 / 20)
         guard dt > 0 else { return }
         var index = 0
         while index < pieces.count {
-            var piece = pieces[index]
-            piece.age += dt
-            if piece.age > Self.lifeSeconds + Self.fadeSeconds {
+            pieces[index].age += dt
+            let age = pieces[index].age - pieces[index].life
+            if age > Self.fadeSeconds {
                 remove(at: index)
                 continue
             }
-            let entity = piece.entity
-            let floor = piece.groundY + piece.rest
-            let onGround = entity.position.y <= floor + 0.001 && abs(piece.velocity.y) < 0.4
-            if onGround {
-                // Sliding to a stop on the asphalt.
-                let friction = min(1, 6 * dt)
-                piece.velocity.x -= piece.velocity.x * friction
-                piece.velocity.z -= piece.velocity.z * friction
-                piece.velocity.y = 0
-                piece.spinRate -= piece.spinRate * min(1, 8 * dt)
-            } else {
-                piece.velocity.y -= Self.gravity * dt
+            if age > 0 { pieces[index].entity.components.set(OpacityComponent(opacity: 1 - age / Self.fadeSeconds)) }
+            kick(&pieces[index], cars)
+            if !pieces[index].still { move(&pieces[index], dt) }
+            index += 1
+        }
+    }
+
+    private func move(_ piece: inout Piece, _ dt: Float) {
+        let entity = piece.entity
+        var (at, turned, v) = (entity.position, entity.orientation, piece.velocity)
+        v.y -= Self.gravity * dt
+        // The air: it holds a plate face on far more than edge on, so it sails, dips and flutters.
+        let face = turned.act(piece.flat)
+        let speed = simd_length(v)
+        let pushed = simd_dot(v, face)
+        v -= face * pushed * (1 - 1 / (1 + piece.drag * speed * dt))
+        v /= 1 + piece.drag * 0.15 * speed * dt
+        piece.spin += simd_cross(face, v) * (pushed * piece.drag * 0.25 * dt)
+        piece.spin /= 1 + 0.5 * dt
+        at += v * dt
+
+        look(&piece, at)
+        strike(piece, &at, &v)
+
+        // The road: how far its lowest corner reaches below its middle, as it lies.
+        let axes = [SIMD3<Float>(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)].map { abs(simd_dot(turned.act($0), piece.up)) }
+        let reach = piece.half.x * axes[0] + piece.half.y * axes[1] + piece.half.z * axes[2]
+        let low = piece.ground + reach - at.y
+        if low >= 0 {
+            at.y += low
+            let into = simd_dot(v, piece.up)
+            if into < 0 { v -= piece.up * into * (into < -1 ? 1.32 : 1) }
+            var along = v - piece.up * simd_dot(v, piece.up)
+            let sliding = simd_length(along)
+            if into < -1 {
+                // A bounce: it trips over its corner and rolls on, every time a little otherwise.
+                v -= along * 0.18
+                piece.spin = piece.spin * 0.45 + simd_cross(piece.up, along) * (0.3 / max(reach, 0.05)) + Self.any(min(6, -into))
+            } else if sliding > 0 {
+                along *= min(1, 6.5 * dt / sliding)
+                v -= along
+                piece.spin /= 1 + 5 * dt
             }
-            var position = entity.position + piece.velocity * dt
-            if position.y < floor {
-                position.y = floor
-                if piece.velocity.y < 0 {
-                    // A bounce: it loses most of its speed on the road.
-                    piece.velocity.y = -piece.velocity.y * 0.3
-                    piece.velocity.x *= 0.7
-                    piece.velocity.z *= 0.7
-                    piece.spinRate *= 0.6
+            if sliding < 5 {
+                // Slow now: it topples onto its flat side.
+                let lying = turned.act(piece.flat)
+                let to = simd_dot(lying, piece.up) < 0 ? -piece.up : piece.up
+                turned = simd_slerp(turned, simd_quatf(from: lying, to: to) * turned, min(1, 7 * dt))
+                piece.spin /= 1 + 12 * dt
+                if sliding < 0.05, abs(simd_dot(lying, piece.up)) > 0.9995 {
+                    piece.still = true
+                    (v, piece.spin) = (.zero, .zero)
                 }
             }
-            entity.position = position
-            if piece.spinRate > 0.05 {
-                entity.orientation = simd_quatf(angle: piece.spinRate * dt, axis: piece.spinAxis) * entity.orientation
-            }
-            if piece.age > Self.lifeSeconds {
-                let fade = 1 - (piece.age - Self.lifeSeconds) / Self.fadeSeconds
-                entity.components.set(OpacityComponent(opacity: max(0, fade)))
-            }
-            pieces[index] = piece
-            index += 1
+        }
+        let rate = simd_length(piece.spin)
+        if rate > 28 { piece.spin *= 28 / rate }
+        if rate > 0.01 { turned = simd_quatf(angle: min(rate, 28) * dt, axis: piece.spin / rate) * turned }
+        piece.velocity = v
+        entity.position = at
+        entity.orientation = simd_normalize(turned)
+    }
+
+    /// The road under `at`, looked up again every half metre.
+    private func look(_ piece: inout Piece, _ at: SIMD3<Float>) {
+        let here = SIMD2(at.x, at.z)
+        guard track.elevated, simd_distance(here, piece.seen) > 0.5 else { return }
+        piece.seen = here
+        let loc = locateOnTrack(track, Vec2(Double(at.x), Double(at.z)))
+        // Another road over or under this one is not its own.
+        guard abs(Float(loc.height) - piece.ground) < 2.5 else { return }
+        piece.ground = Float(loc.height)
+        let across = Vec2.right(loc.tangent.heading)
+        let rise = loc.tangent * loc.grade + across * loc.bank
+        piece.up = simd_normalize(SIMD3(-Float(rise.x), 1, -Float(rise.z)))
+    }
+
+    /// Off the barriers.
+    private func strike(_ piece: Piece, _ at: inout SIMD3<Float>, _ v: inout SIMD3<Float>) {
+        guard at.y - piece.ground < Self.barrier, v.x * v.x + v.z * v.z > 0.25,
+            let wall = wallContact(track, Vec2(Double(at.x), Double(at.z)), 0.12)
+        else { return }
+        let normal = SIMD3(Float(wall.normal.x), 0, Float(wall.normal.z))
+        at += normal * Float(wall.depth)
+        let into = simd_dot(v, normal)
+        if into < 0 { v -= normal * into * 1.4 }
+    }
+
+    /// Thrown up by a car that drives over it.
+    private func kick(_ piece: inout Piece, _ cars: some Collection<CarPose>) {
+        let at = piece.entity.position
+        guard piece.age > 0.7, piece.age < piece.life, at.y - piece.ground < 0.5 else { return }
+        for car in cars where abs(car.forwardSpeed) > 6 {
+            let away = Vec2(Double(at.x), Double(at.z)) - car.position
+            let (ahead, across) = (away.dot(.forward(car.heading)), away.dot(.right(car.heading)))
+            guard ahead > -2.2, ahead < 2.7, abs(across) < 0.95, abs(Double(at.y) - car.y) < 1.5 else { continue }
+            let speed = SIMD3(Float(car.velocity.x), 0, Float(car.velocity.z))
+            let light = min(1, piece.drag * 12)
+            piece.velocity =
+                speed * Float.random(in: 0.25...0.6) + Self.any(2) + SIMD3(0, Float.random(in: 0.6...2.4) + Float.random(in: 0...3) * light, 0)
+            piece.spin = Self.any(16)
+            piece.still = false
+            // Not again until it has come down.
+            piece.age = max(0, min(piece.age, 0.2))
+            return
         }
     }
 

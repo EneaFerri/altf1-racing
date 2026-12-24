@@ -243,6 +243,7 @@ export class TuningPanel {
     // Only an elevated track (Monaco) has slopes.
     const slope = this.gui.addFolder('Slope (elevated tracks)').close();
     slope.add(slopeParams, 'factor', 0, 1, 0.05);
+    slope.add(slopeParams, 'bankTurn', 0, 1.5, 0.05);
 
     const camera = this.gui.addFolder('Camera').close();
     for (const [title, ranges] of Object.entries(CAMERA_GROUPS)) {
@@ -418,7 +419,7 @@ export class TuningPanel {
       `export const SLIPSTREAM_PARAMS: SlipstreamParams = {\n${slipstreamLines.join('\n')}\n};`,
       '',
       '// config/slope.ts',
-      `export const SLOPE_PARAMS: SlopeParams = { gravity: ${round(this.slopeParams.gravity)}, factor: ${round(this.slopeParams.factor)} };`,
+      `export const SLOPE_PARAMS: SlopeParams = { gravity: ${round(this.slopeParams.gravity)}, factor: ${round(this.slopeParams.factor)}, bankTurn: ${round(this.slopeParams.bankTurn)} };`,
       '',
       '// config/damage.ts',
       `export const DAMAGE_PARAMS: DamageParams = {\n${damageLines.join('\n')}\n};`,

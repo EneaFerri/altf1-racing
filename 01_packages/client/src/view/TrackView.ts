@@ -1,23 +1,28 @@
 import * as THREE from 'three';
 import {
   boxSpot,
-  gridSlot,
+  dot,
   GRID_SLOTS,
+  gridSlot,
   headingOf,
+  type KerbKind,
   locateOnLoop,
   locateOnTrack,
   PIT_PARAMS,
-  roadOf,
-  runoffAt,
-  toWorld,
-  TRACK_RULES,
-  vec2,
-  type KerbKind,
   type Pose,
+  roadOf,
+  runoffBandSpan,
+  sub,
+  surfaceHeight,
+  toWorld,
+  type RunoffKind,
   type Track,
+  TRACK_RULES,
   type TrackSample,
   type TrackSide,
+  vec2,
   type Vec2,
+  widestRunoffAt,
 } from '@altf1/shared';
 import { createSectorBoardTexture } from './pixelTexture';
 import { ribbon, type Band } from './ribbon';
@@ -35,9 +40,8 @@ import {
 import type { TrackTheme, WallStyle } from './themes/theme';
 
 // Heights above the grass, stacked to avoid z-fighting between overlapping layers.
-/** Elevated tracks only: the run-off's grass (on a flat one the ground itself shows there). */
+/** The run-off's surfaces, the ground lying under them. */
 const Y_RUNOFF = 0.005;
-const Y_GRAVEL = 0.01;
 const Y_ASPHALT = 0.02;
 const Y_EDGE_LINE = 0.025;
 const Y_KERB = 0.03;
@@ -66,6 +70,8 @@ const ASPHALT_TILE = 8; // also across: the asphalt is textured in world metres,
 const GRAVEL_REPEAT = 5;
 /** Painted white line just inside each asphalt edge (m). */
 const EDGE_LINE_WIDTH = 0.4;
+/** A real run-off's last band runs this far under the wall (m). */
+const UNDER_WALL = 0.3;
 
 /** Sector gantry: posts just behind the walls, a board across the whole track. */
 const GANTRY_HEIGHT = 6;
@@ -117,16 +123,13 @@ export interface TrackViewObjects {
 export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjects {
   const group = new THREE.Group();
   const materials = {
-    asphalt: textured(asphaltSurface()),
+    asphalt: textured(asphaltSurface(), theme.asphalt),
     line: new THREE.MeshLambertMaterial({ color: '#e8e8e8', side: THREE.DoubleSide }),
     lowKerb: textured(kerbSurface(theme.kerb.colors)),
     highKerb: textured(kerbSurface(['#f5c400', '#151515'])),
     gravel: textured(gravelSurface()),
-    runoff: textured((theme.runoff ?? theme.ground).surface(), (theme.runoff ?? theme.ground).tint),
-    // A run-off painted only by the kerbs (Spa's): the ground's grass on the rest.
-    ...(theme.runoff?.atKerbs !== undefined && {
-      runoffGrass: textured(theme.ground.surface(), theme.ground.tint),
-    }),
+    verge: textured(theme.ground.surface(), theme.ground.tint),
+    ...(theme.runoff && { paint: textured(theme.runoff.surface(), theme.runoff.tint) }),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
   track.routes.forEach((road, route) => {
@@ -151,11 +154,11 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
   if (theme.gridBoxes) group.add(createGridBoxes(track));
   const pitLane = track.routes.find((road) => road.pit);
   if (pitLane) group.add(createPitMarkings(track, pitLane));
-  const { asphalt, line, lowKerb, highKerb, gravel, runoff, runoffGrass } = materials;
+  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint } = materials;
   return {
     object: group,
     road: [asphalt, line, lowKerb, highKerb],
-    ground: [gravel, runoff, ...(runoffGrass ? [runoffGrass] : [])],
+    ground: [gravel, verge, ...(paint ? [paint] : [])],
   };
 }
 
@@ -235,13 +238,14 @@ interface RoadMaterials {
   readonly lowKerb: THREE.Material;
   readonly highKerb: THREE.Material;
   readonly gravel: THREE.Material;
-  readonly runoff: THREE.Material;
-  /** The run-off's grass where it isn't painted (`TrackTheme.runoff.atKerbs`). */
-  readonly runoffGrass?: THREE.Material;
+  /** The run-off's grass, or the ground's sand or paving. */
+  readonly verge: THREE.Material;
+  /** The painted run-off's (`TrackTheme.runoff`). */
+  readonly paint?: THREE.Material;
 }
 
 /**
- * Asphalt, edge lines, kerbs and gravel of one road (`route`: -1 = main loop) over the segments
+ * Asphalt, edge lines, kerbs and run-offs of one road (`route`: -1 = main loop) over the segments
  * `include` picks. A branch's asphalt sits a hair lower, so the main road wins where they overlap.
  */
 function createRoad(
@@ -262,7 +266,7 @@ function createRoad(
       { include, metresAcross: ASPHALT_TILE },
     ),
   ];
-  const kerbRepeat = theme.kerb.block * 2; // one texture repeat = two blocks
+  const kerbRepeat = theme.kerb.block * theme.kerb.colors.length; // one repeat = every colour
   // True when the point `offset` m across sample i belongs to this road for the physics.
   const owns = (i: number, offset: number): boolean => {
     const s = road.samples[i]!;
@@ -283,44 +287,17 @@ function createRoad(
     ];
     const lineAt = (s: TrackSample): number => s.halfWidth - theme.edgeLineInset;
 
-    if (track.elevated || theme.runoff) {
-      // The ground lies under the road there (GROUND_DROP): the run-off gets its own grass; so
-      // does a circuit whose run-off differs from its ground (Lusail's, painted, on the sand).
-      const painted = theme.runoff?.painted;
-      const runoffBand: Band = (s, i) => [
-        k * s.halfWidth,
-        k * (s.halfWidth + runoffAt(road, side, i) + 0.3),
-      ];
-      const byKerb = paintedByKerbs(road, side, theme.runoff?.atKerbs);
-      const across = theme.runoff?.across;
-      const paintBand: Band =
-        across === undefined
-          ? runoffBand
-          : (s, i) => [
-              k * s.halfWidth,
-              k * (s.halfWidth + Math.min(across, runoffAt(road, side, i) + 0.3)),
-            ];
+    if (info.bands) {
+      meshes.push(...createRunoffBands(road, side, include, theme, materials));
+    } else {
+      // The pit lane's, no run-off beside it: the ground under its walls' feet.
+      const footing: Band = (s) => [k * s.halfWidth, k * (s.halfWidth + UNDER_WALL)];
       meshes.push(
-        ribbon(
-          road,
-          paintBand,
-          Y_RUNOFF,
-          materials.runoff,
-          painted ?? theme.ground.tile,
-          painted
-            ? { include: (i) => include(i) && byKerb(i) }
-            : { include, metresAcross: theme.ground.tile },
-        ),
+        ribbon(road, footing, Y_RUNOFF, materials.verge, theme.ground.tile, {
+          include,
+          metresAcross: theme.ground.tile,
+        }),
       );
-      if (materials.runoffGrass) {
-        meshes.push(
-          // Under a strip painted only partly across (`across`), the grass runs on beyond it.
-          ribbon(road, runoffBand, Y_RUNOFF - 0.002, materials.runoffGrass, theme.ground.tile, {
-            include: (i) => include(i) && (across !== undefined || !byKerb(i)),
-            metresAcross: theme.ground.tile,
-          }),
-        );
-      }
     }
     meshes.push(
       ribbon(
@@ -331,33 +308,70 @@ function createRoad(
         1,
         { include: (i) => include(i) && owns(i, k * (lineAt(road.samples[i]!) - 0.2)) },
       ),
-      ribbon(
-        road,
-        (s, i) => [k * s.halfWidth, k * (s.halfWidth + runoffAt(road, side, i) - 0.3)],
-        Y_GRAVEL,
-        materials.gravel,
-        GRAVEL_REPEAT,
-        {
-          include: (i) =>
-            include(i) &&
-            info.runoff[i] === 'gravel' &&
-            owns(i, k * (road.samples[i]!.halfWidth + runoffAt(road, side, i) / 2)),
-        },
-      ),
-      // A run-off area: paved (`runoffAreas`).
-      ribbon(
-        road,
-        (s, i) => [k * s.halfWidth, k * (s.halfWidth + runoffAt(road, side, i) - 0.3)],
-        Y_GRAVEL,
-        materials.asphalt,
-        ASPHALT_TILE,
-        {
-          include: (i) => include(i) && info.runoff[i] === 'asphalt',
-          metresAcross: ASPHALT_TILE,
-        },
-      ),
       ribbon(road, kerbBand, Y_KERB, materials.lowKerb, kerbRepeat, { include: kerbIs('low') }),
       ribbon(road, kerbBand, Y_HIGH_KERB, materials.highKerb, 2, { include: kerbIs('high') }),
+    );
+  }
+  return meshes;
+}
+
+/**
+ * The real run-off on `side` (`TrackSideInfo.bands`): grass, gravel and asphalt just where the
+ * physics has them, and the theme's paint by the kerbs only where the run-off is paved.
+ */
+function createRunoffBands(
+  road: Track,
+  side: TrackSide,
+  include: (segment: number) => boolean,
+  theme: TrackTheme,
+  materials: RoadMaterials,
+): THREE.Mesh[] {
+  const k = sign(side);
+  const bands = road.sides[side].bands!;
+  const { painted = 1, atKerbs, across = 0, toBarrier = false } = theme.runoff ?? {};
+  const reach = toBarrier ? Infinity : across;
+  const nearKerb = paintedByKerbs(road, side, atKerbs);
+  const paint = (i: number): boolean =>
+    materials.paint !== undefined && nearKerb(i) && bands[i]![0]!.kind === 'asphalt';
+  /** Band `band` beside the segments that have it; the paint lies in its place, not over it. */
+  const strip =
+    (band: number): Band =>
+    (s, i, segment) => {
+      const [from, to] = runoffBandSpan(road, side, segment, band, i);
+      const beyond = band === bands[segment]!.length - 1 ? UNDER_WALL : 0;
+      const start = band === 0 && paint(segment) ? Math.min(reach, to) : from;
+      return [k * (s.halfWidth + start), k * (s.halfWidth + to + beyond)];
+    };
+  const looks: Record<RunoffKind, { material: THREE.Material; tile: number }> = {
+    grass: { material: materials.verge, tile: theme.ground.tile },
+    gravel: { material: materials.gravel, tile: GRAVEL_REPEAT },
+    asphalt: { material: materials.asphalt, tile: ASPHALT_TILE },
+  };
+  const meshes: THREE.Mesh[] = [];
+  const count = Math.max(...bands.map((list) => list.length));
+  for (let band = 0; band < count; band++) {
+    for (const [kind, { material, tile }] of Object.entries(looks)) {
+      const picked = (i: number): boolean => include(i) && bands[i]![band]?.kind === kind;
+      if (!bands.some((_, i) => picked(i))) continue;
+      meshes.push(
+        ribbon(road, strip(band), Y_RUNOFF, material, tile, {
+          include: picked,
+          metresAcross: tile,
+        }),
+      );
+    }
+  }
+  if (materials.paint) {
+    const paintBand: Band = (s, i, segment) => {
+      const [, to] = runoffBandSpan(road, side, segment, 0, i);
+      return [k * s.halfWidth, k * (s.halfWidth + Math.min(reach, to))];
+    };
+    meshes.push(
+      ribbon(road, paintBand, Y_RUNOFF, materials.paint, painted, {
+        include: (i) => include(i) && paint(i),
+        metresAcross: across,
+        fromEdge: true,
+      }),
     );
   }
   return meshes;
@@ -376,12 +390,22 @@ function paintedByKerbs(
   const { kerb } = road.sides[side];
   const n = kerb.length;
   const span = Math.round((reach / road.length) * n);
+  /** Samples from `i` to the nearest kerb that `way`. */
+  const toKerb = (i: number, way: 1 | -1): number => {
+    for (let d = 0; d <= span + PAINT_GAP; d++) {
+      if (kerb[(((i + d * way) % n) + n) % n] !== 'none') return d;
+    }
+    return Infinity;
+  };
   const painted = kerb.map((_, i) => {
-    for (let d = -span; d <= span; d++) if (kerb[(i + d + n) % n] !== 'none') return true;
-    return false;
+    const [behind, ahead] = [toKerb(i, -1), toKerb(i, 1)];
+    return Math.min(behind, ahead) <= span || behind + ahead <= 2 * span + PAINT_GAP;
   });
   return (i) => painted[i]!;
 }
+
+/** Painted stretches of run-off closer than this are one (samples). */
+const PAINT_GAP = 8;
 
 /** Vertical strips along the track's wall segments, one mesh per style (and layer) in use. */
 function createWalls(track: Track, styleOf: (index: number) => WallStyle): THREE.Mesh[] {
@@ -448,10 +472,12 @@ function wallStrip(
   let along = 0;
   for (const i of indices) {
     const wall = track.walls[i]!;
-    // Each end at its sample's road height (0 on a flat track).
+    // Each end at its sample's road height (0 on a flat track), up a banked corner's side.
     const road = roadOf(track, wall.route).samples;
-    const hA = road[wall.sample]!.height;
-    const hB = road[(wall.sample + 1) % road.length]!.height;
+    const footing = (s: TrackSample, p: Vec2): number =>
+      surfaceHeight(s, dot(sub(p, s.position), s.normal));
+    const hA = footing(road[wall.sample]!, wall.a);
+    const hB = footing(road[(wall.sample + 1) % road.length]!, wall.b);
     const length = Math.hypot(wall.b.x - wall.a.x, wall.b.z - wall.a.z);
     const u0 = along / repeat;
     const u1 = (along + length) / repeat;
@@ -553,7 +579,8 @@ function createSectorGantries(track: Track): THREE.Object3D[] {
     const start = track.sectorStarts[sector]!;
     const sample = nearestSample(track, start);
     const across = Math.atan2(-sample.normal.z, sample.normal.x);
-    const reach = sample.halfWidth + track.runoffWidth + POST_SIZE;
+    const wall = widestRunoffAt(track, track.samples.indexOf(sample));
+    const reach = sample.halfWidth + wall + POST_SIZE;
 
     const gantry = new THREE.Group();
     gantry.position.set(sample.position.x, sample.height, sample.position.z);

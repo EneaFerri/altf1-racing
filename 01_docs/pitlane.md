@@ -79,16 +79,30 @@ wall between its limit lines, no pit lane on the imaginary tracks.
 
 | Circuit     | Lane   | Limited stretch (m along) | Limit (game) | Boxes along       | Notes                                                                                                                                                 |
 | ----------- | ------ | ------------------------- | ------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Monza       | 698 m  | 124–568                   | 76 km/h      | the pit buildings | Over the line, along the main straight                                                                                                                |
-| Barcelona   | 945 m  | 89–778                    | 81 km/h      | the pit buildings | Exit up the inside of turn 1; last box there                                                                                                          |
-| Monaco      | 381 m  | 50–361                    | 68 km/h      | spread (town)     | From the inside of La Rascasse, between the start straight and the Piscine (squeezed), back just after the line; at the edge                          |
-| Mexico City | 780 m  | 135–573                   | 79 km/h      | spread            | From the Peraltada, along the main straight; OSM maps only the paddock                                                                                |
-| Singapore   | 828 m  | 259–792                   | 63 km/h      | spread            | Inside the start straight, from before the last corner to turns 1–2; joined at the edge (`pitLaneAtEdge`)                                             |
-| Las Vegas   | 426 m  | 83–438                    | 76 km/h      | spread            | Inside the pit straight, into the turn 1 hairpin; joined at the edge (`pitLaneAtEdge`)                                                                |
-| São Paulo   | 1350 m | 340–580                   | 84 km/h      | at the line, 20 m | From the Subida dos Boxes, along the start straight, round the inside of the Senna S and Curva do Sol; at the edge, smoothed 16× (`pitLaneSmoothing`) |
+| Monza       | 615 m  | 112–530                   | 71 km/h      | the pit buildings | Over the line, along the main straight                                                                                                                |
+| Barcelona   | 950 m  | 90–727                    | 74 km/h      | the pit buildings | Exit up the inside of turn 1; last box there                                                                                                          |
+| Monaco      | 359 m  | 44–340                    | 64 km/h      | spread (town)     | From the inside of La Rascasse, between the start straight and the Piscine (squeezed), back just after the line; at the edge                          |
+| Mexico City | 745 m  | 135–562                   | 76 km/h      | spread            | From the Peraltada, along the main straight; OSM maps only the paddock                                                                                |
+| Singapore   | 759 m  | 231–721                   | 58 km/h      | spread            | Inside the start straight, from before the last corner to turns 1–2; joined at the edge (`pitLaneAtEdge`)                                             |
+| Las Vegas   | 432 m  | 80–438                    | 74 km/h      | spread            | Inside the pit straight, into the turn 1 hairpin; joined at the edge (`pitLaneAtEdge`)                                                                |
+| São Paulo   | 1231 m | 299–539                   | 75 km/h      | at the line, 20 m | From the Subida dos Boxes, along the start straight, round the inside of the Senna S and Curva do Sol; at the edge, smoothed 16× (`pitLaneSmoothing`) |
+
+(Today's, since 2.4p.) The twelve circuits of 2.4l: [circuits2026.md](circuits2026.md#pit-lanes). The tool
+keeps the lane clear of the wall beside it, however wide the run-off is there
+(`least` in `pitLane.ts`). Where the garages would stand against a corner's walls, `pitGarages` keeps them
+along the start straight only (Las Vegas, São Paulo, Jeddah, Montréal).
 
 The ramps cross the run-off and the wall where they leave and rejoin the track: the walls open
 there (4f).
+
+<a id="level-with-the-road-2-4m"></a>
+
+**Level with the road (2.4m)**: where the lane runs through the road's asphalt or run-off, `buildTrack`
+gives it the road's own height there (`levelWithRoad`; before, its interpolated heights stood up to
+0.65 m over or under it), the difference fading out over `TRACK_RULES.laneLevelFade` (40 m), its slope
+never over `laneMaxGrade` (15%, or 1.1 × the road's own where that is steeper). Only where two stretches
+at different heights meet by the lane (Spa's last chicane, Spielberg) is it a short ramp. Spielberg's
+lane is also `pitLaneMaxGrade: 0.11` (it plunged 64% at one point).
 
 **São Paulo, after the owner's test (2026-11-18)**:
 
@@ -155,7 +169,7 @@ the Grand Prix): the server's room and the client's prediction alike.
   `limitTo`, `speedLimit`, `boxes`, `garageSide`).
 - **Automatic limiter**: between the limit lines a car is never faster than the limit (its speed
   is cut after it moves, `limitedSpeed`); the driver brakes for the entry line, the car does the
-  rest. Speed limits: Monza 76 km/h, Barcelona 81, Monaco 68, Mexico City 79 (the real one ×
+  rest. Speed limits: Monza 71 km/h, Barcelona 74, Monaco 64, Mexico City 76 (the real one ×
   scale).
 - **Boxes**: each Grand Prix driver gets the lowest free box on joining and keeps it until they
   leave (`GrandPrix`, sent in its info: `GrandPrixInfo.boxes`); the room and the prediction run

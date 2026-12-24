@@ -140,6 +140,18 @@ nonisolated extension MeshBuilder {
 }
 
 nonisolated extension MeshBuilder {
+    /// A flat tile of a field, just over the ground, split from its first corner to its third; its
+    /// texture once every `repeats` m.
+    mutating func tile(_ corners: [Vec2], repeats: Float) {
+        let base = UInt32(positions.count)
+        for p in corners {
+            positions.append(SIMD3(Float(p.x), 0.03, Float(p.z)))
+            normals.append(SIMD3(0, 1, 0))
+            uvs.append(SIMD2(Float(p.x), Float(p.z)) / repeats)
+        }
+        indices += [base, base + 2, base + 1, base, base + 3, base + 2]
+    }
+
     /// `other`'s triangles added to these.
     mutating func append(_ other: MeshBuilder) {
         let base = UInt32(positions.count)

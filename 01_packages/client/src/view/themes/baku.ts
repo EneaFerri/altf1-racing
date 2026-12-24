@@ -28,7 +28,7 @@ import {
  * Baku (Baku City Circuit), a street circuit: the town from OpenStreetMap (every building with its
  * real height), the Caspian and the boulevard's piers and palms, the parks; its landmarks (the
  * Flame Towers on the hill, the Maiden Tower, Government House, the Carpet Museum) and the old
- * town's walls beside the castle section; guard rails with tall catch fences, four grandstands
+ * town's walls beside the castle section; concrete walls with tall catch fences, four grandstands
  * placed by hand. Positions in the generated bakuLayout.ts. See 01_docs/themes.md.
  */
 const BAKU_SCENERY: RealCircuitScenery = {
@@ -51,8 +51,8 @@ const BAKU_SCENERY: RealCircuitScenery = {
 };
 
 /**
- * Baku's look: a hazy Caspian sky and warm afternoon light, stone paving, broadleaf trees, guard
- * rails with catch fences. On the real land (SRTM 30 m, `bakuLand.ts`), heights above the Caspian
+ * Baku's look: a hazy Caspian sky and warm afternoon light, stone paving, broadleaf trees, concrete
+ * walls with catch fences. On the real land (SRTM 30 m, `bakuLand.ts`), heights above the Caspian
  * (29 m under the oceans, where its water is drawn): the boulevard by the sea, the old town's climb.
  */
 const BAKU_LOOK: RealCircuitLook = {
@@ -65,7 +65,7 @@ const BAKU_LOOK: RealCircuitLook = {
   edgeLineInset: 0,
   trees: createTrees,
   parkTrees: 0,
-  barrier: 'armcoFence',
+  barrier: 'concrete',
   groundHeight: landGroundHeight(BAKU_LAND, BAKU_SEA),
 };
 

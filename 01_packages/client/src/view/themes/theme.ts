@@ -35,28 +35,26 @@ export interface TrackTheme {
     readonly tint?: string;
   };
   /**
-   * The run-off beside the road when not the ground (Lusail's, painted, on the desert's sand). With
-   * `painted`, its surface spans the run-off once across, from the road's edge to the barrier, and
-   * repeats every `painted` m along.
+   * Paint on the run-off where it is asphalt from the road's edge out: its surface once across
+   * `across` m from there, repeating every `painted` m along.
    */
   readonly runoff?: {
     readonly surface: () => Surface;
     readonly tint?: string;
-    readonly painted?: number;
-    /**
-     * Painted only within this many metres along the lap of a kerb (Spa's corners): the ground's
-     * grass on the rest of the run-off. Left out: all round (Lusail's).
-     */
+    readonly painted: number;
+    readonly across: number;
+    /** Out to the barrier, the surface repeating across (Miami's), not `across` m only. */
+    readonly toBarrier?: boolean;
+    /** Only within this many metres along the lap of a kerb (Spa's corners); left out: all round. */
     readonly atKerbs?: number;
-    /**
-     * With `painted`: the paint only this many metres across from the road's edge (Silverstone's
-     * strip by the kerb, on a 20 m run-off), its texture once across them, the ground's grass
-     * beyond. Left out: across the whole run-off (Lusail's, Spa's).
-     */
-    readonly across?: number;
   };
-  /** Low-kerb colours and the length of one colour block (m). */
-  readonly kerb: { readonly colors: readonly [string, string]; readonly block: number };
+  /** The asphalt's tint, when not the usual grey (Monza's, laid in 2024: darker). */
+  readonly asphalt?: string;
+  /** Low-kerb colours (blocks in turn) and the length of one colour block (m). */
+  readonly kerb: {
+    readonly colors: readonly [string, string, ...string[]];
+    readonly block: number;
+  };
   /** The white edge line sits this far inside the asphalt edge (m). */
   readonly edgeLineInset: number;
   /** The cars' red rear lights lit (a night race). */
@@ -101,6 +99,18 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   'Spa-Francorchamps': async () => (await import('./spa')).SPA_THEME,
   Silverstone: async () => (await import('./silverstone')).SILVERSTONE_THEME,
   Miami: async () => (await import('./miami')).MIAMI_THEME,
+  Melbourne: async () => (await import('./melbourne')).MELBOURNE_THEME,
+  Shanghai: async () => (await import('./shanghai')).SHANGHAI_THEME,
+  Suzuka: async () => (await import('./suzuka')).SUZUKA_THEME,
+  Sakhir: async () => (await import('./sakhir')).SAKHIR_THEME,
+  Sepang: async () => (await import('./sepang')).SEPANG_THEME,
+  Montréal: async () => (await import('./montreal')).MONTREAL_THEME,
+  Spielberg: async () => (await import('./spielberg')).SPIELBERG_THEME,
+  Hungaroring: async () => (await import('./hungaroring')).HUNGARORING_THEME,
+  Zandvoort: async () => (await import('./zandvoort')).ZANDVOORT_THEME,
+  Madrid: async () => (await import('./madrid')).MADRID_THEME,
+  Austin: async () => (await import('./austin')).AUSTIN_THEME,
+  'Yas Marina': async () => (await import('./yasMarina')).YAS_MARINA_THEME,
 };
 
 /** Loads the theme drawn for a circuit (every one of `GP_TRACKS` has its own). */

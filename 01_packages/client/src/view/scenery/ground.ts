@@ -1,4 +1,15 @@
-import { locateOnTrack, runoffAt, vec2, type Track, type Vec2 } from '@altf1/shared';
+import {
+  bankRise,
+  dot,
+  locateOnTrack,
+  runoffAt,
+  sub,
+  surfaceHeight,
+  vec2,
+  type Track,
+  type TrackSample,
+  type Vec2,
+} from '@altf1/shared';
 import { clearance, insidePolygon, polygonBounds, trackBounds } from './placement';
 
 // The ground's height around an elevated track (Phase 3: Monaco, São Paulo; 01_docs/elevation.md). Pure.
@@ -30,6 +41,9 @@ export interface LandGrid {
   readonly heights: readonly number[];
 }
 
+/** Past the walls of a banked corner, its side falls (or climbs) to the ground around over this (m). */
+const BANK_FOOT = 14;
+
 /** Where a point stands relative to the track, and the road's heights around it. */
 interface RoadSurround {
   /** How far beyond the walls (≤ 0: on the road or its run-off). */
@@ -51,6 +65,20 @@ function roadSurround(track: Track): (p: Vec2) => RoadSurround {
       ...track.samples.map((s, i) => (i > 0 ? s.distance - track.samples[i - 1]!.distance : 0)),
     );
   const wallReach = track.maxHalfWidth + (track.maxRunoffWidth ?? track.runoffWidth) + spacing;
+  const banked = track.samples.filter((s) => s.bank !== 0);
+  /** What the side of a banked corner adds to the ground at `p`, `beyond` m past its walls. */
+  const bankSide = (p: Vec2, beyond: number): number => {
+    if (beyond >= BANK_FOOT) return 0;
+    let nearest: TrackSample | null = null;
+    let best = (wallReach + BANK_FOOT) ** 2;
+    for (const s of banked) {
+      const d2 = (s.position.x - p.x) ** 2 + (s.position.z - p.z) ** 2;
+      if (d2 < best) [nearest, best] = [s, d2];
+    }
+    if (!nearest) return 0;
+    const f = 1 - beyond / BANK_FOOT;
+    return bankRise(nearest, dot(sub(p, nearest.position), nearest.normal)) * f * f * (3 - 2 * f);
+  };
   return (p) => {
     let sum = 0;
     let weights = 0;
@@ -65,7 +93,7 @@ function roadSurround(track: Track): (p: Vec2) => RoadSurround {
     if (nearest < wallReach * wallReach) {
       const beyond = clearance(track, p);
       if (beyond <= 0) return { beyond, height: locateOnTrack(track, vec2(p.x, p.z)).height };
-      return { beyond, height: sum / weights };
+      return { beyond, height: sum / weights + bankSide(p, beyond) };
     }
     return { beyond: Math.sqrt(nearest), height: sum / weights };
   };
@@ -152,7 +180,7 @@ export function lakeLevel(dry: (p: Vec2) => number, ring: readonly Vec2[]): numb
 }
 
 /** Distance from `p` to a ring's edges (m). */
-function distanceToRing(p: Vec2, ring: readonly Vec2[]): number {
+export function distanceToRing(p: Vec2, ring: readonly Vec2[]): number {
   let best = Infinity;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
@@ -298,7 +326,7 @@ export function settleUnderRoad(grid: GroundGrid, track: Track, routes = false):
         const t = gridTriangle(grid, x, z);
         if (!t) continue;
         const h = t.vertices.reduce((sum, i, k) => sum + grid.heights[i]! * t.weights[k]!, 0);
-        const excess = h - (s.height - GROUND_DROP);
+        const excess = h - (surfaceHeight(s, o) - GROUND_DROP);
         if (excess <= 0.01) continue;
         raised++;
         for (const i of t.vertices) grid.heights[i] = grid.heights[i]! - excess;

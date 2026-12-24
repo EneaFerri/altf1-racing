@@ -56,7 +56,11 @@ The owner's rule: the two sections never mix. Enforced, not just by convention:
 ## Protocol (2.1b ✅)
 
 JSON over one WebSocket, typed unions in `shared/src/net/protocol.ts`, with a `PROTOCOL_VERSION`
-(a client with another version is rejected with `version`). Version **17** since M.4/M.5
+(a client with another version is rejected with `version`). Version **23** since the first
+thirteen circuits' real widths and run-offs (2026-12-24: no message changed shape, the circuits did, as
+in v22, the other twelve's, and v21, Zandvoort's banking and the new Monza); v20 = every circuit has
+its real heights (2026-12-24: no message changed shape, but the slope moves the cars, so an older
+client must not enter; [elevation.md](elevation.md)); v18 = T.1 tyres, v19 = 2.8 variable weather; v17 = M.4/M.5
 (`startRace` takes any `laps` from 1 to 24, `isRaceLaps`; a race standing carries its pit
 `penalty`); v16 = M.3 online Time trial removed; v15 = 2.7 W.3 the GP's weather and 2.3l the
 session's best sectors; v14 since 2.4b (no message changed shape: the circuit
@@ -405,9 +409,9 @@ room, any `GrandPrixRoom`), kept by `GameServer` beside the room's `Room` and dr
     track; grass, gravel or a paved run-off beyond the kerb don't: `beyondTrackEdge`,
     `fullyOffTrack` in `race/trackLimits.ts`) counts once, however long the car stays out. The
     first 3 are free, each one after costs **+5 s**.
-  Both go into `RaceDriver.timePenalty` (with the safety car's), so the tower's `+10s PEN` is the
-  total of every penalty; each row also shows its track limits out of the free ones (`TL 2/3`,
-  `RaceStanding.trackLimits`). No protocol change (an optional field of the standings).
+    Both go into `RaceDriver.timePenalty` (with the safety car's), so the tower's `+10s PEN` is the
+    total of every penalty; each row also shows its track limits out of the free ones (`TL 2/3`,
+    `RaceStanding.trackLimits`). No protocol change (an optional field of the standings).
 - **Finish**: completing the last lap = the flag. The finisher's race time (lights out to the
   flag) is kept, the car leaves the track and its player spectates (the camera on the best-placed
   car still racing). A player who disconnects is **DNF**, kept by name (grey) at the back. The race

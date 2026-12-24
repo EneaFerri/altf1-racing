@@ -3,10 +3,11 @@ import PackageDescription
 
 /// The game's model in Swift: a 1:1 port of `01_packages/shared` (01_docs/macos.md), and its sound
 /// (`AltF1Audio`): a 1:1 port of `01_packages/audio` (01_docs/audio.md). Pure: no RealityKit,
-/// AppKit, SwiftUI or AVFoundation, so it is tested with `swift test` and runs headless.
+/// AppKit, SwiftUI or AVFoundation, so it is tested with `swift test` and runs headless; the Mac and
+/// the iOS app (I.1) share it.
 let package = Package(
     name: "AltF1Core",
-    platforms: [.macOS(.v26)],
+    platforms: [.macOS(.v26), .iOS(.v26)],
     products: [
         .library(name: "AltF1Core", targets: ["AltF1Core", "AltF1Audio"])
     ],

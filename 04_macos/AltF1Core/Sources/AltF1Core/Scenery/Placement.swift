@@ -198,7 +198,7 @@ public func polygonBounds(_ polygon: [Vec2]) -> Area {
 public func clearance(_ track: Track, _ p: Vec2) -> Double {
     let loc = locateOnTrack(track, p)
     let side: TrackSide = loc.lateral >= 0 ? .right : .left
-    // A run-off area widens the main loop's only.
+    // Only the main loop's run-off changes along the lap.
     let runoff = loc.route < 0 ? runoffAt(track, side, loc.index) : track.runoffWidth
     return abs(loc.lateral) - loc.halfWidth - runoff
 }
@@ -339,7 +339,7 @@ public func mooredBoats(_ piers: [Pier], water: [[Vec2]], clear: (Vec2) -> Bool,
                     if s > len { break }
                     let boat = Mooring(at: a + along * s + bow * (length / 2 + sternOff), bow: bow, length: length)
                     let corners = boat.corners
-                    let onWater = corners.allSatisfy { c in
+                    let onWater = ([boat.at] + corners).allSatisfy { c in
                         water.contains { insidePolygon(c, $0) } && !areas.contains { insidePolygon(c, $0) }
                     }
                     if !onWater || !corners.allSatisfy(clear) { continue }

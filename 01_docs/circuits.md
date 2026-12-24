@@ -7,6 +7,81 @@ reference), **real widths** (Monza wide, Monaco narrow, varying along the lap), 
 close to reality**: the **Hard bot laps in the real 2025 pole time**, with the frozen car
 (baseline v3, see [tuning.md](tuning.md)). The 24 m minimum width applies to imaginary tracks only.
 
+## As the real ones (2.4p)
+
+(owner, 2026-12-24: "fix the run-offs and the walls on all the old tracks too; make everything match
+reality".) What 2.4o did for the 2026 season's other twelve
+([circuits2026.md](circuits2026.md#as-hard-as-the-real-ones)), done for these thirteen: the **real
+widths**, the **real run-offs and walls** ([below](#real-run-offs)), every corner the pole lap lifts for
+tight enough to need it, and the scale found again. The car stays as it is.
+
+**This section is how they are today.** The sections of the single circuits further down tell how each
+was built, with the widths, scales and lap times of that day.
+
+Flying laps on a dry track (s), no wall touched and no reset at any level:
+
+| Circuit     | Pole   | Hard   | Medium | Easy   | Hard's sectors    | Pole's sectors    |
+| ----------- | ------ | ------ | ------ | ------ | ----------------- | ----------------- |
+| Monza       | 78.79  | 78.93  | 80.33  | 95.30  | 25.27 26.78 26.88 | 26.26 26.48 26.05 |
+| Barcelona   | 71.55  | 71.48  | 72.75  | 87.60  | 21.97 28.10 21.42 | 21.26 28.58 21.71 |
+| Monaco      | 69.95  | 69.78  | 70.78  | 91.55  | 19.98 31.32 18.48 | 18.22 33.25 18.48 |
+| Mexico City | 75.59  | 75.52  | 76.78  | 92.30  | 27.17 29.25 19.10 | 26.92 29.11 19.56 |
+| Singapore   | 89.16  | 89.32  | 90.57  | 112.95 | 27.25 36.50 25.57 | 26.48 37.33 25.35 |
+| Las Vegas   | 92.31  | 92.35  | 93.90  | 112.92 | 25.87 29.93 36.55 | 25.74 30.92 35.66 |
+| São Paulo   | 69.51  | 69.53  | 70.67  | 84.33  | 18.92 34.33 16.28 | 18.04 35.53 15.94 |
+| Baku        | 101.36 | 101.18 | 102.93 | 123.67 | 36.03 38.33 26.82 | 35.70 40.81 24.85 |
+| Jeddah      | 87.29  | 87.38  | 88.72  | 108.12 | 31.83 27.83 27.72 | 31.51 27.76 28.03 |
+| Lusail      | 79.39  | 79.35  | 80.65  | 99.80  | 29.30 25.85 24.20 | 29.21 26.92 23.26 |
+| Spa         | 100.56 | 100.38 | 102.12 | 122.72 | 29.78 44.22 26.38 | 30.00 42.58 27.98 |
+| Silverstone | 84.89  | 84.83  | 86.28  | 105.50 | 27.35 35.00 22.48 | 27.49 33.97 23.43 |
+| Miami       | 86.20  | 86.27  | 87.70  | 105.15 | 29.58 31.80 24.88 | 28.25 33.08 24.88 |
+
+The tests hold each to ±1.5% of its pole.
+
+**Not flat out**, checked by `difficulty.ts` (every corner the pole lap lifts for, 36 steerings with the
+throttle held down; [how it works](circuits2026.md#as-hard-as-the-real-ones)):
+
+- **None of the thirteen can be lapped without lifting**: the car leaves the road every time.
+- 79 of the 115 corners can't be taken flat by any of the 36 ways, 27 more by at most 8 of them.
+- The other nine: Pouhon and Eau Rouge–Raidillon at Spa, Copse at Silverstone, two fast bends at Lusail
+  (1859 and 4203 m), where the pole barely lifts, so they were left fast; the second parts of two
+  chicanes the car reaches slowly (Silverstone 5566 m, Mexico City 1275 m); Jeddah 1614 m and Miami
+  3259 m (12 of 36 each).
+- **Fast corners are slower than the real ones** (Copse 239 km/h against 304, Pouhon 241 against 294):
+  our car grips more than its speed needs, so at the real radius it would take them flat.
+
+### Real run-offs
+
+`01_tools/openf1/runoffs.ts` holds, for each side of each circuit, what lies between the road and the
+barrier and how wide each band is, in real metres. How the model uses it:
+[track.md](track.md#real-run-offs).
+
+| Circuit     | Wall within 4 m | Mostly asphalt | Mostly gravel | Mostly grass | Widest |
+| ----------- | --------------- | -------------- | ------------- | ------------ | ------ |
+| Monza       | 39%             | 12%            | 18%           | 70%          | 36 m   |
+| Barcelona   | 17%             | 18%            | 38%           | 44%          | 38 m   |
+| Monaco      | 97%             | 100%           | 0%            | 0%           | 16 m   |
+| Mexico City | 39%             | 50%            | 0%            | 50%          | 32 m   |
+| Singapore   | 90%             | 100%           | 0%            | 0%           | 22 m   |
+| Las Vegas   | 95%             | 100%           | 0%            | 0%           | 26 m   |
+| São Paulo   | 34%             | 48%            | 0%            | 52%          | 34 m   |
+| Baku        | 96%             | 100%           | 0%            | 0%           | 30 m   |
+| Jeddah      | 80%             | 100%           | 0%            | 0%           | 36 m   |
+| Lusail      | 7%              | 100%           | 0%            | 0%           | 36 m   |
+| Spa         | 14%             | 20%            | 22%           | 58%          | 34 m   |
+| Silverstone | 4%              | 27%            | 14%           | 58%          | 34 m   |
+| Miami       | 72%             | 100%           | 0%            | 0%           | 34 m   |
+
+(Shares of both sides of the lap.)
+
+**Measured** on aerial photographs unrolled along the lap, to about 3 m, and corrected where
+OpenStreetMap's stands, Monza's old oval, São Paulo's lake or a pit lane showed the barrier nearer. The
+photographs were only looked at: none is in the game or the repo. **Estimated**: Silverstone where clouds
+hide it; the city streets (Monaco, Singapore, Las Vegas, Baku, Jeddah, Miami), photographed on ordinary days: the
+walls stand at the road's edge as in the race and only the corners' escape roads open up. A run-off
+wider than 12 m ends in tyres, a narrower one in the circuit's own barrier: concrete in Baku, Las Vegas,
+Singapore, Jeddah and Miami, guard rails elsewhere.
+
 ## Sources
 
 | What                               | Source                                                                       |
@@ -46,10 +121,8 @@ and speed from OpenF1**.
    a preview from above (`01_tools/openf1/preview/<id>.png`, git-ignored):
    - oriented like the owner's PNG (`lineDirection`), scaled by `scale`, start line at the origin;
      the real `(x, y north)` becomes the game's `(x, z = −y)`, so clockwise stays clockwise;
-   - **widths**: the real width at each point (eased between the circuit's width marks) ×
-     `WIDTH_FACTOR` (1.4 for new circuits since 2026-11-17, independent of `scale`), or the
-     circuit's own `widthFactor` (Monza and Barcelona 1.6, the old default; Monaco and Singapore
-     1.2);
+   - **widths**: the real width at each point (eased between the circuit's width marks), whatever the
+     `scale`: the game's road is as wide as the real one (wider factors, up to 1.6, until 2.4p);
    - **game limits**, changing the real shape as little as possible: corners tighter than the
      half-width plus the run-off plus 2 m are opened a little (smoothing), then the compiled track
      is checked and only the corners whose wall really folds are opened further (a fold that lasts
@@ -76,28 +149,24 @@ and speed from OpenF1**.
 ## Adaptation to the game
 
 `scale` is the only lever left with the car frozen: our car tops out at ~283 km/h (F1: ~350) but
-corners much harder, so fast circuits shrink and slow ones grow. Widths are not scaled: they
-follow reality × `WIDTH_FACTOR` (1.4, the owner's default for new circuits since 2026-11-17; it
-was 1.6, which **Monza** and **Barcelona** keep), so the circuits keep their character. **Mexico
-City** uses × 1.4 (owner's choice, now the default). **Monaco**, **Singapore** and **Baku** use × 1.2
-(owner's choice; Singapore: "the map is narrow"): our car is 2.2 m wide, an F1 2 m, so the road holds as many cars side by side as
-the real one (4.4–6.5): overtaking stays as hard as in reality.
+corners much harder, so fast circuits shrink and slow ones grow. Widths and run-offs are not scaled:
+they are the real metres.
 
-| Circuit     | Real length | Scale  | Game length | Real width (m) | Game width (m) | Run-off |
-| ----------- | ----------- | ------ | ----------- | -------------- | -------------- | ------- |
-| Monza       | 5766 m      | 0.948  | 5.45 km     | 10–12          | 16–19.2        | 10 m    |
-| Barcelona   | 4643 m      | 1.011  | 4.69 km     | 12–14          | 19.2–22.4      | 10 m    |
-| Monaco      | 3281 m      | 1.133  | 3.72 km     | 8–12           | 9.6–14.4       | 3 m     |
-| Mexico City | 4289 m      | 0.9858 | 4.25 km     | 10.8–15        | 15.1–21        | 4 m     |
-| Singapore   | 4895 m      | 1.048  | 5.10 km     | 10–15          | 12–18          | 3 m     |
-| Las Vegas   | 6154 m      | 0.945  | 5.81 km     | 10–15          | 14–21          | 3 m     |
-| São Paulo   | 4288 m      | 1.048  | 4.49 km     | 10.6–16.3      | 14.8–22.8      | 10 m    |
-| Baku        | 5946 m      | 0.9517 | 5.65 km     | 7.6–15         | 9.1–18         | 3 m     |
-| Jeddah      | 6153 m      | 0.8997 | 5.58 km     | 12–15          | 14.4–18        | 3 m     |
-| Lusail      | 5408 m      | 0.9155 | 5.02 km     | 12–15          | 16.8–21        | 20 m    |
-| Spa         | 6959 m      | 0.8579 | 6.02 km     | 11–15          | 13.2–18        | 10 m    |
-| Silverstone | 5857 m      | 0.8996 | 5.32 km     | 15–18          | 15–18          | 20 m    |
-| Miami       | 5394 m      | 0.9698 | 5.26 km     | 12–15          | 14.4–18        | 6 m     |
+| Circuit     | Real length | Scale  | Game length | Width (m) |
+| ----------- | ----------- | ------ | ----------- | --------- |
+| Monza       | 5766 m      | 0.8815 | 5.10 km     | 10–12     |
+| Barcelona   | 4643 m      | 0.9229 | 4.32 km     | 12–13     |
+| Monaco      | 3281 m      | 1.0695 | 3.54 km     | 8–12      |
+| Mexico City | 4289 m      | 0.9482 | 4.13 km     | 10.8–15   |
+| Singapore   | 4895 m      | 0.9588 | 4.72 km     | 10–15     |
+| Las Vegas   | 6154 m      | 0.9257 | 5.72 km     | 10–15     |
+| São Paulo   | 4288 m      | 0.9360 | 4.06 km     | 10.6–14.7 |
+| Baku        | 5946 m      | 0.9801 | 5.84 km     | 7.6–15    |
+| Jeddah      | 6153 m      | 0.8664 | 5.38 km     | 12–15     |
+| Lusail      | 5408 m      | 0.8591 | 4.71 km     | 12–15     |
+| Spa         | 6959 m      | 0.8869 | 6.21 km     | 10–15     |
+| Silverstone | 5857 m      | 0.8690 | 5.16 km     | 12–16.5   |
+| Miami       | 5394 m      | 0.9273 | 5.07 km     | 11–15     |
 
 Real lengths are the OSM centreline's (official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
 Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m, Miami 5412 m).
@@ -106,7 +175,10 @@ Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 
 
 Few per-section figures are published; each circuit has its published range, and per-section
 values (`widths` in `01_tools/openf1/circuits.ts`, by real distance and corner name) are estimates
-within that range unless marked with their own source there.
+within that range unless marked with their own source there. In 2.4p they were checked between the white
+lines on the aerial photographs, which moved some: what the photographs say wins over the notes below
+(Barcelona's straights 13 m; São Paulo's start straight 13 m; Spa 10–12.5 m round the lap; Silverstone
+12 m on the Wellington and Hangar straights to 16.5 m at Village; Miami 11 m on the back straight to 15 m).
 
 - **Monza**: 10–12 m ([monzanet.it](https://www.monzanet.it/en/circuit/)). 12 m on the start
   straight, its braking zone and the Parabolica; 11 m in the Curva Grande, Serraglio and back
@@ -152,31 +224,59 @@ within that range unless marked with their own source there.
   Malmedy, Speaker's Corner, Les Fagnes, Campus, Paul Frère) and on the Kemmel straight; 13 m at
   Eau Rouge and Raidillon, Bruxelles, Pouhon and Blanchimont; 14 m braking for La Source, Les
   Combes and the chicane; 15 m on the grid; La Source and the Bus Stop 11 m (owner's choice,
-  2026-11-30: narrower, so that they can be tighter still). In the game × 1.2 (owner).
+  2026-11-30: narrower, so that they can be tighter still).
 - **Silverstone**: 15 m (motogp.com's circuit specs: MotoGP races the same Grand Prix layout; no
-  asphalt areas in OSM); the grid on the Hamilton Straight estimated wider, 18 m. In the game × 1,
-  the real widths (owner, 2026-12-01: "too wide"; × 1.2 at first).
+  asphalt areas in OSM); the grid on the Hamilton Straight estimated wider, 18 m.
 - **Miami**: nothing published (searched: the F1, the designers, circuit guides; the 2023
   resurfacing widened it by up to 3 m, Tilke), no asphalt areas in OSM. Estimated as Jeddah's: 12 m
   (the FIA's minimum) at turns 1–3, round the marina (turns 7–8) and from turn 11 to 16 (the
   chicane under the overpass), 13 m on the run to turns 4–6, at turns 9–10, braking for turn 11 and
   at turn 17, 14 m on the straight to turn 11, the back straight and turns 18–19, 15 m on the grid.
-  In the game × 1.2 (as Jeddah and Baku).
 
 ### Monza (`layouts/monza.ts`, step 9b)
 
 Shape from OSM relation 284565; target: the 2025 pole, 1:18.792 (car #1, OpenF1 session 9908).
-The game's limits moved 20 stations (> 1 m), around the Rettifilo's entry.
+The game's limits moved 59 stations (> 1 m), in the corners below.
+
+**Rebuilt hard** (owner, 2026-12-24: "it must be far more complicated than now"). It was the easiest
+circuit: roads × 1.6, 10 m of tarmac beside them, chicanes taken at 141 km/h and Lesmo and Ascari nearly
+flat. Now nearly the real width (× 1.1: 11 m through the chicanes and Lesmo), the barriers 7 m away along
+the straights, and nine apexes tightened to the pole's own speeds (`sharpCorners`). Scale 0.948 → 0.8995.
+Hard bot, top speed before the corner → minimum (km/h):
+
+| Corner                   | Game      | Real pole's minimum |
+| ------------------------ | --------- | ------------------- |
+| Variante del Rettifilo   | 289 → 87  | 73                  |
+| Variante della Roggia    | 283 → 128 | 111                 |
+| Lesmo 1                  | 272 → 177 | 209                 |
+| Lesmo 2                  | 244 → 185 | 190                 |
+| Variante Ascari          | 286 → 199 | 196                 |
+| Curva Alboreto (turn 11) | 286 → 207 | 217                 |
+
+**Run-offs**, before the real ones of 2.4p: tarmac escape roads straight on at the Rettifilo and the Roggia and all round
+the Parabolica (tarmac since 2014), gravel behind a 3.5 m verge at the Curva Grande, Lesmo and
+Ascari. Their sizes are estimated from photos. The barriers just behind the Roggia's inside kerbs are the
+game's own: without them the chicane was cut flat out over the grass, at 240 km/h.
+
+**Never braking, measured** (full throttle, steering at a point ahead; the best of 24 lookaheads and gains):
+
+| Never braking       | Old Monza       | Now                                              |
+| ------------------- | --------------- | ------------------------------------------------ |
+| Grand Prix (damage) | 72.7 s (-5.8 s) | 102.0 s (+23.1 s); 23 of 24 never finish a lap   |
+| Test, Time trial    | 72.6 s (-5.9 s) | 77.1 s (-1.8 s), into the walls at both chicanes |
+
+(against the Hard bot; at most 200 s for two laps.) Without damage it still beats the bot, as at Barcelona
+(3.2 s), Zandvoort (2.5 s) and Lusail (4.5 s): it is the frozen car, which scrubs speed by steering as well as
+by braking ([Spa](#spa-francorchamps-layoutsspats-step-24i)). Tighter corners or more gravel did not change it.
 
 | Lap (s)   | Lap   | S1    | S2    | S3    | Walls | Off |
 | --------- | ----- | ----- | ----- | ----- | ----- | --- |
 | Real pole | 78.79 | 26.26 | 26.48 | 26.05 |       |     |
-| Hard      | 78.50 | 24.80 | 26.28 | 27.42 | 0     | 0   |
-| Medium    | 80.03 | 25.33 | 26.77 | 27.93 | 0     | 0   |
-| Easy      | 93.30 | 28.97 | 31.45 | 32.88 | 0     | 0   |
+| Hard      | 78.88 | 25.80 | 26.35 | 26.73 | 0     | 0   |
+| Medium    | 80.38 | 26.33 | 26.82 | 27.23 | 0     | 0   |
+| Easy      | 94.72 | 29.40 | 32.70 | 32.62 | 0     | 0   |
 
-S3 is 5% slow and S1 5.5% fast: S3 is almost all flat out (Ascari, back straight, Parabolica, start
-straight) where our car's lower top speed loses time, made up in S1's chicanes. Tests
+Every sector within 3% of the pole's (S3 was 5% slow, S1 5.5% fast). Tests
 (`ai/bot.test.ts`): Hard within 1.5% of the pole, every sector within 7%.
 
 ### Barcelona (`layouts/barcelona.ts`, step 9c)
@@ -202,7 +302,7 @@ frozen).
 With `maxSpeed` 80 → 95 the Hard bot lapped ~8% under the poles, so both scales grew ~10%
 (Monza 0.858 → 0.948, Barcelona 0.915 → 1.011). The owner asked that the tight corners stay hard:
 radii grow 10% but corner speed only with its square root, while the straights end much faster, so
-the braking gets bigger. Hard bot, top speed before the corner → minimum (km/h):
+the braking gets bigger. Hard bot, top speed before the corner → minimum (km/h; Monza's before its rebuild of 2026-12-24):
 
 | Corner               | v2 (old scale) | v3 (new scale) |
 | -------------------- | -------------- | -------------- |
@@ -366,7 +466,7 @@ as the real one. Owner's choice (2026-11-25): its nine 90° corners made sharp (
 11, 12 and 16: `sharpCorners`), so that you must brake for them (the Hard bot ~70 km/h in each,
 from 320–350 km/h); the last corner before the long run to the line has an escape area on its
 outside, as the real one: the run-off 18 m wider, paved, over 150 m round turn 16
-(`runoffAreas`: [track.md](track.md#run-off-areas-trackdefinitionrunoffareas-step-24f)). Scale
+(a real one since 2.4p: [real run-offs](#real-run-offs)). Scale
 0.9517 with them (1.000 without).
 
 | Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
@@ -432,8 +532,8 @@ take the corners at the same speed; now I lap with the throttle always down, nev
 OSM line let a driver who never brakes lap faster than the braking Hard bot (79.27 s vs 79.55 s).
 Our car corners far harder than an F1, so each slow corner is rebuilt tighter than the real one
 (`sharpCorners` with a `radius`: the Hard bot ~4.6 km/h per metre of it), the longest (turns 1, 6, 7) as two arcs so that their legs stay within the real corner; and so that the 20 m run-off doesn't
-forbid such radii, its run-off narrows on each corner's inside (`narrowInsideRunoff`, a new option
-of the track model: [track.md](track.md#an-open-circuits-inside-run-off-trackdefinitionnarrowinsiderunoff-step-24h)).
+forbid such radii, its run-off narrows on each corner's inside (since 2.4p on every circuit:
+[track.md](track.md#real-run-offs)).
 The Hard bot's minimum speeds vs the pole's: turn 1 180 (175), 2 184 (189), 4 212 (222), 6 94 (99),
 7 151–161 (154), 10 157 (159), 16 169 (174) km/h. A driver who never brakes now laps in 89.0 s
 (+9.7 s): into the gravel at turns 1, 10 and 16, stopped at turn 6. Scale 0.9155. The pit lane on
@@ -460,7 +560,7 @@ Rouge). Shape from OSM relation 284560; target: the 2025 pole, 1:40.562 (car #4,
 down-left into La Source). **With its real heights** (EU-DEM 25 m: 102.3 m of height difference,
 [elevation.md](elevation.md#spa-francorchamps-24i)). Real widths × 1.2 (owner, 2026-11-30: "narrow the
 track", the real car-to-road ratio as Monaco, Baku and Jeddah; × 1.4 at first). Run-off 10 m
-(a permanent circuit), narrowing on the inside of the tight corners (`narrowInsideRunoff`, as
+(a permanent circuit), narrowing on the inside of the tight corners (as
 Lusail's), so that La Source and the Bus Stop can be as tight as the real ones are slow.
 
 **Slow corners slow** (owner, 2026-11-30, after the first test: "I must brake very hard at turn 1,
@@ -478,8 +578,8 @@ and the Bus Stop as tight as they allow, Les Combes and Campus 16 m, Les Fagnes 
 La Source 90, Les Combes 87, Malmedy 100, Bruxelles 78, Les Fagnes 114, Campus 91, the Bus Stop
 79 km/h. Eau Rouge and Raidillon, Pouhon and Blanchimont stay flat out, as in reality. The game's
 limits moved 95 stations, round the new corners. The pit straight's run-off is paved from the
-lane's entry to its exit (owner: no grass between the track and the pit lane; a run-off area 0.1 m
-wider: `runoffAreas`, paved).
+lane's entry to its exit (owner: no grass between the track and the pit lane; a paved
+run-off).
 
 **Never braking, measured**: a scripted driver who never brakes (full throttle, steering at the
 centreline ahead, the best of 18 lookaheads and gains: a human's way, unlike the bot's line, on
@@ -529,9 +629,9 @@ it lapped **1.6 s faster** than the braking Hard bot, riding the walls round the
 
 - **The real widths** (× 1): 15 m, 18 m on the grid.
 - **No walls by the track**: run-off 20 m (Lusail's), narrowing on the inside of the tight corners
-  (`narrowInsideRunoff`), the gravel traps outside the slow ones (radius under 45 m: every
+  as well, the gravel traps outside the slow ones (radius under 45 m: every
   `sharpCorner` here); the barrier a low tyre wall far out. The Hamilton Straight's run-off is paved
-  up to the pit wall (`runoffAreas`, as Spa's pit straight; the owner's photo).
+  up to the pit wall (as Spa's pit straight; the owner's photo).
 - **The slow corners at the real speeds**, rebuilt with `sharpCorners`: Village 20 m, the Loop 15 m,
   Brooklands 30 m, Luffield as two arcs of 21 m, Vale 17 m, Club 23 m. Hard bot, top speed before →
   minimum (km/h), the pole's minimum in brackets: Village 261 → 107 (110), the Loop 84 (89),
@@ -576,7 +676,7 @@ km/h (real 101), turns 7–8 at 186 (139), turn 12 at 162 (102) and turn 17 at 8
 who never brakes lapped only 1.3 s slower than the braking bot. Rebuilt with `sharpCorners`: turn 1
 (17 m), turns 7 and 8 as two arcs (30 and 25 m), turn 11 (16 m), turn 12 (18 m), turns 16 and 17
 as tight as the walls allow; the run-off 6 m (a street circuit's 3 m let a car that doesn't brake
-slide along the walls), narrowing on the corners' inside (`narrowInsideRunoff`), gravel outside the
+slide along the walls), narrowing on the corners' inside, gravel outside the
 slow ones. Hard bot, top speed before → minimum (km/h), the pole's in brackets: turn 1 276 → 95
 (101), turns 4–6 229–251 (242–253, flat out as in reality), turns 7–8 235 → 148 (139), turn 11 287
 → 91 (94), turn 12 99 (102), turns 14–15 102 (94), turn 16 81 (76), turn 17 288 → 86 (71: our
@@ -610,14 +710,20 @@ pits, turn 1, the marina's, turn 11, turn 17: OSM maps none).
 
 Every sector within 5% of the pole's; the test's sector tolerance is 7% for this circuit.
 
+### The 2026 season's other twelve (step 2.4l)
+
+Melbourne, Shanghai, Suzuka, Sakhir, Sepang, Montréal, Spielberg, Hungaroring, Zandvoort, Madrid,
+Austin and Yas Marina: data, widths, difficulty, real run-offs, lap times, pit lanes and looks in
+[circuits2026.md](circuits2026.md).
+
 ## Adding a circuit
 
 One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is offered in every mode:
 
 1. The owner's PNG in `03_F1Circuits/` (shape and orientation).
-2. An entry in `CIRCUITS` (`01_tools/openf1/circuits.ts`): OpenF1 qualifying session
+2. An entry in `CIRCUITS` (`01_tools/openf1/circuits.ts`; the last twelve in `circuits2026.ts`): OpenF1 qualifying session
    (`sessions?year=2025&country_name=…`; another year: `year`), the OSM `type=circuit` relation of the GP layout (none: its ways, `osmWays`), widths
-   (published, else measured as Mexico City's), the width factor the owner chose, run-off,
+   (published, else measured on photographs or OSM's asphalt), the real run-offs (`runoffs`),
    `lineDirection` from the PNG; sharp corners, stadiums, hand-placed grandstands, surroundings or
    town layers if it needs them; real heights with `elevation` (+ `dem: 'srtm30m'` outside Europe,
    then `terrain`: [elevation.md](elevation.md)).
@@ -626,7 +732,8 @@ One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is off
    against the PNG and `preview/<id>-pitlane.png` ([pitlane.md](pitlane.md)).
 4. Shared: export the layout in `track/layouts/index.ts` and add it to `GP_TRACKS` (the game's one
    list of circuits: single player and online; the server's rooms follow).
-5. Client: `themes/<id>.ts` (`realCircuitTheme`), mapped in `themes/theme.ts`.
+5. Client: `themes/<id>.ts` (`realCircuitTheme`), mapped in `themes/theme.ts`; its landmarks and
+   paint as props, shared with the Mac ([themes.md](themes.md#props)); then the Swift export.
 6. Tests: the pole in `REAL_POLES` (`ai/bot.test.ts`), the scenery case in
    `themes/realCircuitLayouts.test.ts`; every-level bot laps, the grid fit and the room list follow
    `GP_TRACKS` on their own.
@@ -634,6 +741,6 @@ One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is off
 
 ## Re-tuning a circuit
 
-Change `01_tools/openf1/circuits.ts` (widths, run-off, `WIDTH_FACTOR` or `widthFactor`, `KERB_BAND`), then run
+Change `01_tools/openf1/circuits.ts` (widths, `sharpCorners`, `KERB_BAND`) or `runoffs.ts`, then run
 `layout` and `calibrate`, put the scale it finds back in `circuits.ts`, run `layout` again, then
 `npm test`. Update the tables above.

@@ -87,7 +87,7 @@ enum Loft {
 }
 
 /// A monotone cubic through points (Fritsch–Carlson): smooth, never overshooting between them.
-private struct MonotoneCubic {
+nonisolated struct MonotoneCubic {
     let xs: [Float]
     let ys: [Float]
     let slopes: [Float]

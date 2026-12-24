@@ -2,16 +2,19 @@ import AltF1Core
 import Foundation
 import simd
 
-/// Baku's pit lane on the Mac (owner, 2026-11-25): the town cleared off the real drivable lane,
-/// and, in the Grand Prix, the garages behind the boxes, each box's overhead gantry and its crew
+/// The pit lane: the town cleared off the real drivable lane, the garages behind the boxes under
+/// the circuit's own pit building and, in the Grand Prix, each box's overhead gantry and its crew
 /// standing round the car's spot (after the owner's photo of a stop). Static and visual only.
-nonisolated enum BakuPit {
+nonisolated enum PitScenery {
     /// Town buildings stay this far beyond the lane's edges (m).
     private static let laneMargin = 3.0
-    /// The garages: their front this far beyond the lane's edge (a walkway), deep and tall (m).
+    /// The garages: their front this far beyond the lane's edge (a walkway), deep (m).
     private static let garageGap = 1.5
     private static let garageDepth = 12.0
-    private static let garageHeight: Float = 8
+    /// Shallower where a road passes close behind (Monaco, between the straight and the harbour): this
+    /// clear of its walls (m); with less room than the least depth, none.
+    private static let roadBehind = 1.0
+    private static let leastDepth = 5.0
     /// Along the lane, each box's garage (m): the boxes are 20 m apart.
     private static let garageLength = 20.4
 
@@ -49,7 +52,9 @@ nonisolated enum BakuPit {
         var heading: Double
         var garageSide: Double
         var edge: Double
+        /// Empty: no room for one.
         var garage: [Vec2]
+        var depth: Double
     }
 
     private static func boxes(_ track: Track) -> [Box] {
@@ -62,43 +67,135 @@ nonisolated enum BakuPit {
             let side: Double = (s.normal * rules.garageSide).dot(Vec2.right(heading)) >= 0 ? 1 : -1
             let edge = s.halfWidth * (1 - p.boxSide)
             func at(_ ahead: Double, _ across: Double) -> Vec2 { Vec2.toWorld(spot, heading, ahead: ahead, side: side * across) }
-            let (front, back, half) = (edge + garageGap, edge + garageGap + garageDepth, garageLength / 2)
+            let (front, half) = (edge + garageGap, garageLength / 2)
+            var depth = garageDepth
+            while depth >= leastDepth, stride(from: -half, through: half, by: half / 2).contains(where: { ahead in
+                stride(from: 0, through: depth, by: 1).contains { mainRoad(track, at(ahead, front + $0)) < roadBehind }
+            }) { depth -= 1 }
+            let back = front + depth
             return Box(
                 index: index, spot: spot, heading: heading, garageSide: side, edge: edge,
-                garage: [at(-half, front), at(half, front), at(half, back), at(-half, back)])
+                garage: depth < leastDepth ? [] : [at(-half, front), at(half, front), at(half, back), at(-half, back)], depth: depth)
         }
+    }
+
+    /// How far a point is past the main loop's wall (m).
+    private static func mainRoad(_ track: Track, _ p: Vec2) -> Double {
+        track.samples.indices.lazy.map { i in
+            let s = track.samples[i]
+            let side: TrackSide = (p - s.position).dot(s.normal) > 0 ? .right : .left
+            return s.position.distance(to: p) - s.halfWidth - runoffAt(track, side, i)
+        }.min() ?? .infinity
     }
 
     // MARK: Drawing
 
-    /// The garages, gantries and crews on `track` (built with its drivable lane); `keepClear` gets
+    /// The gantries and crews on `track` (built with its drivable lane); `keepClear` gets
     /// the garages, so no tree grows in them.
-    static func add(_ parts: inout SceneryParts, _ track: Track, _ ground: (Vec2) -> Double, _ keepClear: inout [Circle]) {
+    static func add(_ parts: inout SceneryParts, _ track: Track, _ keepClear: inout [Circle]) {
         for box in boxes(track) {
             let road = Float(track.elevated ? locateOnTrack(track, box.spot).height : 0)
-            addGarage(&parts, box, road: road, ground: ground)
             let frame = placed(SIMD3(Float(box.spot.x), road, Float(box.spot.z)), yaw: Float(box.heading))
             let kit = box.index < Teams.all.count ? box.index : Teams.all.count
             addGantry(&parts, frame, box, kit: kit)
             addCrew(&parts, frame, kit: kit)
-            let c = box.garage.reduce(Vec2.zero, +) * 0.25
-            keepClear += polylineFootprint([c], r: garageLength / 2 + 2)
+            keepClear += footprint(box)
         }
     }
 
-    /// A box's garage: a concrete block, its open door towards the lane, a coloured band on top.
-    private static func addGarage(_ parts: inout SceneryParts, _ box: Box, road: Float, ground: (Vec2) -> Double) {
-        let bottom = min(road, Float(box.garage.map(ground).min()!)) - 0.5
-        let top = road + garageHeight
-        let g = box.garage
-        parts[.pitConcrete].walls(g, bottom: bottom, top: top, bay: 4, floor: 4)
-        parts[.pitConcrete].polygon(g, y: top, tile: 4)
-        // On the face towards the lane: the open garage, the band above it.
-        let (a, b) = (g[0], g[1])
-        let across = (g[3] - g[0]).normalized
-        let face = placed(SIMD3(Float((a.x + b.x) / 2), road, Float((a.z + b.z) / 2)), yaw: Float(atan2(across.x, across.z)))
-        parts[.pitGarage].box(face * placed(SIMD3(0, 2.4, -0.03), scale: SIMD3(12, 4.8, 0.06)), tile: 6)
-        parts[.pitBand].box(face * placed(SIMD3(0, 6.3, -0.04), scale: SIMD3(Float(garageLength), 1.6, 0.08)))
+    /// A circuit's own pit building, in every mode: a garage per box under its team's sign, the
+    /// glazed hospitality floors set back over them behind a balcony, a flat roof out over it all.
+    static func addBuilding(
+        _ parts: inout SceneryParts, _ track: Track, _ look: CircuitLook.PitBuilding, _ ground: (Vec2) -> Double,
+        _ keepClear: inout [Circle], glassTile: Float
+    ) {
+        let floor: Float = 4.2
+        let base: Float = 5.6
+        let garages = boxes(track).filter { !$0.garage.isEmpty }
+        for (i, box) in garages.enumerated() {
+            let road = Float(track.elevated ? locateOnTrack(track, box.spot).height : 0)
+            let g = box.garage
+            let depth = Float(box.depth)
+            let across = (g[3] - g[0]).normalized
+            if look.continuous, i + 1 < garages.count {
+                addLink(&parts, look, from: box, to: garages[i + 1], road: road, floor: floor, base: base, ground, &keepClear, glassTile: glassTile)
+            }
+            let bottom = min(road, Float(g.map(ground).min()!)) - 0.5
+            parts[.pitCladding].walls(g, bottom: bottom, top: road + base, bay: 4, floor: 4)
+            let face = placed(
+                SIMD3(Float((g[0].x + g[1].x) / 2), road, Float((g[0].z + g[1].z) / 2)), yaw: Float(atan2(across.x, across.z)))
+            /// A block of the building: `front` m behind its face, to its back.
+            func slab(_ part: SceneryParts.Part, _ y: Float, _ height: Float, front: Float, back: Float? = nil, tile: Float = 4) {
+                let back = back ?? depth
+                let size = SIMD3(Float(garageLength), height, back - front)
+                parts[part].box(face * placed(SIMD3(0, y + height / 2, (front + back) / 2), scale: size), tile: tile)
+            }
+            // The garage's doors, to the lane and at the back to the paddock.
+            for z in [-0.03, depth + 0.03] {
+                parts[.pitGarage].box(face * placed(SIMD3(0, 2.1, z), scale: SIMD3(12, 4.2, 0.06)), tile: 6)
+            }
+            let kit = box.index < Teams.all.count ? box.index : Teams.all.count
+            parts[.crewSuit(kit)].box(face * placed(SIMD3(0, 4.75, -0.06), scale: SIMD3(12, 0.7, 0.1)))
+            slab(.pitBand, base, 0.5, front: -1.3)
+            for k in 0..<look.floors {
+                let y = base + 0.5 + Float(k) * floor
+                slab(.pitGlass, y, floor - 0.4, front: 1.6, tile: glassTile)
+                slab(.pitCladding, y + floor - 0.4, 0.4, front: k + 1 == look.floors ? -2.4 : -0.6)
+                // The balcony's rail.
+                parts[.pitSteel].box(face * placed(SIMD3(0, y + 1.05, k == 0 ? -1.2 : -0.5), scale: SIMD3(Float(garageLength), 0.07, 0.07)))
+                for x in stride(from: Float(-9), through: 9, by: 3) {
+                    parts[.pitSteel].box(face * placed(SIMD3(x, y + 0.5, k == 0 ? -1.2 : -0.5), scale: SIMD3(0.06, 1.05, 0.06)))
+                }
+            }
+            slab(.pitBand, base + 0.5 + Float(look.floors) * floor, 0.35, front: -2.45, back: -2.2)
+            keepClear += footprint(box)
+        }
+    }
+
+    /// The building between two garages where it runs on without a break (Monza's): shut roller doors
+    /// under the same glazed floors.
+    private static func addLink(
+        _ parts: inout SceneryParts, _ look: CircuitLook.PitBuilding, from a: Box, to b: Box, road: Float, floor: Float, base: Float,
+        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle], glassTile: Float
+    ) {
+        // The nearest ends of the two, front and back.
+        let ends = [(0, 3), (1, 2)]
+        let pairs = ends.flatMap { p in ends.map { q in (p, q) } }
+        guard let (p, q) = pairs.min(by: { x, y in
+            a.garage[x.0.0].distance(to: b.garage[x.1.0]) < a.garage[y.0.0].distance(to: b.garage[y.1.0])
+        }) else { return }
+        let (from, to) = (a.garage[p.0], b.garage[q.0])
+        let length = from.distance(to: to)
+        guard length > 0.5, length < 60 else { return }
+        let depth = min(a.depth, b.depth)
+        let back = (a.garage[p.1] - from).normalized
+        let ring = [from, to, to + back * depth, from + back * depth]
+        let bottom = min(road, Float(ring.map(ground).min()!)) - 0.5
+        parts[.pitCladding].walls(ring, bottom: bottom, top: road + base, bay: 4, floor: 4)
+        let middle = (from + to) * 0.5
+        let face = placed(SIMD3(Float(middle.x), road, Float(middle.z)), yaw: Float(atan2(back.x, back.z)))
+        func slab(_ part: SceneryParts.Part, _ y: Float, _ height: Float, front: Float, back: Float, tile: Float = 4) {
+            parts[part].box(
+                face * placed(SIMD3(0, y + height / 2, (front + back) / 2), scale: SIMD3(Float(length), height, back - front)), tile: tile)
+        }
+        let deep = Float(depth)
+        for z in [-0.03, deep + 0.03] {
+            parts[.pitGarage].box(face * placed(SIMD3(0, 2.1, z), scale: SIMD3(Float(length) * 0.7, 4.2, 0.06)), tile: 6)
+        }
+        slab(.pitBand, base, 0.5, front: -1.3, back: deep)
+        for k in 0..<look.floors {
+            let y = base + 0.5 + Float(k) * floor
+            slab(.pitGlass, y, floor - 0.4, front: 1.6, back: deep, tile: glassTile)
+            slab(.pitCladding, y + floor - 0.4, 0.4, front: k + 1 == look.floors ? -2.4 : -0.6, back: deep)
+            slab(.pitSteel, y + 1.015, 0.07, front: k == 0 ? -1.235 : -0.535, back: k == 0 ? -1.165 : -0.465)
+        }
+        slab(.pitBand, base + 0.5 + Float(look.floors) * floor, 0.35, front: -2.45, back: -2.2)
+        keepClear += polylineFootprint([ring.reduce(Vec2.zero, +) * 0.25], r: length / 2 + 2)
+    }
+
+    private static func footprint(_ box: Box) -> [Circle] {
+        guard !box.garage.isEmpty else { return [] }
+        return polylineFootprint([box.garage.reduce(Vec2.zero, +) * 0.25], r: garageLength / 2 + 2)
     }
 
     /// The overhead gantry: two posts on the walkway, a frame along them, arms out over the car, a
@@ -133,10 +230,13 @@ nonisolated enum BakuPit {
 
     // MARK: The crew
 
-    private enum Pose { case stand, kneel }
+    enum Pose { case stand, kneel }
 
     /// What a mechanic's hands hold.
-    private enum Holding { case nothing, gun, tyre, jack, sidepod }
+    /// The kit after the teams' and the neutral one: a marshal's orange (`Trackside.swift`).
+    static let marshals = Teams.all.count + 1
+
+    enum Holding { case nothing, gun, tyre, jack, sidepod }
 
     /// Round the car's spot (the sim's `carWheels`): three at each wheel (gun, old tyre off, new
     /// one on), the front and rear jacks, two holding the car steady, two at the front wing.
@@ -166,7 +266,7 @@ nonisolated enum BakuPit {
 
     /// One mechanic (about 1.8 m) facing its local −z: boots, legs, the overall in the team's
     /// colour, gloves, the helmet with its dark visor; and what it holds.
-    private static func addMechanic(
+    static func addMechanic(
         _ parts: inout SceneryParts, _ at: simd_float4x4, _ pose: Pose, _ holding: Holding, kit: Int
     ) {
         let suit = SceneryParts.Part.crewSuit(kit)

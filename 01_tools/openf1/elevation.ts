@@ -88,65 +88,93 @@ export function alignHeights(
 /**
  * A circuit's land (`data/<id>.terrain.json`), its heights above its own sea: with `seaLevel`
  * (Baku's Caspian, 29 m under the oceans) every height is moved up by it and the sea's cells (at
- * or under it) become no land, as the sea on the oceans' coasts. Without it, the file as it is.
+ * or under it) become no land, as the sea on the oceans' coasts. With `datum` (Mexico City, 2.2 km
+ * up) they are measured from it. Without either, the file as it is.
  */
 export function terrainOf(circuit: CircuitConfig): RawTerrain {
   const terrain = readJson<RawTerrain>(terrainPath(circuit.id));
-  const sea = circuit.seaLevel;
-  if (sea === undefined) return terrain;
+  const { seaLevel: sea, datum } = circuit;
+  const from = sea ?? datum;
+  if (from === undefined) return terrain;
   return {
     ...terrain,
     heights: terrain.heights.map((h) =>
-      h === null || h <= sea ? null : Math.round((h - sea) * 10) / 10,
+      h === null || (sea !== undefined && h <= sea) ? null : Math.round((h - from) * 10) / 10,
     ),
   };
 }
 
 /**
- * A circuit's station heights for its layout (real m above sea level), when it has elevation
- * (`CircuitConfig.elevation`): the profile's aligned onto its land (`terrainOf`).
+ * A circuit's station heights for its layout (real m above sea level, or its `datum`), when it has
+ * elevation (`CircuitConfig.elevation`): the profile's aligned onto its land (`terrainOf`).
  */
 export function elevationOf(
   circuit: CircuitConfig,
   profile: CircuitProfile,
 ): readonly number[] | undefined {
-  if (circuit.crest) return crestHeights(circuit.crest, profile);
   if (!circuit.elevation) return undefined;
-  return alignHeights(profile, terrainOf(circuit), circuit.lowestHeight).heights;
+  const { heights } = alignHeights(profile, terrainOf(circuit), circuit.lowestHeight);
+  if (circuit.crest) return crestHeights(circuit.crest, profile, heights);
+  return circuit.crossing ? bridgeHeights(circuit.crossing, profile, heights) : heights;
+}
+
+/** The bridge's ramps, and the dip under it: this long either side of the crossing (real m). */
+const BRIDGE_RAMP = 140;
+
+/**
+ * `heights` with the crossing's upper road `rise` m above its lower one: what the pole lap's
+ * heights miss, half added to the upper road and half taken off the lower, eased out (cosine)
+ * over `BRIDGE_RAMP` m either side.
+ */
+export function bridgeHeights(
+  crossing: NonNullable<CircuitConfig['crossing']>,
+  profile: CircuitProfile,
+  heights: readonly number[],
+): readonly number[] {
+  const n = heights.length;
+  const at = (metres: number): number => heights[Math.round(metres / profile.spacing) % n]!;
+  const missing = (crossing.rise - (at(crossing.over) - at(crossing.under))) / 2;
+  const share = (i: number, centre: number): number => {
+    const gap = Math.abs(i * profile.spacing - centre) % profile.length;
+    const away = Math.min(gap, profile.length - gap) / BRIDGE_RAMP;
+    return away >= 1 ? 0 : (1 + Math.cos(Math.PI * away)) / 2;
+  };
+  return heights.map((h, i) => h + missing * (share(i, crossing.over) - share(i, crossing.under)));
 }
 
 /** Stations either side over which a crest's heights are smoothed (moving average). */
 const CREST_SMOOTHING = 2;
 
 /**
- * A flat circuit's one rise (`CircuitConfig.crest`): the profile's heights over its stretch above
- * their level at its start, never under it; 0 everywhere else; smoothed so the grade has no step,
- * then scaled so the highest is `rise`.
+ * `heights` with one rise the pole lap is too coarse for (`CircuitConfig.crest`): over its stretch
+ * the road level between its two ends, and on it the stretch's own rise above its start, never
+ * under it, smoothed so the grade has no step, then scaled so the highest is `rise`.
  */
 export function crestHeights(
   crest: NonNullable<CircuitConfig['crest']>,
   profile: CircuitProfile,
+  heights: readonly number[],
 ): readonly number[] {
-  if (!profile.heights)
-    throw new Error(`${profile.name}: no heights in the profile (fetch, profile)`);
   const from = Math.round(crest.from / profile.spacing);
   const to = Math.round(crest.to / profile.spacing);
-  const base = profile.heights[from]!;
-  const raw = profile.heights.map((h, i) => (i > from && i < to ? Math.max(0, h - base) : 0));
+  const base = heights[from]!;
+  const raw = heights.map((h, i) => (i > from && i < to ? Math.max(0, h - base) : 0));
   const top = Math.max(...raw);
   if (top <= 0) throw new Error(`${profile.name}: the crest's stretch never rises`);
-  let heights = raw.map((h) => (h * crest.rise) / top);
+  let rise = raw.map((h) => (h * crest.rise) / top);
   for (let pass = 0; pass < 2; pass++) {
-    heights = heights.map((_, i) => {
+    rise = rise.map((_, i) => {
       let sum = 0;
       for (let k = -CREST_SMOOTHING; k <= CREST_SMOOTHING; k++) {
-        sum += heights[(i + k + heights.length) % heights.length]!;
+        sum += rise[(i + k + rise.length) % rise.length]!;
       }
       return sum / (2 * CREST_SMOOTHING + 1);
     });
   }
-  const smoothedTop = Math.max(...heights);
-  return heights.map((h) => (h * crest.rise) / smoothedTop);
+  const smoothedTop = Math.max(...rise);
+  const level = (i: number): number =>
+    i > from && i < to ? base + ((heights[to]! - base) * (i - from)) / (to - from) : heights[i]!;
+  return rise.map((h, i) => level(i) + (h * crest.rise) / smoothedTop);
 }
 
 /** The land's datasets (OpenTopoData), by `CircuitConfig.dem`: step = the DEM's own resolution (m). */

@@ -48,7 +48,7 @@ public func stepYellowFlags(
             $0.carId == impact.carId && Double(tick - $0.since) < p.sameCrash * Double(tickRate)
         }
         if sameCrash { continue }
-        let progress = locateOnLoop(track, impact.point).distance
+        let progress = locateOnLoop(roadOn(track, state.car(impact.carId)?.level), impact.point).distance
         next.append(
             YellowFlag(
                 carId: impact.carId, point: impact.point, progress: progress, sector: sectorAt(track, progress),
@@ -83,7 +83,8 @@ public struct DebrisPiece: Codable, Hashable, Sendable {
 
 /// The side of the track `flag`'s crash was on: 1 right of the driving direction, −1 left.
 public func crashSide(_ track: Track, _ flag: YellowFlag) -> Double {
-    locateOnLoop(track, flag.point).lateral >= 0 ? 1 : -1
+    let road = roadOn(track, levelAt(track, flag.point, flag.progress))
+    return locateOnLoop(road, flag.point).lateral >= 0 ? 1 : -1
 }
 
 /// Where `flag`'s crash left its debris on `track`, exactly as the web lays it (the same seeded
@@ -114,7 +115,7 @@ public func debrisLayout(_ track: Track, _ flag: YellowFlag) -> [DebrisPiece] {
         let height = chunk ? 0.08 + random() * 0.12 : 0.03 + random() * 0.05
         let length = size * (0.4 + random() * 0.8)
         return DebrisPiece(
-            x: sample.position.x + sample.normal.x * across, y: sample.height,
+            x: sample.position.x + sample.normal.x * across, y: surfaceHeight(sample, across),
             z: sample.position.z + sample.normal.z * across, width: size, height: height, length: length,
             yaw: random() * .pi * 2, kind: kind)
     }

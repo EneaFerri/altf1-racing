@@ -32,8 +32,20 @@ import {
   SPA,
   TEST_TRACK,
   GP_TRACKS,
+  MELBOURNE,
+  SHANGHAI,
+  SUZUKA,
+  SAKHIR,
+  SEPANG,
+  MONTREAL,
+  SPIELBERG,
+  HUNGARORING,
+  ZANDVOORT,
+  MADRID,
+  AUSTIN,
+  YAS_MARINA,
 } from '../track/layouts';
-import type { Track } from '../track/types';
+import type { Track, TrackDefinition } from '../track/types';
 import { botInput, NEW_BOT_MEMORY } from './driver';
 import { botCarParams, buildBotPlan } from './plan';
 
@@ -111,6 +123,7 @@ const lusail = runsByTrack.find((t) => t.name === LUSAIL.name)!.runs;
 const spa = runsByTrack.find((t) => t.name === SPA.name)!.runs;
 const silverstone = runsByTrack.find((t) => t.name === SILVERSTONE.name)!.runs;
 const miami = runsByTrack.find((t) => t.name === MIAMI.name)!.runs;
+const runsOf = ({ name }: TrackDefinition) => runsByTrack.find((t) => t.name === name)!.runs;
 
 /**
  * Real pole laps (OpenF1, 2025; Las Vegas 2024; see 01_docs/circuits.md): the Hard bot's targets.
@@ -133,12 +146,13 @@ const REAL_POLES = [
     sectorTolerance: 0.1,
   },
   {
-    // With its real heights and slopes (Phase 3).
+    // With its real heights and slopes (Phase 3). S1 is its fast climb, slower than the real one so
+    // that you must lift for Massenet and Casino; S2 its slow corners, where our car grips more.
     name: MONACO.name,
     runs: monaco,
     lap: 69.954,
     sectors: [18.216, 33.254, 18.484],
-    sectorTolerance: 0.07,
+    sectorTolerance: 0.1,
   },
   {
     // S1 is the 1.2 km main straight, at up to 360 km/h in reality (our car: ~283).
@@ -190,7 +204,7 @@ const REAL_POLES = [
     sectorTolerance: 0.07,
   },
   {
-    // Its corners as slow as the real ones (`narrowInsideRunoff`, `sharpCorners`): every sector
+    // Its corners as slow as the real ones (`sharpCorners`): every sector
     // within 5%.
     name: LUSAIL.name,
     runs: lusail,
@@ -219,6 +233,93 @@ const REAL_POLES = [
     runs: miami,
     lap: 86.204,
     sectors: [28.246, 33.079, 24.879],
+    sectorTolerance: 0.07,
+  },
+  // The rest of the 2026 calendar: 2025's poles (Sepang's and Madrid's: 2026's).
+  {
+    name: MELBOURNE.name,
+    runs: runsOf(MELBOURNE),
+    lap: 75.096,
+    sectors: [25.961, 16.997, 32.138],
+    sectorTolerance: 0.1,
+  },
+  {
+    name: SHANGHAI.name,
+    runs: runsOf(SHANGHAI),
+    lap: 90.641,
+    sectors: [23.996, 27.227, 39.418],
+    sectorTolerance: 0.07,
+  },
+  {
+    // S1 is the S curves, taken at 230 km/h in reality: our car would take those flat out, so they
+    // are tighter here, and slower.
+    name: SUZUKA.name,
+    runs: runsOf(SUZUKA),
+    lap: 86.983,
+    sectors: [30.387, 39.355, 17.241],
+    sectorTolerance: 0.11,
+  },
+  {
+    name: SAKHIR.name,
+    runs: runsOf(SAKHIR),
+    lap: 89.841,
+    sectors: [28.784, 38.574, 22.483],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: SEPANG.name,
+    runs: runsOf(SEPANG),
+    lap: 95.13,
+    sectors: [24.609, 31.505, 39.016],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: MONTREAL.name,
+    runs: runsOf(MONTREAL),
+    lap: 70.899,
+    sectors: [19.781, 22.281, 28.837],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: SPIELBERG.name,
+    runs: runsOf(SPIELBERG),
+    lap: 63.971,
+    sectors: [16.285, 28.436, 19.25],
+    sectorTolerance: 0.13,
+  },
+  {
+    name: HUNGARORING.name,
+    runs: runsOf(HUNGARORING),
+    lap: 74.89,
+    sectors: [27.443, 26.396, 21.051],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: ZANDVOORT.name,
+    runs: runsOf(ZANDVOORT),
+    lap: 68.662,
+    sectors: [23.367, 24.476, 20.819],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: MADRID.name,
+    runs: runsOf(MADRID),
+    lap: 91.824,
+    sectors: [28.226, 32.797, 30.801],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: AUSTIN.name,
+    runs: runsOf(AUSTIN),
+    lap: 92.51,
+    sectors: [24.914, 37.41, 30.186],
+    sectorTolerance: 0.07,
+  },
+  {
+    name: YAS_MARINA.name,
+    runs: runsOf(YAS_MARINA),
+    lap: 82.207,
+    sectors: [16.858, 35.71, 29.639],
     sectorTolerance: 0.07,
   },
 ];

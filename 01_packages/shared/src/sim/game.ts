@@ -6,8 +6,8 @@ import type { SlipstreamParams } from '../config/slipstream';
 import { SLOPE_PARAMS, type SlopeParams } from '../config/slope';
 import { slideFrom, weatherCompound, type TyreParams } from '../config/tyres';
 import type { SurfaceParams } from '../config/surfaces';
-import { distance, dot, forward, headingOf, length, type Vec2 } from '../math/vec2';
-import { gridSlot, locateOnTrack } from '../track/query';
+import { distance, dot, forward, headingOf, length, right, type Vec2 } from '../math/vec2';
+import { gridSlot, levelAt, levelOf, locateOnTrack, roadOn } from '../track/query';
 import type { Surface, Track } from '../track/types';
 import { NEUTRAL_INPUT, type InputCommand } from '../types/input';
 import { createCar, SAFETY_CAR_ID, stepCar, type CarId, type CarState } from './car';
@@ -123,7 +123,11 @@ export function stepGame(state: GameState, inputs: InputMap, ctx: SimContext): G
     const given = inputs[car.id] ?? NEUTRAL_INPUT;
     if (given.reset) return resetOnTrack(car, ctx.track);
 
-    const { surfaces, effect: dry } = carSurface(ctx.track, car, ctx.surfaceParams);
+    const { surfaces, effect: dry } = carSurface(
+      roadOn(ctx.track, car.level),
+      car,
+      ctx.surfaceParams,
+    );
     const { weather, tyres } = ctx;
     const wetness = trackWetness(weather, state.tick);
     let effect = dry;
@@ -161,7 +165,8 @@ export function stepGame(state: GameState, inputs: InputMap, ctx: SimContext): G
     const input = damage ? puncturedInput(dragged, flat, damage) : dragged;
     const slipstream = slipstreamFactor(car, state.cars, ctx.slipstreamParams);
     const slip = slipstreamEffect(slipstream, ctx.slipstreamParams);
-    const driven = stepCar(car, input, params, FIXED_DT, effect, slip, slopeAccel(car, ctx));
+    const { along, turn } = slopeUnder(car, ctx);
+    const driven = stepCar(car, input, params, FIXED_DT, effect, slip, along, turn);
     const stepped = damage ? limpSpeed(driven, flat, FIXED_DT, damage) : driven;
     const next: CarState = {
       ...stepped,
@@ -192,17 +197,25 @@ export function stepGame(state: GameState, inputs: InputMap, ctx: SimContext): G
       )
     : resolved.cars;
   const { pit } = ctx;
-  const cars = pit ? damaged.map((car) => pitStep(car, ctx.track, tick, pit, damaged)) : damaged;
+  const stopped = pit ? damaged.map((car) => pitStep(car, ctx.track, tick, pit, damaged)) : damaged;
+  const cars = ctx.track.crossing ? stopped.map((car) => onItsRoad(car, ctx.track)) : stopped;
   const laps = state.laps.map((lap, i) =>
     stepLap(
       lap,
-      locateOnTrack(ctx.track, cars[i]!.position).distance,
+      locateOnTrack(roadOn(ctx.track, cars[i]!.level), cars[i]!.position).distance,
       inputs[lap.carId]?.reset ?? false,
       tick,
       ctx.track,
     ),
   );
   return { tick, cars, impacts, laps };
+}
+
+/** `car` with the road of the track's crossing it is on now (`CarState.level`), if near it. */
+function onItsRoad(car: CarState, track: Track): CarState {
+  const { level: before, ...rest } = car;
+  const level = levelOf(track, car.position, before);
+  return level === before ? car : { ...rest, ...(level && { level }) };
 }
 
 /** The cars `stepGame` puts back on the track (R) with `inputs`: none held in its box. */
@@ -212,15 +225,34 @@ export function resetCars(state: GameState, inputs: InputMap, ctx: SimContext): 
     .map((car) => car.id);
 }
 
+/** What the slope under `car` does to it. */
+interface SlopeEffect {
+  /** Gravity along its heading (m/s², + = forward). */
+  readonly along: number;
+  /** What the road's tilt adds to turning left, a share of the turn rate (`stepCar`). */
+  readonly turn: number;
+}
+
+const LEVEL: SlopeEffect = { along: 0, turn: 0 };
+
 /**
- * Gravity along the slope under `car`, along its heading (m/s², + = forward): − g · factor · grade
- * · cos(heading vs. driving direction). 0 on a flat track, which is never even located.
+ * The slope under `car`: gravity along its heading, − g · factor · grade · cos(heading vs. driving
+ * direction), and in a banked corner the tilt's own pull and how much it helps turning towards the
+ * low side. Nothing on a flat track, which is never even located.
  */
-function slopeAccel(car: CarState, ctx: SimContext): number {
-  if (!ctx.track.elevated) return 0;
-  const { gravity, factor } = ctx.slopeParams ?? SLOPE_PARAMS;
-  const loc = locateOnTrack(ctx.track, car.position);
-  return -gravity * factor * loc.grade * dot(forward(car.heading), loc.tangent);
+function slopeUnder(car: CarState, ctx: SimContext): SlopeEffect {
+  if (!ctx.track.elevated) return LEVEL;
+  const { gravity, factor, bankTurn } = ctx.slopeParams ?? SLOPE_PARAMS;
+  const loc = locateOnTrack(roadOn(ctx.track, car.level), car.position);
+  const facing = forward(car.heading);
+  const along = -gravity * factor * loc.grade * dot(facing, loc.tangent);
+  if (loc.bank === 0) return { along, turn: 0 };
+  // The road's right, seen from the car: ahead of it and to its own right.
+  const across = right(headingOf(loc.tangent));
+  return {
+    along: along - gravity * factor * loc.bank * dot(facing, across),
+    turn: bankTurn * loc.bank * dot(right(car.heading), across),
+  };
 }
 
 export function findCar(state: GameState, id: CarId): CarState | undefined {
@@ -248,7 +280,7 @@ export function placeCar(
   if (!target) return state;
   const n = track.samples.length;
   // Start from the main-loop sample at the target's progress (the target may be on a branch).
-  const progress = locateOnTrack(track, target.position).distance;
+  const progress = locateOnTrack(roadOn(track, target.level), target.position).distance;
   const start = track.samples.reduce(
     (best, s, i) =>
       Math.abs(s.distance - progress) < Math.abs(track.samples[best]!.distance - progress)
@@ -269,7 +301,11 @@ export function placeCar(
     if (index === start) break;
   }
   const sample = track.samples[index]!;
-  const placed = createCar({ id, position: sample.position, heading: headingOf(sample.tangent) });
+  const level = levelAt(track, sample.position, sample.distance);
+  const placed = {
+    ...createCar({ id, position: sample.position, heading: headingOf(sample.tangent) }),
+    ...(level && { level }),
+  };
   // A teleport must not count as crossing a sector: the moved car starts a fresh out-lap.
   const timing = createLapState(id, sample.distance);
   const others = state.cars.filter((car) => car.id !== id);
@@ -371,7 +407,7 @@ export function removeCar(state: GameState, id: CarId): GameState {
  * Its damage stays: only the pits repair a car.
  */
 function resetOnTrack(car: CarState, track: Track): CarState {
-  const location = locateOnTrack(track, car.position);
+  const location = locateOnTrack(roadOn(track, car.level), car.position);
   const reset = createCar({
     id: car.id,
     position: location.point,
@@ -381,6 +417,7 @@ function resetOnTrack(car: CarState, track: Track): CarState {
     ...reset,
     ...(car.damage && { damage: car.damage }),
     ...(car.tyres && { tyres: car.tyres }),
+    ...(car.level && { level: car.level }),
   };
 }
 

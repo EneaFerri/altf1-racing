@@ -190,15 +190,15 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.2, grain))
     }
 
-    /// Miami's painted run-off (the web's `drawMiamiRunoff`), once across its 6 m from the kerb (s = 0)
-    /// by one 20 m repeat: the bright turquoise of the corners, palm fronds painted on it in a deeper
-    /// teal as the shadows of a palm beyond the wall, one a repeat; worn by the tyres nearest the kerb.
+    /// Miami's painted run-off (the web's `drawMiamiRunoff`), a repeat of 20 m along and across from
+    /// the kerb (s = 0): the bright turquoise of the corners, palm fronds painted on it in a deeper
+    /// teal as a palm's shadow, one a repeat; worn by the tyres nearest the kerb.
     static func miamiRunoff(size: Int = 1024) -> SurfaceMaps {
         let turquoise = SIMD3<Float>(0.153, 0.765, 0.788)
         let shadow = SIMD3<Float>(0.075, 0.557, 0.62)
         let asphalt = SIMD3<Float>(0.28, 0.28, 0.29)
-        let (across, along): (Float, Float) = (6, 20)
-        let crown = (x: across + 1.5, y: along / 2, radius: Float(9))
+        let (across, along): (Float, Float) = (20, 20)
+        let crown = (x: across / 2 + 0.5, y: along / 2, radius: Float(9))
         let fronds = 11
         let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 64, octaves: 5, seed: 199) }
         let wear = T.heightField(size) { s, t in T.fbm(s, t, period: 8, octaves: 4, seed: 200) }
@@ -246,61 +246,6 @@ nonisolated enum SceneryTextures {
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.5, height))
     }
 
-    /// The desert (Lusail): pale golden sand rippled by the wind, a few darker stones, soft and
-    /// matt. One repeat: 8 m.
-    static func sand(size: Int = 512) -> SurfaceMaps {
-        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 32, octaves: 5, seed: 181) }
-        let ripples = T.heightField(size) { s, t in
-            let wave = sin((t * 14 + T.fbm(s, t, period: 4, octaves: 2, seed: 182) * 1.5) * 2 * .pi)
-            return 0.5 + 0.5 * wave
-        }
-        let albedo = PixelImage.render(size, size) { x, y in
-            let g = grain[y * size + x]
-            let r = ripples[y * size + x]
-            var c = SIMD3<Float>(0.84, 0.74, 0.55) * (0.9 + g * 0.18) * (0.96 + r * 0.06)
-            if T.hash(Int32(x / 3), Int32(y / 3), 183) > 0.995 { c *= 0.6 }
-            return SIMD4(c, 1)
-        }
-        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.9 + grain[y * size + x] * 0.08) }
-        let height = T.heightField(size) { s, t in
-            T.fbm(s, t, period: 32, octaves: 5, seed: 181) * 0.6 + 0.4 * (0.5 + 0.5 * sin((t * 14 + T.fbm(s, t, period: 4, octaves: 2, seed: 182) * 1.5) * 2 * .pi))
-        }
-        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 1.5, height))
-    }
-
-    static func paving(size: Int = 512) -> SurfaceMaps {
-        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 32, octaves: 4, seed: 111) }
-        let slab = T.heightField(size) { s, t in
-            let row = Int(t * 6)
-            let shift: Float = row % 2 == 0 ? 0 : 0.5
-            let u = (s * 4 + shift).truncatingRemainder(dividingBy: 1)
-            let v = (t * 6).truncatingRemainder(dividingBy: 1)
-            return (u < 0.03 || v < 0.05) ? 0 : 1
-        }
-        let tone = T.heightField(size) { s, t in
-            let row = Int(t * 6)
-            let col = Int(s * 4 + (row % 2 == 0 ? 0 : 0.5))
-            return T.hash(Int32(col), Int32(row), 5)
-        }
-        let albedo = PixelImage.render(size, size) { x, y in
-            let i = y * size + x
-            let c = SIMD3<Float>(0.62, 0.59, 0.53) * (0.85 + tone[i] * 0.2 + (grain[i] - 0.5) * 0.15) * (slab[i] < 0.5 ? 0.6 : 1)
-            return SIMD4(c, 1)
-        }
-        let roughness = PixelImage.render(size, size) { x, y in T.gray(0.8 + grain[y * size + x] * 0.15) }
-        let height = zip(slab, grain).map { $0 * 0.8 + $1 * 0.2 }
-        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 4, height))
-    }
-
-    /// The sea's surface: small wind ripples on long swells (normal map only; the colour is the
-    /// material's, the reflections the sky's).
-    static func waterNormal(size: Int = 512) -> PixelImage {
-        let waves = T.heightField(size) { s, t in
-            T.fbm(s, t, period: 6, octaves: 5, seed: 121, gain: 0.55) * 0.7 + 0.3 * (0.5 + 0.5 * sin((s + t * 0.3) * .pi * 2 * 4))
-        }
-        return T.normalMap(size, strength: 2.5, waves)
-    }
-
     /// Pool water: pale blue tiles under it, lane lines.
     static func pool(size: Int = 256) -> PixelImage {
         PixelImage.render(size, size) { x, y in
@@ -340,51 +285,6 @@ nonisolated enum SceneryTextures {
         }
         let roughness = PixelImage.render(size, size) { x, y in T.gray(0.82 + grain[y * size + x] * 0.12) }
         return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 2, grain))
-    }
-
-    /// A street circuit's concrete wall (Jeddah's): four 3 m blocks per repeat (u), its 1.15 m
-    /// height (v, top down). Joints between the blocks, a pale chamfer along the top, grime at the
-    /// foot, tyre rubber smeared low down; the blocks painted white, one with a green band, one
-    /// with a navy panel (sponsor-free).
-    static func streetBarrier(size: Int = 512) -> SurfaceMaps {
-        let grain = T.heightField(size) { s, t in T.fbm(s, t, period: 16, octaves: 5, seed: 171) }
-        @Sendable func joint(_ s: Float) -> Bool {
-            let u = (s * 4).truncatingRemainder(dividingBy: 1)
-            return u < 0.006 || u > 0.994
-        }
-        @Sendable func rubber(_ s: Float, _ t: Float) -> Float {
-            guard t > 0.5 && t < 0.86 else { return 0 }
-            let h = T.hash(Int32(s * 40), Int32(t * 60), 173)
-            return h > 0.82 ? (h - 0.82) / 0.18 : 0
-        }
-        let albedo = PixelImage.render(size, size) { x, y in
-            let s = Float(x) / Float(size)
-            let t = Float(y) / Float(size)
-            let g = grain[y * size + x]
-            if joint(s) { return SIMD4(SIMD3(repeating: 0.22), 1) }
-            let block = Int(s * 4)
-            let u = (s * 4).truncatingRemainder(dividingBy: 1)
-            var c = SIMD3<Float>(repeating: 0.86)
-            if block == 1 && t > 0.15 && t < 0.55 { c = SIMD3(0.0, 0.42, 0.22) }
-            if block == 3 && t > 0.12 && t < 0.62 {
-                let border = u < 0.03 || u > 0.97 || t < 0.14 || t > 0.6
-                c = border ? SIMD3(repeating: 0.9) : SIMD3(0.08, 0.12, 0.26)
-            }
-            if t < 0.05 { c = SIMD3(repeating: 0.93) }
-            c *= 0.93 + (g - 0.5) * 0.14
-            if t > 0.88 { c *= 0.62 + (1 - t) * 1.5 }
-            c *= 1 - 0.55 * rubber(s, t)
-            return SIMD4(c, 1)
-        }
-        let roughness = PixelImage.render(size, size) { x, y in
-            let s = Float(x) / Float(size)
-            let t = Float(y) / Float(size)
-            return T.gray(joint(s) ? 0.95 : 0.62 + grain[y * size + x] * 0.15 + rubber(s, t) * 0.2)
-        }
-        let height = T.heightField(size) { s, t in
-            joint(s) ? 0 : (t < 0.05 ? 0.85 : 1) * (0.9 + T.fbm(s, t, period: 16, octaves: 5, seed: 171) * 0.1)
-        }
-        return SurfaceMaps(albedo: albedo, roughness: roughness, normal: T.normalMap(size, strength: 2, height))
     }
 
     /// A grandstand's seats full of spectators: rows of coloured shirts and faces.
@@ -650,29 +550,37 @@ nonisolated enum SceneryTextures {
         }
     }
 
-    /// A night facade: 8 × 8 windows per repeat on a dark wall, `lit` of them glowing warm or cool
-    /// white (seeded): the colour map and the emission map.
-    static func nightFacade(wall: UInt32, lit: Float, seed: Int32, size: Int = 512) -> (albedo: PixelImage, emissive: PixelImage) {
+    /// A night facade: 8 × 8 windows per repeat on a dark wall, two panes each over their sill, `lit` of them
+    /// lit warm or cool white (seeded), brighter under the ceiling, some behind a drawn curtain: the
+    /// colour map and the emission map.
+    static func nightFacade(wall: UInt32, lit: Float, seed: Int32, size: Int = 1024) -> (albedo: PixelImage, emissive: PixelImage) {
         let wallColor = rgb(wall)
-        @Sendable func window(_ x: Int, _ y: Int) -> (inside: Bool, col: Int32, row: Int32) {
-            let cell = size / 8
-            let lx = x % cell
-            let ly = y % cell
-            let inside = lx > cell / 5 && lx < cell * 4 / 5 && ly > cell / 4 && ly < cell * 4 / 5
-            return (inside, Int32(x / cell), Int32(y / cell))
+        let cell = size / 8
+        /// Where a pixel is in its window (0…1 across and down), nil on the wall, the frame or the mullion.
+        @Sendable func pane(_ x: Int, _ y: Int) -> SIMD2<Float>? {
+            let across = (Float(x % cell) / Float(cell) - 0.22) / 0.56
+            let down = (Float(y % cell) / Float(cell) - 0.2) / 0.52
+            guard across > 0.04, across < 0.96, down > 0.04, down < 0.96, abs(across - 0.5) > 0.03 else { return nil }
+            return SIMD2(across, down)
         }
         let albedo = PixelImage.render(size, size) { x, y in
-            let w = window(x, y)
-            return w.inside ? SIMD4(0.05, 0.06, 0.08, 1) : SIMD4(wallColor, 1)
+            if pane(x, y) != nil { return SIMD4(0.04, 0.05, 0.07, 1) }
+            let down = Float(y % cell) / Float(cell)
+            // The floors' slabs a shade lighter, the sills lighter still.
+            let slab: Float = down > 0.93 ? 1.5 : down > 0.72 && down < 0.75 ? 1.7 : 1
+            let grain = T.fbm(Float(x) / Float(size), Float(y) / Float(size), period: 16, octaves: 3, seed: seed + 5)
+            return SIMD4(wallColor * (slab * (0.8 + grain * 0.4)), 1)
         }
         let emissive = PixelImage.render(size, size) { x, y in
-            let w = window(x, y)
-            guard w.inside else { return SIMD4(0, 0, 0, 1) }
-            let h = T.hash(w.col, w.row, seed)
-            guard h < lit else { return SIMD4(0, 0, 0, 1) }
-            let warm = T.hash(w.col, w.row, seed + 1) < 0.7
-            let c: SIMD3<Float> = warm ? SIMD3(1, 0.78, 0.45) : SIMD3(0.75, 0.88, 1)
-            return SIMD4(c * (0.6 + T.hash(w.col, w.row, seed + 2) * 0.4), 1)
+            guard let at = pane(x, y) else { return SIMD4(0, 0, 0, 1) }
+            let (col, row) = (Int32(x / cell), Int32(y / cell))
+            guard T.hash(col, row, seed) < lit * 0.75 else { return SIMD4(0, 0, 0, 1) }
+            let tone = T.hash(col, row, seed + 1)
+            let c: SIMD3<Float> = tone < 0.45 ? SIMD3(1, 0.72, 0.4) : tone < 0.8 ? SIMD3(1, 0.86, 0.64) : SIMD3(0.78, 0.89, 1)
+            var light = (0.35 + T.hash(col, row, seed + 2) * 0.55) * (1.1 - 0.6 * at.y)
+            let curtain = T.hash(col, row, seed + 3)
+            if curtain < 0.4, at.x < curtain * 1.6 { light *= 0.45 + 0.12 * sin(at.x * 70) }
+            return SIMD4(c * light, 1)
         }
         return (albedo, emissive)
     }

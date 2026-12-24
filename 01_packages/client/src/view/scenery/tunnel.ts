@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Track, TrackSample } from '@altf1/shared';
+import { runoffAt, type Track, type TrackSample } from '@altf1/shared';
 import { createConcreteTexture } from '../pixelTexture';
 import { surfaceBetween } from '../ribbon';
 
@@ -27,9 +27,14 @@ export interface TunnelSpan {
  * road: the buildings over the tunnel stand there; on an elevated track all of it follows the road), portals at both ends and a row of glowing ceiling lights.
  */
 export function createTunnel(track: Track, span: TunnelSpan): THREE.Group {
-  const samples = samplesIn(track, span);
+  const indices = samplesIn(track, span);
+  const samples = indices.map((i) => track.samples[i]!);
   const group = new THREE.Group();
   if (samples.length < 2) return group;
+  /** How far the run-off's wall is from the road's edge at each sample (m): right and left. */
+  const [right, left] = (['right', 'left'] as const).map(
+    (side) => new Map(indices.map((i) => [track.samples[i]!, runoffAt(track, side, i)])),
+  );
   const inside = new THREE.MeshLambertMaterial({
     map: createConcreteTexture(),
     color: '#8d9096',
@@ -49,7 +54,8 @@ export function createTunnel(track: Track, span: TunnelSpan): THREE.Group {
         s.position.z + s.normal.z * o,
       );
     });
-  const inner = (k: 1 | -1) => (s: TrackSample) => k * (s.halfWidth + track.runoffWidth + WALL_GAP);
+  const inner = (k: 1 | -1) => (s: TrackSample) =>
+    k * (s.halfWidth + (k > 0 ? right! : left!).get(s)! + WALL_GAP);
   const outer = (k: 1 | -1) => (s: TrackSample) => inner(k)(s) + k * THICKNESS;
   const top = span.height;
 
@@ -96,8 +102,8 @@ export function createTunnel(track: Track, span: TunnelSpan): THREE.Group {
   return group;
 }
 
-/** The main loop's samples within the span, in driving order (across the line if it wraps). */
-function samplesIn(track: Track, span: TunnelSpan): TrackSample[] {
+/** The main loop's samples within the span (indices), in driving order (across the line if it wraps). */
+function samplesIn(track: Track, span: TunnelSpan): number[] {
   const n = track.samples.length;
   const at = (i: number): number => track.samples[i]!.distance / track.length;
   const inSpan = (i: number): boolean =>
@@ -106,8 +112,8 @@ function samplesIn(track: Track, span: TunnelSpan): TrackSample[] {
       : at(i) >= span.from || at(i) <= span.to;
   const first = track.samples.findIndex((_, i) => inSpan(i) && !inSpan((i - 1 + n) % n));
   if (first < 0) return [];
-  const out: TrackSample[] = [];
-  for (let k = 0; k < n && inSpan((first + k) % n); k++) out.push(track.samples[(first + k) % n]!);
+  const out: number[] = [];
+  for (let k = 0; k < n && inSpan((first + k) % n); k++) out.push((first + k) % n);
   return out;
 }
 

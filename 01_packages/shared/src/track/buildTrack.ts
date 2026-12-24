@@ -2,13 +2,18 @@ import { TRACK_RULES } from '../config/track';
 import { wrapAngle } from '../math/angle';
 import { SegmentGrid } from '../math/SegmentGrid';
 import { sampleClosedSpline } from '../math/spline';
-import { add, headingOf, normalize, right, scale, sub, type Vec2 } from '../math/vec2';
+import { add, distance, headingOf, normalize, right, scale, sub, type Vec2 } from '../math/vec2';
 import { locateOnLoop, routeProgress, runoffAt } from './query';
 import type {
+  BankedCorner,
   BranchSpan,
+  Crossing,
+  CrossingLevel,
   KerbKind,
   RunoffKind,
   Track,
+  RunoffBand,
+  RunoffStretch,
   PitLaneDefinition,
   PitLaneRules,
   TrackBranch,
@@ -63,6 +68,8 @@ export function buildTrack(def: TrackDefinition, options: BuildOptions = {}): Tr
     if (!(0 < branch.fromPoint && branch.fromPoint < branch.toPoint)) {
       throw new Error(`${def.name}: a branch must run forwards and not over the start line`);
     }
+    // A branch's route counts its points anew: no banked circuit has one.
+    if (def.banking) throw new Error(`${def.name}: banked corners and branches don't go together`);
   }
 
   const lane = options.pitLane ? def.pitLane : undefined;
@@ -72,14 +79,76 @@ export function buildTrack(def: TrackDefinition, options: BuildOptions = {}): Tr
   const main = compileLoop(def, -1);
   const routes = (def.branches ?? []).map((branch, r) => compileRoute(def, branch, r, main));
   if (lane) routes.push(compilePitLane(def, lane, routes.length, main));
-  if (routes.length === 0) return { ...main.track, routes: [] };
+  if (routes.length === 0) return withCrossing(def, { ...main.track, routes: [] });
   const walls = outlineWalls(main.track, routes);
-  return {
+  return withCrossing(def, {
     ...main.track,
     walls,
     wallGrid: new SegmentGrid(walls.map((w) => [w.a, w.b] as const)),
-    routes,
+    routes: routes.map((road) => withCrossing(def, road)),
+  });
+}
+
+/** `road` with its crossing, when `def` has one: the road as seen from each of its two levels. */
+function withCrossing(def: TrackDefinition, road: Track): Track {
+  if (!def.crossing) return road;
+  const center = def.crossing;
+  const n = road.samples.length;
+  const near = (i: number): boolean =>
+    distance(road.samples[((i % n) + n) % n]!.position, center) <=
+    TRACK_RULES.crossingRadius + TRACK_RULES.crossingReach;
+  // The stretches of road round the crossing: the two that cross.
+  const stretches: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    if (!near(i) || near(i - 1)) continue;
+    let last = i;
+    while (near(last + 1)) last++;
+    stretches.push([i, last % n]);
+  }
+  if (stretches.length !== 2) {
+    throw new Error(`${def.name}: ${stretches.length} roads at its crossing, it needs two`);
+  }
+  /** A stretch's height where it is nearest the crossing. */
+  const heightOf = ([first, last]: readonly [number, number]): number => {
+    let best = first;
+    for (let i = first; i !== (last + 1) % n; i = (i + 1) % n) {
+      const nearer =
+        distance(road.samples[i]!.position, center) <
+        distance(road.samples[best]!.position, center);
+      if (nearer) best = i;
+    }
+    return road.samples[best]!.height;
   };
+  const [a, b] = stretches as [[number, number], [number, number]];
+  const spans = heightOf(a) > heightOf(b) ? { over: a, under: b } : { over: b, under: a };
+  const on = (level: CrossingLevel, sample: number): boolean => {
+    const [first, last] = spans[level];
+    return first <= last ? sample >= first && sample <= last : sample >= first || sample <= last;
+  };
+  const centerSegments = road.samples.map(
+    (s, i) => [s.position, road.samples[(i + 1) % n]!.position] as const,
+  );
+  /** The road without `other`'s stretch: its asphalt and its walls. */
+  const without = (other: CrossingLevel): Track => {
+    // A wall of another road (the pit lane) counts by that road's own samples: none is near here.
+    const walls = road.walls.filter(
+      (w) => w.route !== road.walls[0]!.route || !on(other, w.sample),
+    );
+    return {
+      ...road,
+      walls,
+      centerGrid: new SegmentGrid(centerSegments, 10, (i) => !on(other, i)),
+      wallGrid: new SegmentGrid(walls.map((w) => [w.a, w.b] as const)),
+    };
+  };
+  const crossing: Crossing = {
+    center,
+    radius: TRACK_RULES.crossingRadius,
+    spans,
+    over: without('under'),
+    under: without('over'),
+  };
+  return { ...road, crossing };
 }
 
 interface Loop {
@@ -158,15 +227,24 @@ function compilePitLane(
     if (i === lane.fromPoint) break;
   }
   const points = [...around, ...lane.points];
+  // The banked corners keep their points, now counted from where the lane rejoins.
+  const banking = def.banking?.map((corner) => ({
+    ...corner,
+    fromPoint: (corner.fromPoint - lane.toPoint + n) % n,
+    toPoint: (corner.toPoint - lane.toPoint + n) % n,
+  }));
+  if (banking?.some((c) => c.fromPoint > c.toPoint || c.toPoint >= around.length)) {
+    throw new Error(`${def.name}: the pit lane leaves or rejoins in a banked corner`);
+  }
   const loop = compileLoop(
     {
       ...def,
       points,
+      banking,
       highKerbs: [],
       sectorPoints: undefined,
       runoffWidth: 0,
-      runoffAreas: undefined,
-      narrowInsideRunoff: undefined,
+      runoffs: undefined,
     },
     route,
   );
@@ -204,8 +282,12 @@ function compilePitLane(
   const noKerbs = (kerb: readonly KerbKind[]): KerbKind[] =>
     kerb.map((k, i) => (onLane(i) ? 'none' : k));
   const { left, right: rightSide } = loop.track.sides;
+  const samples = loop.track.elevated
+    ? levelWithRoad(main.track, loop.track, onLane)
+    : loop.track.samples;
   return {
     ...loop.track,
+    samples,
     sectorStarts: main.track.sectorStarts,
     sides: {
       left: { ...left, kerb: noKerbs(left.kerb) },
@@ -217,6 +299,66 @@ function compilePitLane(
     pitRules,
     routes: [],
   };
+}
+
+/**
+ * The pit lane's samples (`onLane` of `lane`), level with `road` wherever they reach into its asphalt
+ * or its run-off (flat across): the two are one surface there. Past it the difference fades out over
+ * `laneLevelFade` m along the lane, nowhere steeper than `laneMaxGrade`.
+ */
+function levelWithRoad(road: Track, lane: Track, onLane: (i: number) => boolean): TrackSample[] {
+  const fade = TRACK_RULES.laneLevelFade;
+  const samples = [...lane.samples];
+  const n = samples.length;
+  const ease = (f: number): number => f * f * (3 - 2 * f);
+  // What each sample inside the road's edges is off by, and the steepest it may be.
+  const steepest = samples.map((): number => TRACK_RULES.laneMaxGrade);
+  const off = samples.map((s, i): number | undefined => {
+    if (!onLane(i)) return undefined;
+    const loc = locateOnLoop(road, s.position);
+    const edge = loc.halfWidth + runoffAt(road, loc.lateral >= 0 ? 'right' : 'left', loc.index);
+    if (Math.abs(loc.lateral) - s.halfWidth > edge) return undefined;
+    steepest[i] = Math.max(steepest[i]!, Math.abs(loc.grade) * 1.1);
+    return loc.height - s.height;
+  });
+  const level = samples.map((s, i) => {
+    if (!onLane(i)) return s.height;
+    const own = off[i];
+    if (own !== undefined) return s.height + own;
+    // The nearest samples inside the edges behind and ahead.
+    let behind = i;
+    while (behind >= 0 && off[behind] === undefined) behind--;
+    let ahead = i;
+    while (ahead < n && off[ahead] === undefined) ahead++;
+    const before = behind >= 0 ? s.distance - samples[behind]!.distance : Infinity;
+    const after = ahead < n ? samples[ahead]!.distance - s.distance : Infinity;
+    const a = behind >= 0 ? off[behind]! : 0;
+    const b = ahead < n ? off[ahead]! : 0;
+    if (before + after < 2 * fade) return s.height + a + (b - a) * ease(before / (before + after));
+    if (before < fade) return s.height + a * ease(1 - before / fade);
+    if (after < fade) return s.height + b * ease(1 - after / fade);
+    return s.height;
+  });
+  // The grade limited from either end, the two averaged.
+  const [up, down] = [[...level], [...level]];
+  const limited = (h: number, from: number, most: number): number => {
+    return Math.min(from + most, Math.max(from - most, h));
+  };
+  for (let i = 1; i < n; i++) {
+    const gap = samples[i]!.distance - samples[i - 1]!.distance;
+    if (onLane(i)) up[i] = limited(up[i]!, up[i - 1]!, steepest[i]! * gap);
+  }
+  for (let i = n - 2; i >= 0; i--) {
+    const gap = samples[i + 1]!.distance - samples[i]!.distance;
+    if (onLane(i)) down[i] = limited(down[i]!, down[i + 1]!, steepest[i]! * gap);
+  }
+  const heights = level.map((h, i) => (up[i] === down[i] ? h : (up[i]! + down[i]!) / 2));
+  return samples.map((s, i) => {
+    const [prev, next] = [(i - 1 + n) % n, (i + 1) % n];
+    if (![prev, i, next].some((k) => heights[k] !== samples[k]!.height)) return s;
+    const run = (samples[next]!.distance - samples[prev]!.distance + lane.length) % lane.length;
+    return { ...s, height: heights[i]!, grade: (heights[next]! - heights[prev]!) / run };
+  });
 }
 
 /**
@@ -282,6 +424,8 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
       halfWidth: widthAt(def, params[i]!) / 2,
       height: heightAt(def, params[i]!),
       grade: 0,
+      bank: 0,
+      bankCurve: 0,
     };
     distance += spacing(i);
     return sample;
@@ -294,6 +438,8 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
       samples[i] = { ...s, grade: rise / (spacing(i - 1) + spacing(i)) };
     });
   }
+
+  for (const corner of def.banking ?? []) tilt(samples, controlIndices, length, corner);
 
   // Side of the corner's inside for each sample (curvature > 0 = right turn = inside is right).
   const inside = (i: number): TrackSide => (samples[i]!.curvature > 0 ? 'right' : 'left');
@@ -321,9 +467,19 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
     }
   });
 
-  // Gravel traps outside tight corners, mostly downstream where cars run wide.
+  // A banked corner is one corner: kerbed all along, however little it bends halfway round.
+  for (const corner of def.banking ?? []) {
+    for (const { i } of stretch(samples, controlIndices, length, corner, 1)) {
+      kerb.left[i] = 'low';
+      kerb.right[i] = 'low';
+    }
+  }
+
+  // Gravel traps outside tight corners, mostly downstream where cars run wide (a circuit with its
+  // real run-offs has its own).
+  const real = def.runoffs && realRunoffs(def, def.runoffs, samples, controlIndices);
   samples.forEach((sample, i) => {
-    if (Math.abs(sample.curvature) < rules.gravelMinCurvature) return;
+    if (real || Math.abs(sample.curvature) < rules.gravelMinCurvature) return;
     const outside = opposite(inside(i));
     for (let k = -toSamples(rules.gravelBefore); k <= toSamples(rules.gravelAfter); k++) {
       runoff[outside][(((i + k) % n) + n) % n] = 'gravel';
@@ -341,14 +497,17 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
     }
   }
 
-  const areas = extraRunoff(def, samples, controlIndices, length);
-  // A run-off area is paved, as the real escape areas are.
-  for (const side of ['left', 'right'] as const) {
-    areas?.[side].forEach((w, i) => {
-      if (w > 0) runoff[side][i] = 'asphalt';
-    });
+  // A banked corner's outside is paved: its road runs up to the barrier.
+  for (const corner of def.banking ?? []) {
+    for (const { i } of stretch(samples, controlIndices, length, corner, 1)) {
+      if (!real) runoff[opposite(corner.inside)][i] = 'asphalt';
+    }
   }
-  const extra = def.narrowInsideRunoff ? narrowInside(def, samples, areas) : areas;
+  if (real) {
+    for (const side of ['left', 'right'] as const) runoff[side] = real[side].bands.map(widest);
+  }
+  const open = real ? { left: real.left.extra, right: real.right.extra } : null;
+  const extra = def.crossing ? narrowCrossing(def, def.crossing, samples, open) : open;
   const walls = [
     ...buildWall(samples, def, 'left', route, extra?.left),
     ...buildWall(samples, def, 'right', route, extra?.right),
@@ -369,10 +528,16 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
     sectorStarts: sectorStarts(def, samples, controlIndices, length),
     samples,
     sides: {
-      left: { kerb: kerb.left, runoff: runoff.left, ...(extra && { extraRunoff: extra.left }) },
+      left: {
+        kerb: kerb.left,
+        runoff: runoff.left,
+        ...(real && { bands: real.left.bands }),
+        ...(extra && { extraRunoff: extra.left }),
+      },
       right: {
         kerb: kerb.right,
         runoff: runoff.right,
+        ...(real && { bands: real.right.bands }),
         ...(extra && { extraRunoff: extra.right }),
       },
     },
@@ -456,68 +621,128 @@ function buildWall(
   });
 }
 
+/** The surface most of a run-off is made of. */
+function widest(bands: readonly RunoffBand[]): RunoffKind {
+  return bands.reduce((most, band) => (band.width > most.width ? band : most)).kind;
+}
+
 /**
- * An open circuit's run-off per side and sample beyond `runoffWidth` (`areas` plus a narrowing,
- * negative): on a corner's inside, the wall within `TRACK_RULES.insideRunoffShare` of its radius
- * from the centreline, so it never folds; each narrowing eased out linearly over
- * `insideRunoffRamp` m either side, the run-off never below `insideRunoffMin` m.
+ * The real run-offs (`def.runoffs`) per side and sample: their bands, and the run-off's width beyond
+ * `runoffWidth`. The barrier moves from one stretch's distance to the next over `runoffEase` m; on a
+ * corner's inside it stays within `insideRunoffShare` of the radius from the centreline, so it never
+ * folds, opening again at 45°.
  */
-function narrowInside(
+function realRunoffs(
   def: TrackDefinition,
+  runoffs: Readonly<Record<TrackSide, readonly RunoffStretch[]>>,
   samples: readonly TrackSample[],
-  areas: Record<TrackSide, number[]> | null,
-): Record<TrackSide, number[]> {
-  const rules = TRACK_RULES;
+  controlIndices: readonly number[],
+): Record<TrackSide, { bands: (readonly RunoffBand[])[]; extra: number[] }> {
+  const { runoffEase, insideRunoffShare, insideRunoffMin, sampleSpacing } = TRACK_RULES;
   const n = samples.length;
-  const reach = Math.round(rules.insideRunoffRamp / rules.sampleSpacing);
-  const narrowed = (side: TrackSide): number[] => {
+  const reach = Math.round(runoffEase / 2 / sampleSpacing);
+  const compile = (side: TrackSide): { bands: (readonly RunoffBand[])[]; extra: number[] } => {
+    const stretches = runoffs[side];
+    if (stretches.length === 0) throw new Error(`${def.name}: no run-off on the ${side}`);
+    // Before the first stretch's start, the last one runs on over the line.
+    let current = stretches[stretches.length - 1]!;
+    const starts = new Map(stretches.map((s) => [controlIndices[s.fromPoint]!, s]));
+    const bands = samples.map((_, i) => {
+      current = starts.get(i) ?? current;
+      return current.bands;
+    });
+    const widths = bands.map((list) => list.reduce((sum, band) => sum + band.width, 0));
     const sign = side === 'right' ? 1 : -1;
-    // What each sample's run-off must give up on its corner's inside (0 or less).
-    const need = samples.map((s) => {
-      if (s.curvature * sign <= 0) return 0;
-      const room = rules.insideRunoffShare / Math.abs(s.curvature) - s.halfWidth - def.runoffWidth;
-      return Math.max(rules.insideRunoffMin - def.runoffWidth, Math.min(0, room));
+    const most = samples.map((s) =>
+      s.curvature * sign > 0
+        ? Math.max(insideRunoffMin, insideRunoffShare / Math.abs(s.curvature) - s.halfWidth)
+        : Infinity,
+    );
+    // Away from a corner's inside the limit grows a metre per metre; twice round, over the line.
+    for (let k = 1; k < 2 * n; k++) {
+      const [i, before] = [k % n, (k - 1) % n];
+      most[i] = Math.min(most[i]!, most[before]! + sampleSpacing);
+    }
+    for (let k = 2 * n - 2; k >= 0; k--) {
+      const [i, after] = [k % n, (k + 1) % n];
+      most[i] = Math.min(most[i]!, most[after]! + sampleSpacing);
+    }
+    const extra = samples.map((_, i) => {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += widths[(((i + k) % n) + n) % n]!;
+      return Math.min(sum / (2 * reach + 1), most[i]!) - def.runoffWidth;
     });
-    return samples.map((_, i) => {
-      let cut = 0;
-      for (let k = -reach; k <= reach; k++) {
-        const j = (((i + k) % n) + n) % n;
-        cut = Math.min(cut, need[j]! * (1 - Math.abs(k) / (reach + 1)));
-      }
-      return (areas?.[side][i] ?? 0) + cut;
-    });
+    return { bands, extra };
   };
+  return { left: compile('left'), right: compile('right') };
+}
+
+/**
+ * The run-off either side at a crossing (`def.crossing`), down to `TRACK_RULES.crossingRunoff` m
+ * between the bridge's walls and under it, eased out linearly over `crossingRamp` m; `extra`:
+ * what the run-off already has beyond `runoffWidth`.
+ */
+function narrowCrossing(
+  def: TrackDefinition,
+  center: Vec2,
+  samples: readonly TrackSample[],
+  extra: Record<TrackSide, number[]> | null,
+): Record<TrackSide, number[]> {
+  const { crossingRadius, crossingRunoff, crossingRamp } = TRACK_RULES;
+  const narrowed = (side: TrackSide): number[] =>
+    samples.map((s, i) => {
+      const own = extra?.[side][i] ?? 0;
+      const past = (distance(s.position, center) - crossingRadius) / crossingRamp;
+      const share = 1 - Math.min(1, Math.max(0, past));
+      const cut = Math.min(0, crossingRunoff - def.runoffWidth - own);
+      return own + cut * share;
+    });
   return { left: narrowed('left'), right: narrowed('right') };
 }
 
 /**
- * Each side's run-off beyond `runoffWidth` per sample, from `def.runoffAreas` (null without any):
- * each area's `width` from its first control point to its last, eased in and out (smoothstep)
- * over TRACK_RULES.runoffAreaRamp inside its ends.
+ * The samples from control point `fromPoint` to `toPoint` (over the line if it must), each with how
+ * far into the stretch it is: 0 at its ends, 1 from `ramp` m inside them.
  */
-function extraRunoff(
-  def: TrackDefinition,
+function stretch(
   samples: readonly TrackSample[],
   controlIndices: readonly number[],
   length: number,
-): Record<TrackSide, number[]> | null {
-  if (!def.runoffAreas?.length) return null;
+  { fromPoint, toPoint }: { readonly fromPoint: number; readonly toPoint: number },
+  ramp: number,
+): { readonly i: number; readonly f: number }[] {
   const n = samples.length;
-  const extra: Record<TrackSide, number[]> = { left: Array(n).fill(0), right: Array(n).fill(0) };
-  const ramp = TRACK_RULES.runoffAreaRamp;
-  for (const area of def.runoffAreas) {
-    const from = controlIndices[area.fromPoint]!;
-    const span = (controlIndices[area.toPoint]! - from + n) % n;
-    /** Metres along the area from its start to sample `i` (over the line if it must). */
-    const along = (i: number): number =>
-      (samples[i]!.distance - samples[from]!.distance + length) % length;
-    const total = along((from + span) % n);
-    for (let k = 0; k <= span; k++) {
-      const i = (from + k) % n;
-      const m = along(i);
-      const f = Math.min(1, Math.min(m, total - m) / ramp);
-      extra[area.side][i] = Math.max(extra[area.side][i]!, area.width * f * f * (3 - 2 * f));
-    }
+  const from = controlIndices[fromPoint]!;
+  const span = (controlIndices[toPoint]! - from + n) % n;
+  /** Metres along it from its start to sample `i`. */
+  const along = (i: number): number =>
+    (samples[i]!.distance - samples[from]!.distance + length) % length;
+  const total = along((from + span) % n);
+  return Array.from({ length: span + 1 }, (_, k) => {
+    const i = (from + k) % n;
+    const m = along(i);
+    return { i, f: Math.min(1, Math.min(m, total - m) / ramp) };
+  });
+}
+
+/** Tilts the samples of a banked corner (`BankedCorner`), eased in and out (smoothstep). */
+function tilt(
+  samples: TrackSample[],
+  controlIndices: readonly number[],
+  length: number,
+  corner: BankedCorner,
+): void {
+  const slope = (degrees: number): number => Math.tan((degrees * Math.PI) / 180);
+  const [bottom, top] = [slope(corner.bottom), slope(corner.top)];
+  // Rising away from the inside, steeper as it rises.
+  const sign = corner.inside === 'left' ? 1 : -1;
+  for (const { i, f } of stretch(samples, controlIndices, length, corner, TRACK_RULES.bankRamp)) {
+    const share = f * f * (3 - 2 * f);
+    const s = samples[i]!;
+    samples[i] = {
+      ...s,
+      bank: ((sign * (bottom + top)) / 2) * share,
+      bankCurve: ((top - bottom) / (2 * s.halfWidth)) * share,
+    };
   }
-  return extra;
 }

@@ -1,5 +1,7 @@
 # macOS app (Phase X)
 
+The same sources also build the iOS app (Phase I, [ios.md](ios.md)).
+
 The game as a native macOS app written entirely in Swift, beside the web game (which stays as it
 is). Why and the owner's choices: [decisions.md](decisions.md) (2026-11-22). Steps: [roadmap.md](roadmap.md#x--native-macos-app-in-swift-owner-2026-11-22).
 
@@ -20,8 +22,9 @@ is). Why and the owner's choices: [decisions.md](decisions.md) (2026-11-22). Ste
                          `Format` (times, sector colours)
     UI/GrandPrix/        `GrandPrixText` (the panel's rows by phase), `GrandPrixPanel`, `StartLights`,
                          `DamagePanel`, `ResultsView` (podium → classification → constructors)
-    Input/               `KeyCode` (physical keys, layout independent; `onKeyDown`), `Keyboard`
-                         (the race's keys: WASD, Space, R, V, Z, Esc → `InputCommand` per tick; M sound)
+    Input/               `RaceControls` (shared with iOS: held controls → `InputCommand` per tick,
+                         actions, pause; `keyHint`), `KeyCode` (physical keys, layout independent;
+                         `onKeyDown`), `Keyboard` (the Mac's: WASD, Space, R, V, Z, Esc; M sound)
     Audio/               the own car's sound (A.2, [audio.md](audio.md)): `CarAudio`, `SoundOutput`
                          (AVAudioEngine), `SoundSettings` (On / Off on the start screen)
     Modes/               `GameLoop` (fixed 60 Hz + interpolation), `RaceSession` (what the view
@@ -32,8 +35,21 @@ is). Why and the owner's choices: [decisions.md](decisions.md) (2026-11-22). Ste
     Render/              `RaceRenderer` (`RaceViewport`: RealityKit's ARView in SwiftUI; scene,
                          sun, sky, one car entity per car, per-frame update), `TrackMesh` (road,
                          kerbs, lines, gravel, walls, start line, grid, the pit lane and its boxes,
-                         ground), `CarEntity` (+ `Livery`), `Loft` (bodies swept through
-                         sections), `CameraRig` (chase, onboard), `Materials`, `ProceduralTextures`
+                         ground), `CameraRig` (chase, onboard), `Materials`, `ProceduralTextures`
+    Render/Mist.swift    spray, tyre smoke, dust and steam: soft puffs that write no depth
+    Render/Debris.swift  what flies off damaged cars
+    Render/Car/          `CarBody` (the 2026 bodywork, whole and in its pieces), `CarWings`, `CarWheels`
+                         (tyres, rims, dishes, ducts), `CarTyres` (treads, printed sidewalls),
+                         `CarMark` + `CarDecals` (the Ferrari's marks and where they go), `CarShapes`
+                         (skins, aerofoils, sheets…), `CarBreaks` (torn edges, shards),
+                         `CarEntity` (+ `Livery`: the driver, the wheels, what moves), `Loft` (the
+                         safety car's bodies, `MonotoneCubic`), `CarFinish` + `Car.metal` (paint, carbon, numbers,
+                         rubber, dents and scrapes), `WheelDisplay`, `CarEffects` (sparks; throws up the
+                         mist), `CarWounds` (where it was hit), `CarDamageLook`, `CarShell` (the bodywork
+                         as drawn: whole, bent, broken)
+    Render/Film/         `RaceFilm` + `Film.metal`: the film pass over every frame (below)
+    Render/Sky/          `LifelikeSky` + `Sky.metal`: every circuit's sky
+    Render/Lifelike/     every circuit's surfaces, barriers, boards, trackside, grass, crowd
     Net/                 `NetClient` (the multiplayer socket: `URLSessionWebSocketTask`, typed
                          messages; X.7), `Lobby` (joined, rooms, records, the room's players),
                          `LobbyText` (the online menus' texts and rows)
@@ -78,28 +94,20 @@ RealityKit, physically based, in an `ARView` (non-AR on the Mac) wrapped for Swi
 skybox, image-based lighting and `snapshot` the dev options need; `SceneEvents.Update` drives the
 frame (`DriveSession.advance` → interpolated `CarPose` → car, camera, sun).
 
-- **Textures** are drawn at launch, off the main thread, by `ProceduralTextures` (tileable value
-  noise, fractal): asphalt (aggregate, stones, polished patches), grass, gravel, kerbs (red/white;
-  yellow/black for high kerbs), guard rail steel, tyre walls, the start line's chequer; each with
-  albedo (sRGB values: real asphalt ≈ 0.3), roughness and a normal map, sampled trilinear with 16×
-  anisotropy. No image files.
-- **Light**: an equirectangular sky (gradient, clouds, the sun's disc) is both the skybox and the
-  environment light; a directional sun (`ProceduralTextures.sunDirection`) casts real shadows
-  everywhere in view (owner 2026-11-29: no more patch of shadows following the car): `.automatic`
-  projection out to 300 m from the camera, four cascades (macOS 27, sharper near the camera), and
-  the grass plane to the horizon casts none (the shadows fit their casters: 6 km of ground left
-  them a blur, which is why the old `.fixed` 60 m patch round the car had been used);
-  `ToneMappingComponent` on macOS 27. Bloom (`BloomComponent`) left out: it drew ghost blobs.
+- **Surfaces and sky**: drawn by code, no image files ([Lifelike](#lifelike) below);
+  `ProceduralTextures` holds the noise, normal maps, the start line's chequer and the rain's overcast sky.
+- **Light**: the sky is both the skybox and the environment light; a directional sun, placed where it
+  really stands, casts real shadows everywhere in view (owner 2026-11-29: no more patch of shadows
+  following the car): `.automatic` projection out to 300 m from the camera in cascades, and the
+  ground to the horizon casts none (the shadows fit their casters: 6 km of ground left them a blur);
+  `ToneMappingComponent` on macOS 27. Bloom is the film pass's (`BloomComponent` drew ghost blobs).
 - **Geometry**: `TrackMesh` follows the web's `TrackView.ts` (same layers and heights above the
   road) from the same compiled `Track`; every quad is wound counter-clockwise round its own normal
   (RealityKit's front face), else it is lit from behind and turns black.
-- **Car**: `CarEntity`, the web's car rebuilt in rounded parts with clear-coat paint, carbon, a
-  cockpit (padded rim, headrest, helmet, steering wheel with display and shift lights, turned with
-  the steering), the halo (a hoop of 20 bars from its rear mounts to the centre pillar), mirrors and
-  wheels (tyre, rim, spokes) that steer and spin.
+- **Car**: [below](#car).
 - **Cameras**: the web's `CAMERA_PARAMS` (`CameraParams`): chase with yaw smoothing, Z looks back,
   the field of view widens with speed. First person is a **real onboard shot** (owner, 2026-11-22,
-  after a TV onboard): low, just behind and above the helmet (0.12 m behind the centre, 1.17 m up,
+  after a TV onboard): low, just behind and above the helmet (0.08 m behind the centre, 1.12 m up,
   72° FOV, near plane 3 cm), looking through the halo at the whole car: both front tyres, mirrors,
   the steering wheel, the helmet's top. The web's is the same since G.2.
 
@@ -119,6 +127,65 @@ drawn at the display's rate (120 Hz on ProMotion) at full Retina resolution, the
 four cascades out to 300 m, and the minimap (`TimelineView(.animation)`) and the Liquid Glass
 panels redrawn every frame.
 
+## Film
+
+(X.9) `RaceFilm` finishes every frame RealityKit draws, on every circuit, like a camera would
+(`ARView.renderCallbacks.postProcess`, compute shaders on the scene's colour and depth, before the
+HUD). Balanced: haze that thickens with distance (warmer towards the sun) and the grade. High adds
+contact shade where surfaces meet, bloom and **motion blur** (from the camera's own movement between
+two frames; whatever is inside a car's box keeps still, the box leaning with the road's slope, so the
+cars stay sharp and the road runs under them).
+
+## Lifelike
+
+(X.9; X.10: owner 2026-12-23, "apply the new graphics to all the other circuits") The look of
+**every circuit's** surfaces, sky and trackside: the only one, the plainer one of X.2 is gone.
+
+- **Surfaces** (`Surfaces.metal`, `LifelikeMaterials`; grain drawn on the GPU at load by
+  `Grain.metal`): asphalt with aggregate, seams, patches and a racing line of rubber laid where the
+  fastest bot's own plan runs, darker where it brakes, skid marks into the corners; worn kerb and line
+  paint; grass with mowing bands and dry patches; gravel, concrete with stains and joints, water.
+- **Sky** (`Sky.metal`): scattering by the sun's real height and bearing (the circuit's true north),
+  volumetric clouds, dusk and night; a cube map drawn once at load, and a softer one that lights the
+  scene.
+- **Barriers** (`Barriers.swift`): W-beam rails on posts, concrete blocks, tyre stacks with their
+  belt, debris fences with cables; lettered boards (the circuit's name, GRAND PRIX, ALTF1 RACING: no
+  real sponsors) outside the bends and at the start.
+- **Trackside** (`Trackside.swift`): distance boards (200, 150, 100, 50) before every hard braking of
+  the bot's plan, marshal posts every 330 m with two marshals, light panel and extinguishers, eight
+  camera towers. Decoration only: the physics never sees them.
+- **Grass blades** (`Turf.swift`) beside the road up to 62 m from the camera, and a **crowd**
+  (`Crowd.swift`): spectators on every row of every stand, instanced in benches of 8, some cheering
+  or waving a flag, with limbs within 65 m and plain up to 420 m.
+- Heavy meshes (the woods) are cut in 220 m tiles, so only those in view are drawn; the shadows use
+  three cascades at most. What lies flat (the pit lane, painted ground) casts none: it striped itself.
+- **Rain** (`soak` in `Surfaces.metal`, `custom.value.w`: the wetness): a film of water darkens and
+  smooths each surface; its mirror is kept low, so kerbs and lines still show far away.
+- **The far land** (`SceneryGeometry.addFarLand`): the ground runs on to the horizon past its grid. The
+  mountains on it (`hills` in `props/kit.ts`, shared with the web) are ranges with crests and spurs.
+- **Real run-offs** ([track.md](track.md#real-run-offs)): each band drawn in its own surface where the physics
+  has it (`TrackMesh.realRunoff`), the paint only on asphalt, grass blades only on grass, tyres beyond 12 m.
+- **Painted run-off** follows the road in 12 strips across; painted stretches a few metres apart are
+  joined (the web's too).
+
+Measured on an M5 Pro, High, a Debug build driving itself: 112 fps at the Hungaroring (Test). GPU in
+use (`ioreg`, mean of 6 s; it scales with the GPU's clock, so only compare within the table):
+
+| Circuit                 | High | Balanced |
+| ----------------------- | ---- | -------- |
+| Austin                  | 85%  | 74%      |
+| Sepang                  | 82%  | –        |
+| Hungaroring, Grand Prix | 51%  | 46%      |
+| Monza (the older look)  | 61%  | –        |
+
+Measured again for X.10, a second read every half second (median; the Mac itself read 58% between two
+runs, so take these as an upper bound): Austin 75% High and 76% Balanced, Jeddah 80% / 77%, Monza
+75% Balanced, a ten-car Grand Prix at Monza 75% High and in the rain at São Paulo 61% High. The film pass
+alone: 1.3–2.1 ms a frame on High, 0.2–0.3 ms on Balanced.
+
+Loading, optimised build: Monza 1.4 s, Hungaroring 3.5 s, Austin 3.7 s, Sepang 3.8 s (13.3 s before
+`SceneryParts` changed its meshes in place).
+
 ## HUD and Time trial (X.3)
 
 The web's HUD in SwiftUI over the 3D view, every panel in Liquid Glass: the timing strip top centre
@@ -133,42 +200,107 @@ user defaults under the web's key `altf1.timeTrial.best`, circuit name → ticks
 menu (`best 1:23.456`; the other modes show the lap's length from `index.json`). Test's bot (B)
 comes with the bots (X.4).
 
-## The car (X.3+, the owner's photos)
+## Car
 
-Every car has the same body, only its `Livery` (body and accent colour) differs. The bodywork is
-lofted (`Loft`: superellipse sections, monotone-cubic interpolation, smooth normals): the spine (a
-long thin nose, the bulkhead at 0.76 m, the open cockpit down to 0.45 m, the airbox at 1.02 m behind
-the head, the engine cover to the gearbox), the sidepods (wide at the inlets, narrowing and dropping
-to the rear), the cockpit's two walls, the floor. On it: front wing (main plane, two flaps,
-endplates, pylons), rear wing (endplates, main plane, flap, beam wing, pylon), the red rain light
-and the endplates' lights, suspension arms, sidepod and airbox inlets, T-cam, fin, mirrors, the halo,
-18-inch wheels (yellow band, dark cover), and the driver: helmet and visor, arms on the steering
-wheel (display, shift lights), legs under the bulkhead, in the team's colour, darker. The bodies'
-meshes are built once and shared by every car.
+(X.3 onwards, after the owner's photos)
 
-**More realistic, and damage on the car** (C.1, 2026-11-23, the owner: "more realistic; when there
-is damage I want to see it, maybe with pieces flying off"):
+Every car has the same body, only its `Livery` (body and second colour, number) differs. **The 2026
+car** (X.10, owner 2026-12-23: "even more realistic", with formula1.com's gallery of Ferrari's 2026
+car): the shapes and proportions after its launch photos; the Ferrari carries
+[its marks](#livery). The web keeps its own car
+(owner, 2026-12-24). **Redrawn to measure** (owner, 2026-12-24: "study the sizes and proportions down to
+the smallest detail"): sizes from the FIA's 2026 technical regulations and, where they leave the teams free,
+from photos of the car scaled on its wheelbase (±2 cm).
 
-- The wings are lofted aerofoils (`CarEntity.wingElement`: elliptical sections along the span):
-  the front wing a carbon main plane and three flaps (paint, accent, paint) whose heights curve
-  along the span, thin carbon endplates with a painted top edge; the rear wing a main plane and
-  flap with a slight spoon, the DRS pod, thinner endplates; the beam wing lofted too. New: the
-  diffuser (a carbon ramp behind the rear axle with strakes), the floor's upturned edges, a brake
-  duct inside each wheel. The tyres are lofted with rounded shoulders (`tyreMesh`), the yellow
-  band on the sidewall, a metal rim lip, the cover and the nut.
-- **Damage** (Grand Prix only, as on the web): `CarDamageLook` is the web's `damageLook` (same
-  numbers): the front wing in two halves hinged at the nose droops up to ~9° on the side hit, from
-  80% that half breaks off (both at 100%); the rear wing tilts up to ~29° about its axle, then
-  breaks off; tyres flatten from 50% (up to 35% lower, squashed onto the road). `CarPose` carries
-  the state's `damage` and `velocity`; a car redraws only when its damage changes.
-- **Debris** (`Render/Debris.swift`, cosmetic, the simulation never sees it): a part that breaks off
-  is copied where it is and thrown with ~80% of the car's speed, kicked up 3–5.5 m/s and out to its
-  side, tumbling; every hit that adds ≥3% to a wing throws 3–12 carbon and paint shards. They fall
-  (9.81 m/s²), bounce (30% back), slide to a stop, stay 7 s and fade out in 1.5 s; at most 90 at
-  once. A car first seen already damaged throws nothing.
-- Dev: `ALTF1_DAMAGE=<fw>,<rw>,<fl>,<fr>,<rl>,<rr>` draws every car with that damage from frame
-  `ALTF1_DAMAGE_AT` (later: the parts break off). Measured on Monza (snapshots, Test): ~114–120 fps
-  with the pieces flying.
+- **Real size**: a 3.4 m wheelbase (the FIA's longest), 1.9 m wide, the airbox 1.02 m high, the tail ending
+  2.5 m behind the middle. Tyres 705 and 710 mm tall. The front ones are 340 mm wide (owner, 2026-12-24, with an
+  onboard photo: "wider than our game's"): the FIA's front rim is 334 mm over its lips, the tyre just past
+  them, the tread about 280 mm. The rear ones are 430 mm wide (owner, 2026-12-24: "widen the rear ones
+  too"), by the same rule: their rim is 420 mm. The simulation's wheels (`carWheels`) stand 15–30 cm away: only the physics feels them.
+- **The bodywork** (`CarBody`) is skinned over drawn cross-sections (`Section`: outlines joined by
+  monotone cubics along the car, `MeshBuilder.skin`): the flat-topped nose on its dark chin, the
+  cockpit's surround, a tall open airbox and a cover of its own that thins to a high fin with a stepped
+  edge, sidepods with a raked mouth over a deep undercut, boards and slats ahead of them, the floor with
+  its plank, edge winglets and diffuser, the exhaust, a squared crash structure with its ring of rain
+  lights, shaped wishbones and rods, mirrors, cameras, pitot and aerials, the halo with its brow.
+- **Wings** (`CarWings`) of real aerofoils (`Aerofoil`): three elements in front, quarter-circle endplates
+  with their foot and vane; behind, three elements between folded endplates, twin pylons and the actuator's
+  pod.
+- **The driver** (`CarEntity.addCockpit`): suit, belts, gloves, collar, headrest, a patterned helmet with
+  a mirrored visor; the wheel with its live display, buttons, dials and paddles.
+- **Wheels** (`CarWheels`), as raced: a smooth dark dish over each rim down to its spokes, ten pairs in
+  front, eight slim ones deep inside behind; the hub's notched yellow ring and nut, the ducts.
+- **Tyres** (`CarTyres`, `tyreRubber` in `Car.metal`): the slick's tread worn in bands; the
+  **intermediate's** and the **full wet's real treads**, traced from the owner's photos (one pitch of the
+  design, 20 and 50 round the tyre, in relief: slopes and depth in a texture, dark down in the grooves), turned
+  the way they roll on either side. Sidewalls printed as the real ones: PIRELLI and P ZERO between chequered
+  arcs on slicks, PIRELLI and Cinturato between solid ones on wets, on both faces (the inner line stays:
+  owner). Turning fast the print smears into the compound's line and the tread into its bands.
+- **The paint** (`Car.metal`): the second colour round the cockpit and up the cover to a diagonal with a double
+  line, the lower body bare carbon, the number on nose and fin. The meshes are built once, shared by every
+  car: about 150 000 triangles. Only the parts whose shadow shows cast one (`Finish.casts`,
+  `Entity.castNoShadow`). Measured on 2026-12-24, High, Debug: 61–78 fps on Monza's full grid (60–70 when every
+  part cast one), 81–94 there with no cars at all; Test at Monza ~79, on Balanced 116.
+- **On a bank** (Zandvoort) the car rolls with the road (`CarPose.roll`), its contact shade too.
+
+**Every small detail** (X.9, every circuit): paint with panel gaps, bolts, louvres, the car's number
+and road dirt, woven carbon (`Car.metal`); printed tyre sidewalls that smear as the wheel spins. The
+steering wheel's display is live (`WheelDisplay`: gear and rpm from the sound's own gearbox, speed, 15
+shift lights). `CarEffects`: sparks from the floor at speed, smoke from sliding tyres, dust off the track. The onboard camera shakes a little with speed.
+Numbers (`Livery.seated`): the seat's in the Grand Prix, the livery's online, the Ferraris 16 and 44; a team's
+second car has its camera over the airbox in yellow, the first in black.
+
+### Livery
+
+(X.12, owner 2026-12-24: "add the Ferrari's sponsors, look at every detail"; Mac and iOS)
+
+The Ferrari (the player's red car, the team in the Grand Prix, online's first livery) wears the SF-26's race
+livery: red, the white zone round the cockpit and over the airbox, bare-carbon wings, a blue flap behind.
+
+- **The marks** (`CarMark`) are drawn by hand in CoreGraphics, no image files: HP, Shell, IBM, UniCredit,
+  Pirelli, Ray-Ban, Puma, ZYN, BingX, Whoop, Genesys, Bitdefender, Richard Mille, Peroni 0.0%, CEVA, DXC, ZCG,
+  ambipar, Vantage, V-Power, the prancing horse's shield, the Italian flag.
+- **Where they go** (`CarDecals`): a list of regions, each a flat frame (m, in the car) on one side of one finish.
+  They are packed on one sheet 4096 px wide, made once; every triangle of the bodywork gets its place on it when
+  the meshes are built (`wrap`), so the marks cost no geometry and no extra draw. A region takes only the
+  triangles that lie wholly in its frame.
+- **Sources**: launch photos and photos from the races. ferrari.com, the page the owner gave, answers the tools with an
+  empty page. Small marks nobody could read on a photo are left out.
+- The marks belong to their owners: fine in a private game among friends, **not to be distributed** without
+  their permission. `Livery.sponsored = false` in `Livery.ferrari` removes them all.
+
+### Damage
+
+(C.1, 2026-11-23: "when there is damage I want to see it"; redone in X.12, owner 2026-12-24: "make it
+very realistic"; Mac and iOS)
+
+Only how it looks and feels: the rules, the thresholds and the lap time a damage costs are the shared ones
+([damage.md](damage.md)), so web, server and Mac still race together.
+
+- **Where it was hit** (`CarWounds`): the rules count wings and tyres; the view also reads each impact's place and
+  force (`RaceSession.impacts`, every tick's), so the side that hit is the side that breaks. A pit stop clears it.
+- **In pieces** (`CarBody.Piece`, `CarShell`): an intact car is drawn whole, at no extra cost. Its first
+  break swaps it for its pieces, cut along ragged lines (`MeshBuilder.broken`), with splinters and the dark inside
+  showing at every break.
+
+| Part       | As the damage grows                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Front wing | the hit half bends back and down, its outer part hangs and drags its foot in sparks; from 50% that part breaks off, from 80% the half, at 100% both and the nose's tip      |
+| Rear wing  | tilts and leans to the hit side; the top flap swings from one end (gone from 62%), the endplates bend out (gone from 45% on the hit side), from 80% the wing, its feet stay |
+| Flank      | the mirror goes, then the floor's boards; a badly holed radiator steams                                                                                                     |
+| Bodywork   | dents (`carDents`, a geometry modifier) and scrapes down to the primer and the carbon, in three steps for each flank, the nose and the tail                                 |
+| Wheels     | bent arms: toed out, leaning, pushed back, the rim untrue; a flat tyre lowers its corner and the car leans over it; a puncture bursts, sheds strips and sparks on its rim   |
+
+- **Loose parts shake** with the speed (`CarShell.shake`).
+- **Debris** (`Debris`): the very pieces that broke off, shards of the car's paint and carbon, strips of rubber.
+  Air drag by how they face (they sail and flutter), the road's real height and slope, bounces, barriers; they
+  topple flat, are thrown up again by cars that run over them, last 10–28 s; at most 130.
+- **The hit itself**: sparks along whatever it scrapes, dust off the wall, shards by force, a jolt of the camera
+  (`CameraRig.jolt`), stronger on board. Sparks and jolts in every mode; damage in the Grand Prix only.
+- A car first seen already damaged is drawn broken, throwing nothing; without known hits its sides go by its tyres.
+- Dev: `ALTF1_HIT=<frame>:<m/s>:<right>:<ahead>,…` hits the followed car; `ALTF1_AUTOPILOT=<m/s>` drives into the
+  barriers once that fast; `ALTF1_DAMAGE=<fw>,<rw>,<fl>,<fr>,<rl>,<rr>` draws every car with that damage from frame
+  `ALTF1_DAMAGE_AT`.
 
 ## Bots and the Grand Prix (X.4)
 
@@ -192,8 +324,7 @@ whole GP headless (ten bots, one lap of Monza, the classification, the points).
 
 ## Scenery (X.5)
 
-One circuit at a time (rule 5); a circuit without its `CircuitLook` keeps the plain look (grass,
-guard rails). The OSM scenery exported with the circuit (`CircuitScenery`: stands, pit lane and
+Every circuit has its `CircuitLook`. The OSM scenery exported with the circuit (`CircuitScenery`: stands, pit lane and
 buildings, woods, and on a town circuit every building, the sea, piers, pools, palms, the tunnel)
 is placed by `AltF1Core/Scenery/` (`Placement`: the web's `placement.ts`; `Ground`: the real land of
 an elevated circuit, settled under the road; `Triangulate`: ear clipping fast enough for Marina
@@ -222,11 +353,11 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   to the north in two hazy tones (220 towers), the grandstands and the pit buildings. **Kerbs**: the
   Senna S's (245–600 m from the line) in yellow, green and blue blocks (the tribute to Ayrton Senna
   painted there), red and white elsewhere (`CircuitLook.kerbs`, `TrackMesh.KerbPaint`,
-  `ProceduralTextures.kerbStripes`; every other circuit keeps its kerbs).
+  every other circuit keeps its kerbs).
 
 - **Baku** (X.5d, 2026-11-25): the town in honey sandstone (flat roofs), the grey-green Caspian,
   the Flame Towers, the Maiden Tower, Government House, the Carpet Museum and the old town's walls
-  (`BakuScenery.swift`). **Lifelike trees** (`CircuitLook.Trees.real`, Baku only; owner
+  (`BakuScenery.swift`). **Lifelike trees** (`Trees.swift`; owner
   2026-11-25): plane trees (a forked trunk, a crown of nine leaf clumps: alpha-cut cards round a
   solid core, lit as one rounded volume), Eldar pines in tiers of needle sprays, date palms with
   arching fronds (`Trees.swift`; leaves, needles, fronds and barks drawn leaf by leaf in
@@ -277,13 +408,9 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 - **Jeddah** (X.5f, 2026-11-29; owner: "as realistic as possible, with walls instead of guard
   rails, as in reality"): `JeddahScenery.swift` (`CircuitLook.Landmarks.jeddah`), a night race
   (Singapore's sky and floodlights). **The walls**: `WallStyle.streetWall` all round the lap, by
-  the stands, the pits and the gravel too (`TrackMesh.addStreetWall`): solid concrete blocks 1.15 m
-  high and 0.6 m deep (face on the physics wall, top, back), `SceneryTextures.streetBarrier`: four
-  3 m blocks a repeat, joints, a pale chamfer, grime at the foot, tyre rubber, painted white, one
-  with a green band, one with a navy panel (no sponsor); lit a little by their own colours (the
-  floodlights); a debris fence above to 4.2 m, its top leaning 0.5 m towards the track, a steel
-  post every 3 m. No other circuit uses the style. **Trees**: `CircuitLook.Trees.datePalms`,
-  lifelike date palms only where the layout plants them (the Corniche's rows, `palmRows`).
+  the stands, the pits and the gravel too: solid concrete blocks 1.15 m
+  high and 0.6 m deep (since X.10 `Barriers.swift`'s, with its boards); a debris fence above to 4.2 m, its top leaning 0.5 m towards the track, a steel
+  post every 3 m. Since 2.4p Baku, Las Vegas and Singapore have it too, as the real ones. **Trees**: lifelike date palms only where the layout plants them (the Corniche's rows, `palmRows`).
   **Horizon**: the camera's far plane at 9 km (`CircuitLook.farPlane`; 5 km elsewhere) and
   `SceneryGeometry.Horizon` (the web's `onHorizon`): the Jeddah Tower (three tapering wings, dark
   glass lit floor by floor, its unclad top floors and core floodlit, three yellow tower cranes, red
@@ -294,21 +421,20 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   Yacht Club's marina with its yachts are the town circuit's layers.
 - **Lusail** (X.5g, 2026-11-29; owner: "very realistic, no guard rails: in Qatar there are no walls,
   the track is open"): no `JeddahScenery`-like file needed; `CircuitLook` "lusail": a night race,
-  the desert's sand as the ground (`GroundKind.sand`, `SceneryTextures.sand`: golden, wind
-  ripples, stones; its night tint warm), the wide run-offs (20 m) painted as the real one's (after the
+  the desert's sand as the ground (`GroundKind.sand`), the wide run-offs (the real ones, up to 36 m) painted as the real one's (after the
   owner's photo: maroon by the kerbs, an orange line, Sadu diamonds on pale paint, the asphalt's
   grain and wear through it; `SceneryTextures.lusailRunoff`) drawn once across as their own strip
   on the flat track (`CircuitLook.runoffPaint` → `TrackMesh.build(runoffPaint:)`),
-  the far barrier a low tyre wall (concrete by the stands and the pits), lifelike date palms
-  scattered round the complex (`Trees.datePalms` with `parkTrees` 160), the complex's buildings lit
+  the far barrier tyres, guard rails where it is near (concrete by the stands and the pits), lifelike date palms
+  scattered round the complex (`parkTrees` 160), the complex's buildings lit
   window by window, the stands.
 - **Spa-Francorchamps** (X.5h, 2026-11-30; owner: "as realistic as possible", photos of the
   satellite view and of Eau Rouge): `CircuitLook` "spa", on the real land (EU-DEM): the grass,
   Belgium's red and yellow kerbs all round (`kerbs`), the run-off painted by the corners in bands of
   red and yellow with the asphalt's grain and wear through them (`SceneryTextures.spaRunoff`;
-  `runoffPaint: .spa` with `runoffPaintAtKerbs` 25 m: drawn over the elevated track's run-off grass
+  `runoffPaint: .spa` with `runoffPaintAtKerbs` 25 m: drawn where the real run-off is asphalt,
   only within 25 m of a kerb, as the web's `atKerbs`), guard rails, OSM's stands and pits; **the
-  Ardennes' forest** (`Trees.ardennes`, `Trees.addArdennesTree`): Norway spruces 18–25 m tall,
+  Ardennes' forest** (`TreeKind.spruce`): Norway spruces 18–25 m tall,
   dense in the woods (`CircuitLook.forest`: 5000 trees, 1000 a wood; `parkTrees` 2500) as five
   overlapping dark tiers (few triangles, no cut-outs: with needle cards on all of them the frame
   rate fell to 14 fps on the Kemmel straight; now ~120), and a line of them behind the walls drawn
@@ -317,19 +443,18 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   (`CircuitLook.steppedStands`, `standPieces(…, stepped:)`), as the web's.
 
 - **Silverstone** (X.5i, 2026-12-01; owner: "as realistic as possible", four photos):
-  `CircuitLook` "silverstone": the grass, **lifelike English broadleaf trees** (`Trees.english`,
-  `Trees.addEnglishTree`: plane trees standing for its oaks and sycamores, one in three an ash; in
+  `CircuitLook` "silverstone": the grass, **lifelike English broadleaf trees** (plane trees standing for its oaks and sycamores, one in three an ash; in
   OSM's woods and 900 in the open), white and dark kerbs all round (`kerbs`), by the corners a strip
   painted by the kerb in striped teal and blue with the asphalt's grain and wear
   (`SceneryTextures.silverstoneRunoff`, `runoffPaint: .silverstone`, `runoffPaintAtKerbs` 25), 8 m
   across (`runoffPaintAcross`, the web's `runoff.across`: `TrackMesh.build(runoffPaintAcross:)`), the
-  lawn beyond; an open circuit, the barrier a low tyre wall far out (`.tyres`), OSM's stands; **the Wing** (`SilverstoneScenery.swift`, the web's
+  lawn beyond; an open circuit, tyres where the run-offs are wide, OSM's stands; **the Wing** (`SilverstoneScenery.swift`, the web's
   `createSilverstoneWing`; `landmarks: .silverstone`): garages, glass floors (the towers' curtain
   wall), the wing-shaped roof (dark metal on top, white soffit, red edge and trusses) sweeping up to
   the media tower's dark chequered panels (`SceneryTextures.wingChequer`).
 
 - **Miami** (X.5j, 2026-12-02; owner: "as realistic as possible", three photos): `CircuitLook`
-  "miami": the grass, lifelike palms (`Trees.datePalms`, 700 in the open), red and white kerbs,
+  "miami": the grass, lifelike palms (700 in the open), red and white kerbs,
   concrete walls (`.concrete`), the run-off painted turquoise all round with palm shadows on it
   (`SceneryTextures.miamiRunoff`, `runoffPaint: .miami`); **the Hard Rock Stadium**
   (`MiamiScenery.swift`, the web's `createHardRockStadium`; `landmarks: .miami` draws the stadiums
@@ -337,7 +462,7 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   canopy on columns, four masts and their cables; **the marina** inside turns 7–8 (the web's
   `marina`), no tree there.
   k.2 (owner, 2026-12-02: "make the Mac app much more real", the aerial photo of the marina, a
-  photo of the chicane): **palms** all round (`Trees.miami`: three in five a royal palm, Florida's,
+  photo of the chicane): **palms** all round (three in five a royal palm, Florida's,
   `Trees.addRoyalPalm`: a tall smooth pale trunk, a green crownshaft, arching fronds; the others
   date palms; 1400 in the open and a line of them behind the walls all round); **the marina** as
   the photo: the dry dock's floor painted as a sandy beach, a wooden boardwalk round it, **luxury
@@ -345,12 +470,38 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   platform, the saloon's raked windscreen and tinted windows, an upper deck on the bigger ones, a
   radar arch; `Mooring` gained a public init), the yacht club's two glass floors under a blue roof,
   a dark grey marquee and white pagoda tents where the hairpin leaves room; **the chicane's
-  bridge** over the access road (`addMiamiBridge`, `CircuitLook.flatLand`:
+  bridge** over the access road (`addMiamiBridge`, `CircuitLook.bridge`:
   [elevation.md](elevation.md#miamis-chicane-24k)).
+
+- **The 2026 season's other twelve** (X.5k, 2026-12-23; [circuits2026.md](circuits2026.md#look)):
+  Melbourne, Shanghai, Suzuka, Sakhir, Sepang, Montréal, Spielberg, Hungaroring, Zandvoort, Madrid,
+  Austin, Yas Marina. Their looks are `CircuitLook.season(…)`; what is new:
+  - **Props** (`CircuitProps` in the package, decoded from the circuit's JSON; `PropsGeometry`,
+    `PropsTextures`): the web's landmarks, stands, kerb and run-off paint from the same data
+    ([themes.md](themes.md#props)), in PBR with a normal map and a roughness per finish.
+  - **Trees by mix** (`Trees.mix`: each circuit's species and shares): eucalyptus in Melbourne,
+    spruces at Spielberg and Suzuka, date and royal palms at Sepang and Yas Marina, stone pines in
+    Madrid, scrub in the dunes. `addConifer`: crossed cards from a drawn conifer
+    (`TreeTextures.conifers`); `addStonePine`: a domed crown.
+  - **Pit buildings** (`PitScenery.addBuilding`, `CircuitLook.pitBuilding`: floors, cladding, band):
+    garage doors with the teams' colours, glazed floors with balconies, in every mode; the crews and
+    gantries in the Grand Prix. Baku keeps its own garages.
+  - **Dusk** (`dusk`, Yas Marina): a violet sky over the floodlights. Suzuka's bridge is one of its
+    props; trees keep off the pit lane in every mode.
+
+- **Every circuit alike** (X.10, 2026-12-24): the thirteen older ones on the [lifelike look](#lifelike),
+  their trees by mix (`CircuitLook.trees`, `planted` along the streets; Spa's spruces and the others by
+  the same `TreeKind`s), the pit buildings, crowds and boards. New: **Monza**'s park (3 200 trees) and
+  its old oval (`MonzaScenery.swift`: the weathered banking, on a bridge over the lap; since 2026-12-24 also
+  the web's props, tricolour kerbs and one long pit building, `PitBuilding.continuous`), **Las Vegas**
+  (`LasVegasScenery.swift`: the Sphere's LED ball, its picture moving, Paris's Eiffel Tower bar by
+  bar, the Bellagio's fountains, the Strat, the hotels' neon), Barcelona's and Mexico City's hazier
+  mountains, the stands' steelwork and lamps, windows lit at night one by one, garages fitted to
+  the free ground beside each lane.
 
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v18): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v23): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up
@@ -465,7 +616,10 @@ and X.7d the online Grand Prix done, awaiting the owner's test with friends. How
   overcast skybox takes its place behind it, unseen, and the dome goes when fully overcast (the
   rain GP's look as before; the dome a shade darker, 96%, to match it: measured). The sun dims with
   the cloud. The drops by `rain` (from a drizzle), the wet track and the puddles by `wet`.
-- **Cars**: spray from the rear tyres (particles, by speed and wetness), the rain light flashing.
+- **Cars**: spray from the rear tyres by speed and wetness (`Mist`), the rain light flashing.
+- **`Mist`**, not particles, for spray, smoke and dust: RealityKit's particles write their depth as whole
+  squares, which the film pass took for solid plates (dark rectangles behind the cars). Its cards
+  face the camera, are sorted back to front in one mesh and write none; at most 1 200.
 - **Tyres**: the sidewall bands of all four compounds; the tyre panel offers 1–4 in the box.
 - Dev: `ALTF1_WEATHER=rain|variable`, `ALTF1_WETNESS=<0…1>` (the look at that wetness).
 
@@ -477,7 +631,9 @@ person at the keys: `ALTF1_START=<id>` (straight into that circuit's Test), `ALT
 `~/Library/Containers/com.altf1.racing/Data/tmp/`), `ALTF1_MODE=timeTrial|grandPrix` (with
 `ALTF1_TEAM=<id>`, `ALTF1_WEATHER=rain|variable`, `ALTF1_WETNESS=<0…1>`, `ALTF1_GP=200:confirm,260:start1,…`: the GP's keys at those
 frames), `ALTF1_CAMERA=orbit:<deg>:<m>:<m>` (look at the car from round it), `ALTF1_TELEMETRY=1`,
-`ALTF1_QUIT=1`. A
+`ALTF1_TYRES=soft|medium|intermediate|wet`, `ALTF1_HUD=0`, the [damage's](#damage),
+`ALTF1_QUALITY=high|balanced`, `ALTF1_GPU=1` (the GPU's milliseconds for the film pass, printed), `ALTF1_QUIT=1`, `ALTF1_TOUR=<lap>[:<m>[:<m>]],…` (snapshots without the HUD round the circuit: the
+share of the lap, the height, and to look across the road the distance to its right, − left). A
 snapshot is the 3D view with the HUD drawn over it by `ImageRenderer` (true layout and numbers,
 flatter glass). Run the built binary directly:
 
@@ -514,10 +670,10 @@ first-met order; the puddles' PRNG on wrapping 32-bit integers (`Math.imul`).
   tick out on the track and into the pit lane among two bots, the delta after each of those steps,
   a car beating its delta then back above it (the delta and its grace every 10th tick) (identical
   to the web's);
-- `sim-<scenario>.json`: ticks of three races (state, inputs, next state; one in 30 plus every lap,
+- `sim-<scenario>.json`: ticks of four races (state, inputs, next state; one in 30 plus every lap,
   sector, stop, reset and contact tick): **Monza** (4 cars in traffic, contacts, a reset, a full
   lap), **Monaco** (heights, damage, pit lane, limiter, a stop and its repair), **São Paulo**
-  (rain and puddles, damage, pit lane). Swift steps each recorded state once and compares: one tick
+  (rain and puddles, damage, pit lane), **Suzuka** (two cars over and under the bridge). Swift steps each recorded state once and compares: one tick
   at a time, so differences never pile up.
 
 Results (2026-11-22): the compiled tracks, their locations and surfaces and the puddles are
@@ -536,6 +692,7 @@ land (`<id>Land.ts`) and writes per circuit `Circuits/<id>.json`:
   `pitBuildings`); `TrackSpot`s stay `[t, offset]` pairs, `Vec2`s `{ x, z }`,
 - `land`: the height grid of an elevated circuit (`minX`, `minZ`, `cell`, `cols`, `rows`,
   `heights`), else `null`;
+- `props`: the circuit's own landmarks and paint (from Melbourne on), else absent;
 
 and `Circuits/index.json`: `{ id, name, elevated, length }` in `GP_TRACKS` order (length: the
 compiled lap's, m, for the menus). Re-run it whenever a

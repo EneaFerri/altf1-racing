@@ -6,6 +6,7 @@
  */
 import {
   locateOnTrack,
+  runoffAt,
   MAX_PLAYERS,
   vec2,
   type PitLaneDefinition,
@@ -53,6 +54,12 @@ const EDGE_SMOOTHING = 4;
 const OTHER_STRETCH = 60;
 /** Squeezed lane points keep this much more room (m): the lane between two of them cuts a bend. */
 const SQUEEZE_MARGIN = 0.5;
+/** Beside a circuit's real run-offs the lane clears the widest one this far either way (m, game). */
+const RUNOFF_REACH = 12;
+/** How far the lane must have stepped out to count as beside the pit wall there (0–1). */
+const BESIDE_SHARE = 0.8;
+/** What smoothing the lane's points may still take off its room to the pit wall (m). */
+const SMOOTHING_MARGIN = 0.25;
 
 /** A lap fraction difference brought into (-0.5, 0.5]: the short way round the lap. */
 export const wrapped = (d: number): number => (((d % 1) + 1.5) % 1) - 0.5;
@@ -81,7 +88,8 @@ export function realPitLane(
   const relative = realLocator(profile, circuit, laneFollow);
   const ways = raw.features.filter((f) => f.kind === 'pitLane').map((f) => f.points.map(toProfile));
   if (ways.length === 0) throw new Error(`${circuit.name}: no pit lane in the OSM data`);
-  const line = chain(ways).reduce((longest, l) => (l.length > longest.length ? l : longest));
+  const joined = chain(ways).reduce((longest, l) => (l.length > longest.length ? l : longest));
+  const line = circuit.pitLaneStep ? split(joined, circuit.pitLaneStep) : joined;
   const follow = (ps: readonly Point[]): RealLocation[] => {
     const out: RealLocation[] = [];
     ps.forEach((p, i) => {
@@ -107,12 +115,30 @@ export function realPitLane(
     const cut = located.findIndex((r, i) => i > 0 && wrapped(r.at - end / profile.length) > 0);
     if (cut > 0) keep.fill(false, cut);
   }
+  const start = circuit.pitLaneStart;
+  if (start !== undefined) {
+    const from = located.findIndex((r) => wrapped(r.at - start / profile.length) >= 0);
+    if (from > 0) keep.fill(false, 0, from);
+  }
   const kept = located.filter((_, i) => keep[i]);
   return {
     points: ordered.filter((_, i) => keep[i]),
     located: kept,
     side: kept.reduce((sum, r) => sum + r.lateral, 0) >= 0 ? 1 : -1,
   };
+}
+
+/** `line` with every segment longer than `step` split into equal parts of at most that (m). */
+function split(line: readonly Point[], step: number): Point[] {
+  return line.flatMap((b, i): Point[] => {
+    const a = line[i - 1];
+    if (!a) return [b];
+    const parts = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step);
+    return Array.from({ length: parts }, (_, k): Point => {
+      const f = (k + 1) / parts;
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    });
+  });
 }
 
 /** The drivable pit lane and what the tool reports about it. */
@@ -167,6 +193,21 @@ export function pitLaneOf(
     }
     return clearance - PIT_WALL;
   };
+  /**
+   * The run-off on the lane's side round `at` (m): the widest within RUNOFF_REACH, so the lane
+   * clears the wall as it steps out.
+   */
+  const runoff = (at: number): number => {
+    const reach = Math.round((RUNOFF_REACH * n) / track.length);
+    const widths = Array.from({ length: 2 * reach + 1 }, (_, i) =>
+      runoffAt(
+        track,
+        real.side > 0 ? 'right' : 'left',
+        (((Math.round(at * n) + i - reach) % n) + n) % n,
+      ),
+    );
+    return Math.max(...widths);
+  };
   // Each real point's place across the track (signed offset from the centreline): `base` with the
   // real lane's shape beyond the pit wall, `floor` right behind the pit wall.
   const placed = real.located.map((located) => {
@@ -177,13 +218,16 @@ export function pitLaneOf(
     const onTrack = circuit.pitLaneAtEdge
       ? Math.max(s.halfWidth + laneHalf, (Math.abs(r.lateral) * s.halfWidth) / r.halfWidth)
       : (Math.abs(r.lateral) * s.halfWidth) / r.halfWidth;
-    const wall = s.halfWidth + track.runoffWidth + PIT_WALL + laneHalf;
-    const extra = Math.max(0, r.edgeGap - BESIDE_GAP) * circuit.scale;
+    const wall = s.halfWidth + runoff(r.at) + PIT_WALL + laneHalf;
+    // Beyond the pit wall, where the real lane is.
+    const extra = Math.max(0, s.halfWidth + r.edgeGap * circuit.scale - wall);
     return {
       r,
       s,
       floor: (1 - beside) * onTrack + beside * wall,
       base: (1 - beside) * onTrack + beside * (wall + extra),
+      // Never nearer than right behind the pit wall, however smoothed.
+      least: beside > BESIDE_SHARE ? wall + SMOOTHING_MARGIN : 0,
     };
   });
   const at = (p: (typeof placed)[number], offset: number): { x: number; z: number } => ({
@@ -207,8 +251,8 @@ export function pitLaneOf(
         if (!a || !b) return p;
         return {
           ...p,
-          floor: (a.floor + 2 * p.floor + b.floor) / 4,
-          base: (a.base + 2 * p.base + b.base) / 4,
+          floor: Math.max(p.least, (a.floor + 2 * p.floor + b.floor) / 4),
+          base: Math.max(p.least, (a.base + 2 * p.base + b.base) / 4),
         };
       });
     }
@@ -299,7 +343,7 @@ export function pitLaneOf(
   // At the start line instead (`pitBoxesAtLine`): the boxes close together round where the lane
   // passes it, the limit lines just beyond the first and last.
   const atLine = circuit.pitBoxesAtLine;
-  const line = atLine && alongAtLine(track, inside, along);
+  const line = atLine && alongAtLine(track, inside, along) + (atLine.shift ?? 0);
   const lineSpan = atLine ? (MAX_PLAYERS - 1) * atLine.spacing : 0;
   const limit = atLine
     ? { from: line! - lineSpan / 2 - atLine.margin, to: line! + lineSpan / 2 + atLine.margin }

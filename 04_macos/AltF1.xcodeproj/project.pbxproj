@@ -8,16 +8,23 @@
 
 /* Begin PBXBuildFile section */
 		A1F1000000000000000000B1 /* AltF1Core in Frameworks */ = {isa = PBXBuildFile; productRef = A1F1000000000000000000C1 /* AltF1Core */; };
+		A1F1000000000000000001B1 /* AltF1Core in Frameworks */ = {isa = PBXBuildFile; productRef = A1F1000000000000000001C1 /* AltF1Core */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A1F1000000000000000000A2 /* AltF1 Racing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AltF1 Racing.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1F1000000000000000001A2 /* AltF1 Racing.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AltF1 Racing.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A1F1000000000000000000A3 /* AltF1 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AltF1;
+			sourceTree = "<group>";
+		};
+		A1F1000000000000000001A3 /* AltF1iOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AltF1iOS;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +38,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1F1000000000000000001D1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1F1000000000000000001B1 /* AltF1Core in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -38,6 +53,7 @@
 			isa = PBXGroup;
 			children = (
 				A1F1000000000000000000A3 /* AltF1 */,
+				A1F1000000000000000001A3 /* AltF1iOS */,
 				A1F1000000000000000000A4 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +62,7 @@
 			isa = PBXGroup;
 			children = (
 				A1F1000000000000000000A2 /* AltF1 Racing.app */,
+				A1F1000000000000000001A2 /* AltF1 Racing.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -76,6 +93,30 @@
 			productReference = A1F1000000000000000000A2 /* AltF1 Racing.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1F1000000000000000001E1 /* AltF1 iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1F1000000000000000001F2 /* Build configuration list for PBXNativeTarget "AltF1 iOS" */;
+			buildPhases = (
+				A1F1000000000000000001D2 /* Sources */,
+				A1F1000000000000000001D1 /* Frameworks */,
+				A1F1000000000000000001D3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1F1000000000000000000A3 /* AltF1 */,
+				A1F1000000000000000001A3 /* AltF1iOS */,
+			);
+			name = "AltF1 iOS";
+			packageProductDependencies = (
+				A1F1000000000000000001C1 /* AltF1Core */,
+			);
+			productName = "AltF1 iOS";
+			productReference = A1F1000000000000000001A2 /* AltF1 Racing.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -87,6 +128,9 @@
 				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					A1F1000000000000000000E1 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					A1F1000000000000000001E1 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -109,6 +153,7 @@
 			projectRoot = "";
 			targets = (
 				A1F1000000000000000000E1 /* AltF1 */,
+				A1F1000000000000000001E1 /* AltF1 iOS */,
 			);
 		};
 /* End PBXProject section */
@@ -121,10 +166,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1F1000000000000000001D3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A1F1000000000000000000D2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1F1000000000000000001D2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -228,6 +287,78 @@
 			};
 			name = Release;
 		};
+		A1F100000000000000000201 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AltF1Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "AltF1 Racing";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.racing-games";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "AltF1 Racing joins the multiplayer server on your local network.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.altf1.racing;
+				PRODUCT_NAME = "AltF1 Racing";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1F100000000000000000202 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AltF1Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "AltF1 Racing";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.racing-games";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "AltF1 Racing joins the multiplayer server on your local network.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.altf1.racing;
+				PRODUCT_NAME = "AltF1 Racing";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -249,6 +380,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A1F1000000000000000001F2 /* Build configuration list for PBXNativeTarget "AltF1 iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1F100000000000000000201 /* Debug */,
+				A1F100000000000000000202 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -260,6 +400,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A1F1000000000000000000C1 /* AltF1Core */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AltF1Core;
+		};
+		A1F1000000000000000001C1 /* AltF1Core */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AltF1Core;
 		};

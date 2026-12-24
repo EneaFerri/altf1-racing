@@ -1,5 +1,5 @@
 import AltF1Core
-import AppKit
+import Foundation
 import RealityKit
 
 /// Crashes' debris on the track and their yellow flags (R.2, the web's `TrackDebris`): for each
@@ -107,10 +107,11 @@ final class TrackDebrisEntity {
         let index = Int((wrapped / track.length * Double(n)).rounded()) % n
         let sample = track.samples[index]
         let side = -crashSide(track, flag)
-        let offset = sample.halfWidth + min(3, track.runoffWidth / 2)
-        let at = sample.position + sample.normal * (side * offset)
+        let runoff = runoffAt(track, side > 0 ? .right : .left, index)
+        let offset = side * (sample.halfWidth + min(3, runoff / 2))
+        let at = sample.position + sample.normal * offset
         let root = Entity()
-        root.position = SIMD3(Float(at.x), Float(sample.height), Float(at.z))
+        root.position = SIMD3(Float(at.x), Float(surfaceHeight(sample, offset)), Float(at.z))
         // Facing back down the track, at the cars coming.
         root.orientation = simd_quatf(angle: Float((sample.tangent * -1).heading), axis: SIMD3(0, 1, 0))
         var grey = PhysicallyBasedMaterial()
@@ -151,7 +152,7 @@ final class TrackDebrisEntity {
 
     private static func panel(on: Bool) -> PhysicallyBasedMaterial {
         var m = PhysicallyBasedMaterial()
-        let tint = on ? NSColor(red: 1, green: 0.82, blue: 0.05, alpha: 1) : NSColor(white: 0.08, alpha: 1)
+        let tint = on ? PlatformColor(red: 1, green: 0.82, blue: 0.05, alpha: 1) : PlatformColor(white: 0.08, alpha: 1)
         m.baseColor = .init(tint: tint)
         m.emissiveColor = .init(color: tint)
         m.emissiveIntensity = on ? 5 : 0

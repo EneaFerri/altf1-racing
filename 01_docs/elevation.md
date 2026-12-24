@@ -1,9 +1,9 @@
 # Elevation (Phase 3)
 
-**Maps with heights: Monaco, São Paulo (2.4e), Baku (2.4f) and Spa-Francorchamps (2.4i)**, in single player and in every online mode. Built in Phase 3 as
-"Monaco v2" beside the flat Monaco; since step 2.4b it is the only Monaco (the flat one removed,
-v2 renamed: below). Every other track stays flat and untouched; São Paulo is the second
-elevated circuit (2.4e, [below](#são-paulo-24e)). Plan and status: [roadmap.md](roadmap.md#phase-3--elevation-monaco-v2-).
+**Every circuit has its real heights** (owner, 2026-12-23: [all 25](#every-circuit-2-4m)), in single
+player and in every online mode. Built in Phase 3 as "Monaco v2" beside the flat Monaco; since step
+2.4b it is the only Monaco (the flat one removed, v2 renamed: below). The Test Ring, the tests' own
+track, stays flat. Plan and status: [roadmap.md](roadmap.md#phase-3--elevation-monaco-v2-).
 Below, "Monaco v2" and "flat Monaco" are the names of the time.
 
 ## Data
@@ -82,7 +82,7 @@ land around it, and 3d blends the two near the track.
   points' heights, so the grade changes smoothly) and `grade` (rise over the samples either
   side); `Track.elevated` when the points have heights; `locateOnTrack` returns `height` and
   `grade`. Without heights everything is 0 and nothing changes.
-- **Slope force**: [physics.md](physics.md#slope-phase-3-only-monaco-v2). `SLOPE_PARAMS`
+- **Slope force**: [physics.md](physics.md#slope). `SLOPE_PARAMS`
   (`config/slope.ts`): gravity 9.81, `factor` 0.5; `SimContext.slopeParams` (left out:
   `SLOPE_PARAMS`), live in single player (F2 → Slope).
 - **Bot**: its braking pass plans with `brakeUse · brakeDecel + g · factor · grade` (less
@@ -239,28 +239,24 @@ land is as before. Heights aligned by the median gap to the land: OpenF1 + 36.0 
 
 ## Miami's chicane (2.4k)
 
-Miami is flat (OpenF1's z: ±0.7 m round the lap) but for its turn 14–15 chicane: the track climbs
+Miami is all but level (its land since 2.4m: 3.8 m over the lap) but for its turn 14–15 chicane: the
+track climbs
 11 ft (3.35 m, [Autosport](https://www.autosport.com/f1/news/why-miamis-necessary-evil-f1-chicane-wont-be-a-2023-easy-fix/10304178/))
 to cross the southbound access ramp of the Florida Turnpike on a bridge, a blind crest, then dips
 under the Turnpike's two overpasses onto the back straight. The pole lap's z shows it: +3 m at
 3450–3460 m, a plateau to 3550 m, level again at 3600 m (and −0.5 m under the overpasses).
 
-`CircuitConfig.crest` (a new opt-in option of the tool, `crestHeights` in `elevation.ts`): over
-its stretch (3340–3610 m) the profile's heights above their level at its start, never under it,
-0 everywhere else, smoothed (two passes of a 5-station mean), then scaled so the highest is the
-published 3.35 m. No land: the ground stays flat at 0 (the dip under the overpasses is left out,
-it would put the road under the ground). The track is `elevated` (the slope force acts there, at
-most ~5%); the Hard bot laps as before (86.18 s); tests: the crest at the chicane, 3.35 m high,
-flat elsewhere, never steeper than 8% (`layouts/index.test.ts`).
+`CircuitConfig.crest` (an opt-in option of the tool, `crestHeights` in `elevation.ts`): over its
+stretch (3340–3610 m) the road runs level between its two ends, the profile's own rise on top,
+smoothed (two passes of a 5-station mean), then scaled so the highest is the published 3.35 m. The
+land stays level under it: it is a bridge (the dip under the overpasses is left out, it would put the
+road under the ground). Never steeper than 8% (`layouts/index.test.ts`).
 
-- **Web**: no land of its own, so the ground follows the road's heights (`trackGroundHeight`): the
-  crest is a small bank.
-- **Mac**: `CircuitLook.flatLand`: the ground plane stays at 0 (an elevated track's goes under
-  its lowest point) and the run-off keeps its paint all round; **the bridge**
-  (`MiamiScenery.addMiamiBridge`): the raised stretch walled in concrete down to the ground on
-  both sides behind its barriers, open where the access road passes under the crest (the deck's
-  girders and underside, an abutment at either end of the opening), and the road, two lanes with
-  their lines, square across under it as far as the other stretches allow.
+- **Web**: the ground follows the road's heights there: the crest is a small bank.
+- **Mac**: **the bridge** (`MiamiScenery.addMiamiBridge`): the raised stretch walled in concrete
+  down to the ground on both sides behind its barriers, open where the access road passes under the
+  crest (the deck's girders and underside, an abutment at either end of the opening), and the road,
+  two lanes with their lines, square across under it as far as the other stretches allow.
 
 ## Spa-Francorchamps (2.4i)
 
@@ -280,3 +276,59 @@ gap to the land: OpenF1 + 4.2 m.
 
 Real metres, like the others: the track is 0.858 × the real one, so its gradients are a little
 steeper in the game (Raidillon ~17%).
+
+<a id="every-circuit-2-4m"></a>
+
+## Every circuit (2.4m)
+
+Owner (2026-12-23): "check all the new circuits' altitude; verify and apply every height to every
+circuit". The nine circuits left flat (Monza, Barcelona, Mexico City, Singapore, Las Vegas, Jeddah,
+Lusail, Silverstone, Miami) and four of the 2026 ones (Melbourne, Shanghai, Montréal, Yas Marina) got
+their heights with the same pipeline: the pole lap's z laid on the land, EU-DEM 25 m in Europe, SRTM
+30 m elsewhere. All in real metres; places are game metres from the start line; grades over 50 m.
+
+| Circuit           | Land   | Ours    | Published   | Steepest climb   | Steepest descent |
+| ----------------- | ------ | ------- | ----------- | ---------------- | ---------------- |
+| Monza             | EU-DEM | 12.4 m  | 12.8 m      | +1.9% at 3246 m  | -2.8% at 2994 m  |
+| Barcelona         | EU-DEM | 29.9 m  | nearly 30 m | +7.1% at 2422 m  | -6.6% at 1994 m  |
+| Monaco            | EU-DEM | 41.5 m  | 41.8 m      | +8.6% at 392 m   | -8.3% at 1420 m  |
+| Mexico City       | SRTM   | 2.7 m   | –           | +0.9% at 3854 m  | -1.3% at 3474 m  |
+| Singapore         | SRTM   | 5.3 m   | –           | +3.5% at 2886 m  | -2.6% at 3242 m  |
+| Las Vegas         | SRTM   | 16.1 m  | –           | +1.6% at 2340 m  | -3.1% at 5610 m  |
+| São Paulo         | SRTM   | 43.0 m  | 43 m        | +10.8% at 3249 m | -13.2% at 364 m  |
+| Baku              | SRTM   | 26.7 m  | 26.8 m      | +10.3% at 2676 m | -9.7% at 3698 m  |
+| Jeddah            | SRTM   | 2.3 m   | –           | +2.2% at 1190 m  | -1.9% at 1062 m  |
+| Lusail            | SRTM   | 4.2 m   | ~5 m        | +1.1% at 1646 m  | -1.4% at 4547 m  |
+| Spa-Francorchamps | EU-DEM | 102.3 m | 102.2 m     | +16.3% at 1008 m | -9.7% at 2986 m  |
+| Silverstone       | EU-DEM | 11.3 m  | –           | +2.3% at 4296 m  | -4.1% at 4582 m  |
+| Miami             | SRTM   | 3.8 m   | –           | +5.3% at 3212 m  | -3.3% at 3380 m  |
+| Melbourne         | SRTM   | 2.4 m   | 2.6 m       | +1.1% at 1026 m  | -0.8% at 3539 m  |
+| Shanghai          | SRTM   | 7.1 m   | 7.4 m       | +3.5% at 514 m   | -6.7% at 784 m   |
+| Suzuka            | SRTM   | 40.2 m  | 40.4 m      | +8.0% at 1580 m  | -8.7% at 3708 m  |
+| Sakhir            | SRTM   | 16.5 m  | –           | +3.7% at 3628 m  | -6.0% at 2032 m  |
+| Sepang            | SRTM   | 21.6 m  | 22 m        | +5.6% at 3012 m  | -6.1% at 832 m   |
+| Montréal          | SRTM   | 5.2 m   | 5.2 m       | +3.9% at 378 m   | -4.2% at 740 m   |
+| Spielberg         | EU-DEM | 63.4 m  | 63.5 m      | +15.5% at 1100 m | -10.4% at 2374 m |
+| Hungaroring       | EU-DEM | 34.8 m  | –           | +6.6% at 1524 m  | -8.1% at 1096 m  |
+| Zandvoort         | EU-DEM | 8.9 m   | –           | +7.8% at 770 m   | -6.4% at 952 m   |
+| Madrid            | EU-DEM | 24.5 m  | –           | +8.4% at 1716 m  | -5.8% at 1880 m  |
+| Austin            | SRTM   | 30.1 m  | 30.9 m      | +14.8% at 500 m  | -12.9% at 646 m  |
+| Yas Marina        | SRTM   | 11.0 m  | 10.7 m      | +5.0% at 604 m   | -4.1% at 904 m   |
+
+**Published**: Formula 1's own list of the circuits' elevation changes (2016,
+[formula1.com](https://www.formula1.com/en/latest/article/highs-and-lows-which-f1-track-has-the-most-elevation-changes-.7I9JEcBw3R2AqXbnJ6hyvc)),
+"nearly 30 m" for Barcelona and ~5 m for Lusail from [flowracers.com](https://flowracers.com/blog/are-f1-tracks-flat/).
+– : no figure found to check ours against (Mexico City, Singapore, Las Vegas, Jeddah, Silverstone, Miami,
+Sakhir, Hungaroring, Zandvoort, Madrid).
+
+- **By the sea** (Singapore, Jeddah, Yas Marina) the lowest point stands 2–2.5 m over the water
+  (`lowestHeight`), clear of SRTM's metre of noise on the quays.
+- **High up** (Mexico City, Las Vegas) heights are measured from the plain's own (`datum`), so what
+  is drawn at 0 (the far mountains) stands on it.
+- **Lap times** do not change: the Hard bot stays within 0.4% of the poles with the scales as they
+  were ([circuits.md](circuits.md#as-the-real-ones-24p)).
+- **Banking**: Zandvoort's two banked corners are tilted ([track.md](track.md#banking)); Madrid's and
+  Jeddah's are still level across.
+- Suzuka's bridge is set by hand (`crossing.rise`, 6.2 m): [track.md](track.md#crossings).
+- The **pit lanes** lie level with the road beside them: [pitlane.md](pitlane.md#level-with-the-road-2-4m).
+- Online: protocol v20, the same circuits with other heights (v21: Zandvoort's banking, the new Monza; v22: the twelve new circuits' corners and run-offs; v23: the first thirteen's).

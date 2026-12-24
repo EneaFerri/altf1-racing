@@ -670,7 +670,7 @@ describe('GrandPrix — driving penalties (players only, in the race)', () => {
 
   it('counts each time all four wheels leave the track: 3 free, then 5 s each', () => {
     const { gp, room } = race();
-    const off = halfWidth + 10;
+    const off = -(halfWidth + 10); // to the left: the pit lane is on the right
     for (let i = 0; i < 5; i++) {
       drive(gp, room, off);
       drive(gp, room, off); // still out: the same time

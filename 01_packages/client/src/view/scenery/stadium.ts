@@ -19,8 +19,11 @@ export const BOWL_REACH = { back: ROWS * ROW_DEPTH + 0.6, roof: 0 } as const;
 /** Bowl stands are drawn in pieces this long at most (m). */
 export const BOWL_PIECE = 15;
 
-/** The bowl: one stand on every piece, its rows merged into one mesh. */
-export function createStadium(pieces: readonly Footprint[]): THREE.Group {
+/** The bowl: one stand on every piece, `level` m up, its rows merged into one mesh. */
+export function createStadium(
+  pieces: readonly Footprint[],
+  level: (piece: Footprint) => number,
+): THREE.Group {
   const group = new THREE.Group();
   const top = ROWS * ROW_RISE + PARAPET;
   for (const piece of pieces) {
@@ -43,7 +46,7 @@ export function createStadium(pieces: readonly Footprint[]): THREE.Group {
     back.position.set(0, top / 2, -BOWL_REACH.back + 0.3);
     const stand = new THREE.Group();
     stand.add(new THREE.Mesh(rows, new THREE.MeshLambertMaterial({ map: crowd })), back);
-    stand.position.set(piece.front.x, 0, piece.front.z);
+    stand.position.set(piece.front.x, level(piece), piece.front.z);
     face(stand, piece.towardsTrack);
     group.add(stand);
   }

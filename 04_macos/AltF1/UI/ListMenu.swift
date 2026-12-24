@@ -14,7 +14,9 @@ struct ListMenuItem<Value: Hashable>: Identifiable {
 /// Every list menu of the app (mode, track, …), as on the web (`view/menu/ListMenu.ts`): pick a
 /// row with the mouse, or W/S (↑/↓) + Enter; Esc goes back where there is a `back`. Liquid Glass
 /// rows over the backdrop; the selected one tinted in the game's red. More than `visibleRows` rows
-/// scroll inside a window of a standard size, following the selection.
+/// scroll inside a window of a standard size, following the selection. On iOS (I.1) a row is
+/// tapped, a Back button stands in the title, and in a short window (an iPhone in landscape) the
+/// card is smaller.
 struct ListMenu<Value: Hashable>: View {
     let label: String
     let items: [ListMenuItem<Value>]
@@ -30,22 +32,29 @@ struct ListMenu<Value: Hashable>: View {
     /// One row's height, measured: it sizes the scrolling list's window.
     @State private var rowHeight: CGFloat = 49
     @Namespace private var glass
+    #if os(iOS)
+        @Environment(\.verticalSizeClass) private var verticalSize
+        /// A short window: an iPhone in landscape.
+        private var compact: Bool { verticalSize == .compact }
+    #else
+        private var compact: Bool { false }
+    #endif
 
     /// A longer list scrolls inside a window of this many rows (and half the next one, to show
     /// there is more): the card keeps a standard size however many circuits there are.
-    private static var visibleRows: Int { 6 }
+    private var visibleRows: Int { compact ? 4 : 6 }
     private static var spacing: CGFloat { 10 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            MenuHeader(label: label)
+        VStack(alignment: .leading, spacing: compact ? 12 : 18) {
+            MenuHeader(label: label, back: back)
 
             if let content { content }
 
-            if items.count > Self.visibleRows {
+            if items.count > visibleRows {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) { rows }
-                        .frame(height: CGFloat(Self.visibleRows) * (rowHeight + Self.spacing) + rowHeight / 2)
+                        .frame(height: CGFloat(visibleRows) * (rowHeight + Self.spacing) + rowHeight / 2)
                         .scrollEdgeEffectStyle(.soft, for: .vertical)
                         .onChange(of: current) { _, index in
                             guard let index else { return }
@@ -56,13 +65,15 @@ struct ListMenu<Value: Hashable>: View {
                 rows
             }
 
-            Text(hint)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+            }
         }
         .frame(width: 440)
-        .padding(28)
+        .padding(compact ? 18 : 28)
         .glassEffect(.regular, in: .rect(cornerRadius: 32))
         .onKeyDown(handleKey)
         .onChange(of: current, initial: true) {
@@ -100,7 +111,9 @@ struct ListMenu<Value: Hashable>: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        // A short window: a little tighter, still a 44 pt row to tap.
+        .padding(.vertical, compact ? 12 : 14)
+        .frame(minHeight: 44)
         .contentShape(.rect)
         .glassEffect(
             selected ? .regular.tint(.altF1Red.opacity(0.55)).interactive() : .regular.interactive(),
@@ -142,19 +155,42 @@ struct ListMenu<Value: Hashable>: View {
     }
 }
 
-/// A menu card's title: the game's name over the screen's label.
+/// A menu card's title: the game's name over the screen's label; on iOS a Back button beside it
+/// where the menu has a way back (the Mac's Esc).
 struct MenuHeader: View {
     let label: String
+    var back: (() -> Void)?
+
+    #if os(iOS)
+        @Environment(\.verticalSizeClass) private var verticalSize
+        private var compact: Bool { verticalSize == .compact }
+    #else
+        private var compact: Bool { false }
+    #endif
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("AltF1 Racing")
-                .font(.system(size: 40, weight: .heavy, design: .default).italic())
-                .foregroundStyle(.primary)
-            Text(label)
-                .font(.system(size: 12, weight: .bold).smallCaps())
-                .tracking(1.6)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: 14) {
+            #if os(iOS)
+                if let back {
+                    Button(action: back) {
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 17, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Back")
+                }
+            #endif
+            VStack(alignment: .leading, spacing: 4) {
+                Text("AltF1 Racing")
+                    .font(.system(size: compact ? 28 : 40, weight: .heavy, design: .default).italic())
+                    .foregroundStyle(.primary)
+                Text(label)
+                    .font(.system(size: 12, weight: .bold).smallCaps())
+                    .tracking(1.6)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.horizontal, 6)
     }

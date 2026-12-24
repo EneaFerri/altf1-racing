@@ -17,9 +17,18 @@ nonisolated struct MeshBuilder: Sendable {
         normals na: SIMD3<Float>, _ nb: SIMD3<Float>,
         uv ua0: SIMD2<Float>, _ ua1: SIMD2<Float>, _ ub0: SIMD2<Float>, _ ub1: SIMD2<Float>
     ) {
+        quad(a0, a1, b0, b1, normals: na, na, nb, nb, uv: ua0, ua1, ub0, ub1)
+    }
+
+    /// The same with a normal of its own at each corner, in the points' order.
+    mutating func quad(
+        _ a0: SIMD3<Float>, _ a1: SIMD3<Float>, _ b0: SIMD3<Float>, _ b1: SIMD3<Float>,
+        normals na: SIMD3<Float>, _ na1: SIMD3<Float>, _ nb: SIMD3<Float>, _ nb1: SIMD3<Float>,
+        uv ua0: SIMD2<Float>, _ ua1: SIMD2<Float>, _ ub0: SIMD2<Float>, _ ub1: SIMD2<Float>
+    ) {
         let base = UInt32(positions.count)
         positions += [a0, a1, b0, b1]
-        normals += [na, na, nb, nb]
+        normals += [na, na1, nb, nb1]
         uvs += [ua0, ua1, ub0, ub1]
         // Wound counter-clockwise round the given normal: RealityKit's front face, lit as given.
         if simd_dot(simd_cross(b0 - a0, a1 - a0), na) >= 0 {
@@ -29,17 +38,57 @@ nonisolated struct MeshBuilder: Sendable {
         }
     }
 
+    /// The mesh; `tangents`: each point's own (a surface lit by a relief of its own needs them).
     @MainActor
-    func entity(_ material: some RealityKit.Material, name: String) throws -> ModelEntity? {
+    func mesh(name: String, tangents: ((SIMD3<Float>) -> SIMD3<Float>)? = nil) throws -> MeshResource? {
         guard !isEmpty else { return nil }
         var descriptor = MeshDescriptor(name: name)
+        if let tangents {
+            let along = positions.map(tangents)
+            descriptor.tangents = MeshBuffer(along)
+            descriptor.bitangents = MeshBuffer(zip(normals, along).map { simd_cross($0, $1) })
+        }
         descriptor.positions = MeshBuffer(positions)
         descriptor.normals = MeshBuffer(normals)
         descriptor.textureCoordinates = MeshBuffer(uvs)
         descriptor.primitives = .triangles(indices)
-        let entity = ModelEntity(mesh: try MeshResource.generate(from: [descriptor]), materials: [material])
+        return try MeshResource.generate(from: [descriptor])
+    }
+
+    @MainActor
+    func entity(_ material: some RealityKit.Material, name: String) throws -> ModelEntity? {
+        guard let mesh = try mesh(name: name) else { return nil }
+        let entity = ModelEntity(mesh: mesh, materials: [material])
         entity.name = name
         return entity
+    }
+
+    /// The same triangles in square tiles of the ground, `side` m wide: only those in view are drawn.
+    func tiles(side: Float) -> [MeshBuilder] {
+        var cells: [SIMD2<Int32>: [Int]] = [:]
+        for t in stride(from: 0, to: indices.count, by: 3) {
+            let p = positions[Int(indices[t])]
+            cells[SIMD2(Int32((p.x / side).rounded(.down)), Int32((p.z / side).rounded(.down))), default: []].append(t)
+        }
+        var moved = [UInt32](repeating: .max, count: positions.count)
+        return cells.values.map { triangles in
+            var tile = MeshBuilder()
+            var used: [Int] = []
+            for t in triangles {
+                for i in indices[t..<(t + 3)].map(Int.init) {
+                    if moved[i] == .max {
+                        moved[i] = UInt32(tile.positions.count)
+                        used.append(i)
+                        tile.positions.append(positions[i])
+                        tile.normals.append(normals[i])
+                        tile.uvs.append(uvs[i])
+                    }
+                    tile.indices.append(moved[i])
+                }
+            }
+            for i in used { moved[i] = .max }
+            return tile
+        }
     }
 }
 
@@ -51,55 +100,49 @@ enum TrackMesh {
     private static let yGravel: Float = 0.01
     private static let yAsphalt: Float = 0.02
     private static let yEdgeLine: Float = 0.025
-    private static let yKerb: Float = 0.03
     private static let yPaint: Float = 0.035
-    private static let yHighKerb: Float = 0.12
 
     /// Metres per texture repeat.
     private static let asphaltTile: Float = 8
     private static let grassTile: Float = 10
     private static let gravelTile: Float = 5
-    private static let kerbBlock: Float = 1.5
-    private static let wallTile: Float = 3
-    /// A painted run-off's repeat along the track (m).
-    private static let paintRepeat: Float = 20
+    /// A real run-off's last band runs this far under the wall (m).
+    private static let underWall = 0.3
     /// Painted white line just inside each asphalt edge (m).
     private static let edgeLineWidth: Float = 0.4
-    private static let wallHeight: Float = 1.1
-    /// A street circuit's wall (`WallStyle.streetWall`): its blocks' height and depth, one texture
-    /// repeat (four 3 m blocks), the debris fence's top and its lean towards the track, its posts.
-    private static let streetWallHeight: Float = 1.15
-    private static let streetWallDepth: Float = 0.6
-    private static let streetWallRepeat: Float = 12
-    private static let debrisFenceTop: Float = 4.2
-    private static let debrisFenceLean = SIMD2<Float>(0.6, 0.5)
-    private static let postSpacing: Float = 3
 
-    /// `wallStyles`: how each wall
-    /// is drawn (a circuit with its scenery); nil: tyres beside gravel, guard rails elsewhere.
-    /// `groundPlane`: the plain grass to the horizon (false where the scenery brings the land).
-    /// Kerbs painted in a circuit's own colours along a stretch (main-loop progress, m): `blocks`
-    /// colour blocks of `kerbBlock` m each per repeat of `material`.
+    /// A run-off painted in the circuit's colours: once across it, repeating every `repeat` m.
+    struct RunoffPaint {
+        let material: any RealityKit.Material
+        /// Only within this many metres along the lap of a kerb; nil: all round.
+        let atKerbs: Double?
+        /// Its texture spans this much from the road's edge (m)…
+        let across: Double
+        /// …and goes on repeating out to the barrier (Miami's), or ends there.
+        let toBarrier: Bool
+        let `repeat`: Float
+    }
+
+    /// The kerbs along a stretch (main-loop progress, m): `blocks` colour blocks of `block` m each per
+    /// repeat of `material`.
     struct KerbPaint {
         let from: Double
         let to: Double
         let blocks: Int
-        let material: PhysicallyBasedMaterial
+        let block: Float
+        let material: any RealityKit.Material
     }
 
-    static func build(
-        _ track: Track, _ m: RaceMaterials, wallStyles: [WallStyle]? = nil, groundPlane: Bool = true,
-        runoff runoffMaterial: (any RealityKit.Material)? = nil, runoffPaint: (any RealityKit.Material)? = nil,
-        runoffPaintAtKerbs: Double? = nil, runoffPaintAcross: Double? = nil, kerbs paints: [KerbPaint] = [],
-        flatLand: Bool = false
-    ) throws -> Entity {
+    /// The track as `scenery` dresses it: the road, its kerbs, run-off and barriers, everything painted
+    /// on it.
+    static func build(_ track: Track, _ scenery: CircuitSceneryResult) throws -> Entity {
+        let m = scenery.materials
+        let paint = scenery.paint
         let root = Entity()
         root.name = "track"
         var asphalt = MeshBuilder()
         var lines = MeshBuilder()
-        var lowKerbs = MeshBuilder()
-        var highKerbs = MeshBuilder()
-        var paintedKerbs = paints.map { _ in MeshBuilder() }
+        var kerbs = scenery.kerbs.map { _ in MeshBuilder() }
         var gravel = MeshBuilder()
         var runoff = MeshBuilder()
         var paintedRunoff = MeshBuilder()
@@ -107,74 +150,34 @@ enum TrackMesh {
         ribbon(track, &asphalt, y: yAsphalt, tile: asphaltTile, across: asphaltTile) { s in (-s.halfWidth, s.halfWidth) }
         for side in [TrackSide.left, .right] {
             let k: Double = side == .right ? 1 : -1
-            let info = track.sides[side]
             ribbon(track, &lines, y: yEdgeLine, tile: 1) { s in
                 (k * (s.halfWidth - Double(edgeLineWidth)), k * s.halfWidth)
             }
-            ribbonAt(track, &gravel, y: yGravel, tile: gravelTile, across: gravelTile, include: { info.runoff[$0] == .gravel }) { s, i in
-                (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) - 0.3))
+            for (i, kerb) in scenery.kerbs.enumerated() { raisedKerb(track, side, &kerbs[i], kerb) }
+            if let bands = track.sides[side].bands {
+                realRunoff(track, side, bands, paint, &asphalt, &gravel, &runoff, &paintedRunoff)
             }
-            // A run-off area: paved (`runoffAreas`).
-            ribbonAt(track, &asphalt, y: yGravel, tile: asphaltTile, across: asphaltTile, include: { info.runoff[$0] == .asphalt }) { s, i in
-                (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) - 0.3))
-            }
-            if track.elevated {
-                // Elevated tracks get their own grass beside the road (the land comes with the scenery).
-                ribbonAt(track, &runoff, y: yRunoff, tile: grassTile, across: grassTile) { s, i in
-                    (k * s.halfWidth, k * (s.halfWidth + runoffAt(track, side, i) + 0.3))
-                }
-            }
-            if runoffPaint != nil && (!track.elevated || runoffPaintAtKerbs != nil || flatLand) {
-                // A painted run-off: its texture once across, from the road to the barrier (or only
-                // `runoffPaintAcross` m: Silverstone's strip by the kerb); all round (Lusail's) or by
-                // the kerbs only (Spa's), over the grass there.
-                let byKerb = paintedByKerbs(track, side, runoffPaintAtKerbs)
-                ribbonAt(track, &paintedRunoff, y: track.elevated ? yRunoff + 0.002 : yRunoff, tile: paintRepeat, include: byKerb) { s, i in
-                    let reach = runoffAt(track, side, i) + 0.3
-                    return (k * s.halfWidth, k * (s.halfWidth + min(runoffPaintAcross ?? reach, reach)))
-                }
-            }
-            let band: (TrackSample) -> (Double, Double) = { s in
-                (k * (s.halfWidth - track.kerbInset), k * (s.halfWidth + track.kerbOutset))
-            }
-            // Low kerbs: red and white, but where the circuit paints its own.
-            func painted(_ i: Int) -> Bool {
-                let d = track.samples[i].distance
-                return paints.contains { d >= $0.from && d <= $0.to }
-            }
-            ribbon(track, &lowKerbs, y: yKerb, tile: kerbBlock * 2, include: { info.kerb[$0] == .low && !painted($0) }, band)
-            for (p, paint) in paints.enumerated() {
-                ribbon(
-                    track, &paintedKerbs[p], y: yKerb, tile: kerbBlock * Float(paint.blocks),
-                    include: { i in
-                        let d = track.samples[i].distance
-                        return info.kerb[i] == .low && d >= paint.from && d <= paint.to
-                    }, band)
-            }
-            ribbon(track, &highKerbs, y: yHighKerb, tile: 2, include: { info.kerb[$0] == .high }, band)
         }
-        // An elevated circuit's run-off: its own ground where it has scenery (Monaco's paving), else grass.
-        let parts: [(MeshBuilder, any RealityKit.Material, String)] = [
-            (asphalt, m.asphalt, "asphalt"), (lines, m.line, "lines"), (lowKerbs, m.lowKerb, "kerbs"),
-            (highKerbs, m.highKerb, "highKerbs"), (gravel, m.gravel, "gravel"), (runoff, runoffMaterial ?? m.grass, "runoff"),
+        var ground: [Entity?] = [
+            try asphalt.entity(m.asphalt, name: "asphalt"), try lines.entity(m.line, name: "lines"),
+            try gravel.entity(m.gravel, name: "gravel"), try runoff.entity(scenery.runoff, name: "runoff"),
+            try shoulders(track).entity(m.verge, name: "verge"),
         ]
-        if let runoffPaint, let entity = try paintedRunoff.entity(runoffPaint, name: "paintedRunoff") { root.addChild(entity) }
-        for (builder, material, name) in parts {
-            if let entity = try builder.entity(material, name: name) { root.addChild(entity) }
-        }
-        for (builder, paint) in zip(paintedKerbs, paints) {
-            if let entity = try builder.entity(paint.material, name: "paintedKerbs") { root.addChild(entity) }
-        }
+        if let paint { ground.append(try paintedRunoff.entity(paint.material, name: "paintedRunoff")) }
+        for (builder, kerb) in zip(kerbs, scenery.kerbs) { ground.append(try builder.entity(kerb.material, name: "kerbs")) }
         for (route, road) in track.routes.enumerated() {
-            for entity in try routeRoad(track, road, route, m) { root.addChild(entity) }
+            ground += try routeRoad(track, road, route, m)
         }
         if let lane = track.routes.first(where: \.pit) {
-            for entity in try pitMarkings(track, lane, m) { root.addChild(entity) }
+            ground += try pitMarkings(track, lane, m)
         }
-        for entity in try walls(track, m, wallStyles) { root.addChild(entity) }
-        if let start = try startLine(track, m) { root.addChild(start) }
-        if let grid = try gridBoxes(track, m) { root.addChild(grid) }
-        if groundPlane { root.addChild(try ground(track, m, runoffMaterial, flatLand: flatLand)) }
+        ground += [try startLine(track, m), try gridBoxes(track, m)]
+        for part in ground.compactMap({ $0 }) {
+            // Flat ground shades nothing but itself, in bands: with a shadow this close to what casts it.
+            part.components.set(DynamicLightShadowComponent(castsShadow: false))
+            root.addChild(part)
+        }
+        for entity in try barriers(track, m, scenery.wallStyles) { root.addChild(entity) }
         return root
     }
 
@@ -184,24 +187,70 @@ enum TrackMesh {
         _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil,
         include: (Int) -> Bool = { _ in true }, _ band: (TrackSample) -> (Double, Double)
     ) {
-        ribbonAt(track, &builder, y: y, tile: tile, across: across, include: include) { s, _ in band(s) }
+        ribbonAt(track, &builder, y: y, tile: tile, across: across, include: include) { s, _, _ in band(s) }
     }
 
-    /// `ribbon` with a band that may vary per sample (its index too: a run-off area).
+    /// Painted stretches closer than this are one (samples).
+    nonisolated private static let paintGap = 8
+
     /// Whether the run-off at sample `i` of `side` is painted: everywhere without `reach`, else
     /// within `reach` m along the lap of one of that side's kerbs (the web's `paintedByKerbs`).
-    private static func paintedByKerbs(_ track: Track, _ side: TrackSide, _ reach: Double?) -> (Int) -> Bool {
+    nonisolated static func paintedByKerbs(_ track: Track, _ side: TrackSide, _ reach: Double?) -> (Int) -> Bool {
         guard let reach else { return { _ in true } }
         let kerb = track.sides[side].kerb
         let n = kerb.count
         let span = Int((reach / track.length * Double(n)).rounded())
-        let painted = (0..<n).map { i in (-span...span).contains { d in kerb[((i + d) % n + n) % n] != .none } }
-        return { painted[$0] }
+        // Two painted stretches a car's length or two apart are one: painted from both sides.
+        let near = span + paintGap
+        let last = (0..<n).map { i in (0...near).first { d in kerb[(i - d + n) % n] != .none } }
+        let next = (0..<n).map { i in (0...near).first { d in kerb[(i + d) % n] != .none } }
+        return { i in
+            let (behind, ahead) = (last[i] ?? .max / 2, next[i] ?? .max / 2)
+            return min(behind, ahead) <= span || behind + ahead <= 2 * span + paintGap
+        }
     }
 
+    /// A banked road's strips across: its tilt grows across it (Zandvoort's).
+    private static let bankedColumns = 10
+
+    /// The real run-off on `side` (`TrackSideInfo.bands`): grass, gravel and asphalt just where the
+    /// physics has them, and the circuit's paint by the kerbs only where the run-off is paved.
+    private static func realRunoff(
+        _ track: Track, _ side: TrackSide, _ bands: [[RunoffBand]], _ paint: RunoffPaint?, _ asphalt: inout MeshBuilder,
+        _ gravel: inout MeshBuilder, _ grass: inout MeshBuilder, _ painted: inout MeshBuilder
+    ) {
+        let k: Double = side == .right ? 1 : -1
+        let byKerb = paintedByKerbs(track, side, paint?.atKerbs)
+        func isPainted(_ i: Int) -> Bool { paint != nil && byKerb(i) && bands[i][0].kind == .asphalt }
+        func paintReach(_ to: Double) -> Double { paint.map { $0.toBarrier ? to : min($0.across, to) } ?? 0 }
+        for band in 0..<(bands.map(\.count).max() ?? 0) {
+            func strip(_ kind: RunoffKind, _ builder: inout MeshBuilder, y: Float, tile: Float) {
+                ribbonAt(
+                    track, &builder, y: y, tile: tile, across: tile,
+                    include: { band < bands[$0].count && bands[$0][band].kind == kind }
+                ) { s, i, segment in
+                    let (from, to) = runoffBandSpan(track, side, segment, band: band, at: i)
+                    let beyond = band == bands[segment].count - 1 ? underWall : 0
+                    let start = band == 0 && isPainted(segment) ? paintReach(to) : from
+                    return (k * (s.halfWidth + start), k * (s.halfWidth + to + beyond))
+                }
+            }
+            strip(.asphalt, &asphalt, y: yGravel, tile: asphaltTile)
+            strip(.gravel, &gravel, y: yGravel, tile: gravelTile)
+            strip(.grass, &grass, y: yRunoff, tile: grassTile)
+        }
+        guard let paint else { return }
+        ribbonAt(track, &painted, y: yGravel, tile: paint.repeat, across: Float(paint.across), fromEdge: true, include: isPainted) { s, i, segment in
+            let to = runoffBandSpan(track, side, segment, band: 0, at: i).to
+            return (k * s.halfWidth, k * (s.halfWidth + paintReach(to)))
+        }
+    }
+
+    /// `ribbon` with a band that may vary per sample (its index too, and the segment's first one's: a
+    /// run-off); `across` counts from the road's edge with `fromEdge`.
     private static func ribbonAt(
-        _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil,
-        include: (Int) -> Bool = { _ in true }, _ band: (TrackSample, Int) -> (Double, Double)
+        _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil, fromEdge: Bool = false,
+        include: (Int) -> Bool = { _ in true }, _ band: (TrackSample, Int, _ segment: Int) -> (Double, Double)
     ) {
         let samples = track.samples
         let n = samples.count
@@ -210,16 +259,26 @@ enum TrackMesh {
             let b = samples[(i + 1) % n]
             let vA = Float(a.distance) / tile
             let vB = Float(i + 1 == n ? track.length : b.distance) / tile
-            let (a0, a1) = band(a, i)
-            let (b0, b1) = band(b, (i + 1) % n)
+            let (a0, a1) = band(a, i, i)
+            let (b0, b1) = band(b, (i + 1) % n, i)
             func corner(_ s: TrackSample, _ offset: Double) -> SIMD3<Float> {
-                SIMD3(Float(s.position.x + s.normal.x * offset), y + Float(s.height), Float(s.position.z + s.normal.z * offset))
+                SIMD3(
+                    Float(s.position.x + s.normal.x * offset), y + Float(surfaceHeight(s, offset)),
+                    Float(s.position.z + s.normal.z * offset))
             }
-            func u(_ offset: Double, _ edge: Float) -> Float { across.map { Float(offset) / $0 } ?? edge }
-            builder.quad(
-                corner(a, a0), corner(a, a1), corner(b, b0), corner(b, b1),
-                normals: surfaceNormal(a), surfaceNormal(b),
-                uv: SIMD2(u(a0, 0), vA), SIMD2(u(a1, 1), vA), SIMD2(u(b0, 0), vB), SIMD2(u(b1, 1), vB))
+            let columns = a.bank == 0 && b.bank == 0 ? 1 : bankedColumns
+            func u(_ s: TrackSample, _ offset: Double, _ edge: Float) -> Float {
+                across.map { Float(fromEdge ? abs(offset) - s.halfWidth : offset) / $0 } ?? edge
+            }
+            for column in 0..<columns {
+                let (e0, e1) = (Float(column) / Float(columns), Float(column + 1) / Float(columns))
+                let (p0, p1) = (a0 + (a1 - a0) * Double(e0), a0 + (a1 - a0) * Double(e1))
+                let (q0, q1) = (b0 + (b1 - b0) * Double(e0), b0 + (b1 - b0) * Double(e1))
+                builder.quad(
+                    corner(a, p0), corner(a, p1), corner(b, q0), corner(b, q1),
+                    normals: surfaceNormal(a, p0), surfaceNormal(a, p1), surfaceNormal(b, q0), surfaceNormal(b, q1),
+                    uv: SIMD2(u(a, p0, e0), vA), SIMD2(u(a, p1, e1), vA), SIMD2(u(b, q0, e0), vB), SIMD2(u(b, q1, e1), vB))
+            }
         }
     }
 
@@ -245,7 +304,8 @@ enum TrackMesh {
                 (k * (s.halfWidth - 0.3), k * s.halfWidth)
             }
         }
-        return [try asphalt.entity(m.asphalt, name: "route\(route)"), try lines.entity(m.line, name: "routeLines\(route)")]
+        let surface = road.pit ? m.laneAsphalt : m.asphalt
+        return [try asphalt.entity(surface, name: "route\(route)"), try lines.entity(m.line, name: "routeLines\(route)")]
             .compactMap { $0 }
     }
 
@@ -301,105 +361,88 @@ enum TrackMesh {
         return try yellow.entity(gold, name: "ownBox")
     }
 
-    /// The road's normal at a sample: up, tilted by its grade (across × along).
-    private static func surfaceNormal(_ s: TrackSample) -> SIMD3<Float> {
-        let across = SIMD3<Float>(Float(s.normal.x), 0, Float(s.normal.z))
+    /// The road's normal at a sample, `lateral` m right of its middle: up, tilted by its grade and its
+    /// banking (across × along).
+    private static func surfaceNormal(_ s: TrackSample, _ lateral: Double = 0) -> SIMD3<Float> {
+        let across = SIMD3<Float>(Float(s.normal.x), Float(bankSlope(s, lateral)), Float(s.normal.z))
         let along = SIMD3<Float>(Float(s.tangent.x), Float(s.grade), Float(s.tangent.z))
         return simd_normalize(simd_cross(across, along))
     }
 
-    /// The walls, each in its style: tyre stacks, guard rails (galvanised steel), a guard rail with a
-    /// tall catch fence, concrete with a fence on top, a street circuit's concrete blocks with a
-    /// debris fence on posts.
-    private static func walls(_ track: Track, _ m: RaceMaterials, _ styles: [WallStyle]?) throws -> [ModelEntity] {
-        var armco = MeshBuilder()
-        var tyres = MeshBuilder()
-        var concrete = MeshBuilder()
-        var fence = MeshBuilder()
-        var street = MeshBuilder()
-        var posts = MeshBuilder()
-        var along: Float = 0
-        for (index, wall) in track.walls.enumerated() {
-            let road = roadOf(track, wall.route)
-            let sample = road.samples[wall.sample]
-            // The right wall faces left (towards the track): its normal points against the sample's.
-            let side: TrackSide = wall.normal.dot(sample.normal) < 0 ? .right : .left
-            let gravel = road.sides[side].runoff[wall.sample] == .gravel
-            let hA = Float(sample.height)
-            let hB = Float(road.samples[(wall.sample + 1) % road.samples.count].height)
-            let length = Float(wall.a.distance(to: wall.b))
-            let normal = SIMD3<Float>(Float(wall.normal.x), 0, Float(wall.normal.z))
-            let u0 = along / wallTile
-            let u1 = (along + length) / wallTile
-            along += length
-            let a = SIMD3<Float>(Float(wall.a.x), hA, Float(wall.a.z))
-            let b = SIMD3<Float>(Float(wall.b.x), hB, Float(wall.b.z))
-            let style = styles.flatMap { index < $0.count ? $0[index] : nil } ?? (gravel ? .tyres : .armco)
-            func strip(_ builder: inout MeshBuilder, _ bottom: Float, _ top: Float, tile: Float) {
-                let lo = SIMD3<Float>(0, bottom, 0)
-                let hi = SIMD3<Float>(0, top, 0)
-                let v = (top - bottom) / tile
-                builder.quad(
-                    a + lo, a + hi, b + lo, b + hi, normals: normal, normal,
-                    uv: SIMD2(u0, v), SIMD2(u0, 0), SIMD2(u1, v), SIMD2(u1, 0))
-            }
-            switch style {
-            case .tyres: strip(&tyres, 0, wallHeight, tile: wallHeight)
-            case .armco: strip(&armco, 0, wallHeight, tile: wallHeight)
-            case .armcoFence:
-                strip(&armco, 0, 1.2, tile: 1.2)
-                strip(&fence, 1.2, 4.5, tile: 2)
-            case .concrete:
-                strip(&concrete, 0, 1.1, tile: 3)
-                strip(&fence, 1.1, 3.3, tile: 2)
-            case .streetWall:
-                addStreetWall(&street, &fence, &posts, a, b, normal, from: along - length, length: length)
+    /// The barriers (`Barriers`), each part in stretches of the lap.
+    private static func barriers(_ track: Track, _ m: RaceMaterials, _ styles: [WallStyle]) throws -> [ModelEntity] {
+        try Barriers(track, styles).meshes.flatMap { part, stretches in
+            let material: any RealityKit.Material =
+                switch part {
+                case .steel: m.steel
+                case .post: m.post
+                case .concrete: m.concrete
+                case .belt: m.belt
+                case .tyres: m.rubber
+                case .wire: m.wire
+                case .board: m.board
+                }
+            return try stretches.values.compactMap { mesh in
+                let entity = try mesh.entity(material, name: "\(part)")
+                // Nor do wires and the tyres' tops: their belt does.
+                if part == .wire || part == .tyres { entity?.components.set(DynamicLightShadowComponent(castsShadow: false)) }
+                return entity
             }
         }
-        return [
-            try armco.entity(m.armco, name: "armco"), try tyres.entity(m.tyreWall, name: "tyres"),
-            try concrete.entity(m.concrete, name: "concreteWalls"), try fence.entity(m.fence, name: "fences"),
-            try street.entity(m.streetWall, name: "streetWalls"), try posts.entity(m.fencePost, name: "fencePosts"),
-        ].compactMap { $0 }
     }
 
-    /// One segment a–b of a street circuit's wall (`from` m along its side): the concrete blocks'
-    /// face on the physics wall, their top and back (away from the track); the debris fence above,
-    /// its top leaning towards the track; a steel post every `postSpacing` m.
-    private static func addStreetWall(
-        _ street: inout MeshBuilder, _ fence: inout MeshBuilder, _ posts: inout MeshBuilder,
-        _ a: SIMD3<Float>, _ b: SIMD3<Float>, _ normal: SIMD3<Float>, from: Float, length: Float
-    ) {
-        let up = SIMD3<Float>(0, 1, 0)
-        let top = up * streetWallHeight
-        let back = -normal * streetWallDepth
-        let (u0, u1) = (from / streetWallRepeat, (from + length) / streetWallRepeat)
-        street.quad(a, a + top, b, b + top, normals: normal, normal, uv: SIMD2(u0, 1), SIMD2(u0, 0), SIMD2(u1, 1), SIMD2(u1, 0))
-        street.quad(
-            a + top, a + top + back, b + top, b + top + back, normals: up, up,
-            uv: SIMD2(u0, 0.01), SIMD2(u0, 0.04), SIMD2(u1, 0.01), SIMD2(u1, 0.04))
-        street.quad(
-            a + back, a + back + top, b + back, b + back + top, normals: -normal, -normal,
-            uv: SIMD2(u0, 1), SIMD2(u0, 0), SIMD2(u1, 1), SIMD2(u1, 0))
-        // The fence: its wires repeat every 3 m along, like its posts.
-        let (f0, f1) = (from / postSpacing, (from + length) / postSpacing)
-        let fenceTop = up * debrisFenceTop
-        let leanTop = fenceTop + up * debrisFenceLean.x + normal * debrisFenceLean.y
-        let v = (debrisFenceTop - streetWallHeight) / 2
-        fence.quad(a + top, a + fenceTop, b + top, b + fenceTop, normals: normal, normal, uv: SIMD2(f0, v), SIMD2(f0, 0), SIMD2(f1, v), SIMD2(f1, 0))
-        fence.quad(a + fenceTop, a + leanTop, b + fenceTop, b + leanTop, normals: normal, normal, uv: SIMD2(f0, 0.4), SIMD2(f0, 0), SIMD2(f1, 0.4), SIMD2(f1, 0))
-        let yaw = atan2(normal.x, normal.z)
-        let lean = atan2(debrisFenceLean.y, debrisFenceLean.x)
-        let armLength = simd_length(debrisFenceLean)
-        var at = (from / postSpacing).rounded(.up) * postSpacing
-        while at < from + length {
-            let foot = a + (b - a) * ((at - from) / length) - normal * 0.06
-            let post = debrisFenceTop - streetWallHeight
-            posts.box(placed(foot + up * (streetWallHeight + post / 2), yaw: yaw, scale: SIMD3(0.1, post, 0.1)))
-            posts.box(
-                placed(foot + fenceTop + (leanTop - fenceTop) / 2, yaw: yaw, pitch: lean, scale: SIMD3(0.08, armLength, 0.08)))
-            at += postSpacing
+    /// A kerb's section across, from the road out: how far (0…1), how high above the road (m).
+    private static let kerbSection: [SIMD2<Float>] = [SIMD2(0, 0.006), SIMD2(0.1, 0.018), SIMD2(0.55, 0.036), SIMD2(0.9, 0.046), SIMD2(1, 0)]
+
+    /// The low kerbs of `side` as they are cast: rising gently away from the road, dropping at the back.
+    private static func raisedKerb(_ track: Track, _ side: TrackSide, _ builder: inout MeshBuilder, _ paint: KerbPaint) {
+        let k: Double = side == .right ? 1 : -1
+        let tile = paint.block * Float(paint.blocks)
+        let kerb = track.sides[side].kerb
+        let n = track.samples.count
+        for i in 0..<n where kerb[i] == .low && track.samples[i].distance >= paint.from && track.samples[i].distance < paint.to {
+            let (a, b) = (track.samples[i], track.samples[(i + 1) % n])
+            // Down to the road at either end.
+            let (hA, hB): (Float, Float) = (kerb[(i + n - 1) % n] == .low ? 1 : 0.2, kerb[(i + 1) % n] == .low ? 1 : 0.2)
+            let vA = Float(a.distance) / tile
+            let vB = Float(i + 1 == n ? track.length : b.distance) / tile
+            func corner(_ s: TrackSample, _ p: SIMD2<Float>, _ h: Float) -> SIMD3<Float> {
+                let out = k * (s.halfWidth - track.kerbInset + (track.kerbInset + track.kerbOutset) * Double(p.x))
+                return SIMD3(
+                    Float(s.position.x + s.normal.x * out), yAsphalt + p.y * h + Float(surfaceHeight(s, out)),
+                    Float(s.position.z + s.normal.z * out))
+            }
+            let width = Float(track.kerbInset + track.kerbOutset)
+            for j in 1..<kerbSection.count {
+                let (p, q) = (kerbSection[j - 1], kerbSection[j])
+                let tilt = SIMD2(p.y - q.y, (q.x - p.x) * width)
+                func normal(_ s: TrackSample) -> SIMD3<Float> {
+                    let out = SIMD3(Float(s.normal.x * k), 0, Float(s.normal.z * k))
+                    return simd_normalize(out * tilt.x + surfaceNormal(s, k * s.halfWidth) * tilt.y)
+                }
+                builder.quad(
+                    corner(a, p, hA), corner(a, q, hA), corner(b, p, hB), corner(b, q, hB), normals: normal(a), normal(b),
+                    uv: SIMD2(p.x, vA), SIMD2(q.x, vA), SIMD2(p.x, vB), SIMD2(q.x, vB))
+            }
         }
+    }
+
+    /// The road's shoulders where grass or sand begins: a strip of dust and torn turf.
+    private static func shoulders(_ track: Track) -> MeshBuilder {
+        var builder = MeshBuilder()
+        for side in [TrackSide.left, .right] {
+            let k: Double = side == .right ? 1 : -1
+            let kerb = track.sides[side].kerb
+            guard let bands = track.sides[side].bands else { continue }
+            ribbonAt(
+                track, &builder, y: yGravel + 0.004, tile: asphaltTile,
+                include: { bands[$0][0].kind == .grass && kerb[$0] == .none }
+            ) { s, i, segment in
+                let grass = runoffBandSpan(track, side, segment, band: 0, at: i).to
+                return (k * s.halfWidth, k * (s.halfWidth + min(2.6, grass)))
+            }
+        }
+        return builder
     }
 
     /// Chequered strip across the track on the start line.
@@ -445,31 +488,6 @@ enum TrackMesh {
             paint(front - tick, front, half - line, half)
         }
         return try builder.entity(m.line, name: "grid")
-    }
-
-    /// Grass to the horizon round the circuit (under the road on an elevated one).
-    /// `material`: the circuit's own ground (a night race's darker grass), else grass.
-    /// `flatLand`: at 0 under an elevated track without land of its own (Miami's), not under its lowest point.
-    private static func ground(
-        _ track: Track, _ m: RaceMaterials, _ material: (any RealityKit.Material)?, flatLand: Bool = false
-    ) throws -> ModelEntity {
-        let xs = track.samples.map(\.position.x)
-        let zs = track.samples.map(\.position.z)
-        let margin = 3000.0
-        let minX = Float((xs.min() ?? 0) - margin)
-        let maxX = Float((xs.max() ?? 0) + margin)
-        let minZ = Float((zs.min() ?? 0) - margin)
-        let maxZ = Float((zs.max() ?? 0) + margin)
-        let y: Float = track.elevated && !flatLand ? Float(track.samples.map(\.height).min() ?? 0) - 1 : 0
-        var builder = MeshBuilder()
-        let up = SIMD3<Float>(0, 1, 0)
-        builder.quad(
-            SIMD3(minX, y, minZ), SIMD3(maxX, y, minZ), SIMD3(minX, y, maxZ), SIMD3(maxX, y, maxZ),
-            normals: up, up,
-            uv: SIMD2(minX, minZ) / grassTile, SIMD2(maxX, minZ) / grassTile,
-            SIMD2(minX, maxZ) / grassTile, SIMD2(maxX, maxZ) / grassTile)
-        if let material { return try builder.entity(material, name: "ground")! }
-        return try builder.entity(m.grass, name: "ground")!
     }
 
     /// The road's height under `p` (0 on a flat track, which is never located).

@@ -147,7 +147,7 @@ public final class SafetyCarDelta {
             since = sc.since
         }
         for car in state.cars where car.id != safetyCarId {
-            let main = locateOnLoop(track, car.position)
+            let main = locateOnLoop(roadOn(track, car.level), car.position)
             let inPit = pitLanePlace(track, car.position) != nil
             step(
                 car.id, progress: main.distance, index: main.index, inPit: inPit, track, plans, tick: state.tick,

@@ -385,7 +385,43 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
 - The Mac's list menus (owner, 2026-12-02: the circuit menu grew with the circuits): a standard
   size, past 6 rows the list scrolls inside it, following the selection (`ListMenu.swift`).
 
-After 2.4k: more circuits whenever the owner wants one.
+- 2.4l **The rest of the 2026 championship** (owner 2026-12-23: every missing circuit, web and Mac,
+  the carbon image of each, as realistic as possible on the Mac; the existing ones left alone):
+  Melbourne, Shanghai, Suzuka (its bridge: `crossing`), Sakhir, Sepang (the 2026 Bahrain Grand
+  Prix), Montréal, Spielberg, Hungaroring, Zandvoort, Madrid, Austin, Yas Marina. Data, layouts
+  within 1.5% of the real poles, eight with real heights, pit lanes, landmarks and paint shared by
+  web and Mac (`props`), the Mac's look (X.5k: tree mixes, pit buildings, dusk); in every mode, online
+  too ([circuits2026.md](circuits2026.md)). Awaiting the owner's review.
+
+- 2.4m **Real heights on every circuit** (owner 2026-12-23: "check all the new circuits' altitude,
+  verify and apply every height to every circuit"): the thirteen that were still flat too, checked
+  against Formula 1's own figures where there are any; the lap times stay within 0.4% of the poles;
+  pit lanes level with the road; the far mountains real ranges; every mode, web, Mac and iOS, protocol
+  v20 ([elevation.md](elevation.md#every-circuit-2-4m)). Awaiting the owner's review.
+
+- 2.4n **Zandvoort's banking and a hard Monza** (owner 2026-12-24: "add the banking where it is in
+  reality", "Monza must be far more complicated; colour the kerbs, make it far more realistic"): turns 3 and
+  13–14 tilted as the real ones (4.5–19°, 15–18°) in the model and both apps ([track.md](track.md#banking));
+  Monza at nearly its real width, every corner at the pole's speed, gravel and escape roads, tricolour kerbs,
+  the stands, podium and boards ([circuits.md](circuits.md#monza-layoutsmonzats-step-9b)). Web, server, Mac and
+  iOS, protocol v21. Awaiting the owner's review.
+
+- 2.4o **The twelve new circuits as hard as the real ones** (owner 2026-12-24: "the corners aren't taken flat
+  out in reality"; "check the real run-offs and copy them, the walls close where they are"; "Madrid's banked
+  corner"): real widths, every corner the pole lifts for made tight enough, checked by a new tool
+  (`difficulty.ts`: no lap without lifting on any of them); the real run-offs, side by side (`runoffs`);
+  La Monumental tilted 13.5°, wall and stands right outside it. Poles within 0.2%. Web, server, Mac and iOS,
+  protocol v22 ([circuits2026.md](circuits2026.md#as-hard-as-the-real-ones)). Awaiting the owner's review.
+
+- 2.4p **The first thirteen circuits as the real ones too** (owner 2026-12-24: "fix the run-offs and the walls on
+  all the old tracks too; make everything match reality"): the real widths, the real run-offs and walls side by
+  side from aerial photographs, concrete walls in Baku, Las Vegas and Singapore, every corner the pole lifts for
+  made tight enough (no lap without lifting on any of them), poles within 0.3%. The old run-off options are
+  gone. Web, server, Mac and iOS, protocol v23 ([circuits.md](circuits.md#as-the-real-ones-24p)). Awaiting the
+  owner's review.
+
+The 25 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
+Portimão, back in 2027 (no OpenF1 laps yet).
 
 ### 2.5 — Lap records
 
@@ -691,7 +727,7 @@ online on the same Node server. One step at a time, each awaiting the owner's re
 - C.1 (awaiting the owner's review) **A more realistic car, damage on it** — lofted wings and
   tyres, diffuser, brake ducts, floor edges; the web's damage look (drooping or missing front wing
   halves, tilted or missing rear wing, flat tyres) and debris: broken parts and carbon shards flying
-  off, bouncing and sliding on the road ([macos.md](macos.md#the-car-x3-the-owners-photos)).
+  off, bouncing and sliding on the road ([macos.md](macos.md#car)).
 - X.5 Scenery, one circuit per sub-step ([macos.md](macos.md#scenery-x5)):
   - X.5a (awaiting the owner's review) **Monaco** — the town on the real land, Casino, chapel, Port
     Hercule and its yachts, the pool, the tunnel, hills, catch fences.
@@ -711,6 +747,7 @@ online on the same Node server. One step at a time, each awaiting the owner's re
     track behind them turned to face it.
   - Shadows (owner 2026-11-29, every circuit): real everywhere in view (camera-fitted cascades out
     to 300 m) instead of a patch following the car; the owner finds them right.
+  - X.5k (awaiting the owner's review) **The 2026 season's other twelve** (2.4l), all at once.
   - Next: Monza, Barcelona, Las Vegas.
 - X.6 Rain: puddles, wet look and physics, wet tyres, falling rain (N), spray.
 - X.7 Online, on the web's server (Mac and browser in the same rooms) ([macos.md](macos.md#online-x7)):
@@ -728,6 +765,27 @@ online on the same Node server. One step at a time, each awaiting the owner's re
     and could show a box where the car never stopped).
   - Next: the lap-record boards in the results, name tags over the cars, a zip of the app.
 - X.8 Polish: gamepad, settings (quality, server), Debug tuning panel, app icon, performance.
+- X.9 (owner 2026-12-23: "as realistic as possible, every small detail"; awaiting the owner's review)
+  **A lifelike look** — on every circuit the film pass (haze, grade; on High contact shade, bloom,
+  motion blur) and the car's details (panel gaps, numbers, carbon, sidewalls, live wheel display,
+  sparks, smoke, dust); on the twelve circuits of 2.4l also the road's rubber and wear, volumetric
+  clouds, 3D barriers with boards, distance boards, marshals, camera towers, grass blades and a 3D
+  crowd ([macos.md](macos.md#lifelike)). Sepang loads in 3.8 s (was 13.3 s).
+- X.10 (owner 2026-12-23: "apply the new graphics to all the other circuits, make it as realistic as
+  possible, the car too", with the photos of Ferrari's 2026 car; awaiting the owner's review) **One look
+  everywhere** — the lifelike look on the thirteen older circuits, the plain one removed; Monza's and
+  Las Vegas' scenery; the rain on the new surfaces; spray, smoke and dust redone (`Mist`); **the 2026
+  car** ([macos.md](macos.md#car)), on the Mac and iOS only (owner: not on the web).
+- X.11 (owner 2026-12-24: "it must reproduce reality faithfully: shapes, every detail, the tyres; study sizes and
+  proportions"; awaiting the owner's review) **The 2026 car to measure** — bodywork, wings, wheels and tyres
+  redrawn on the FIA's 2026 sizes and on photos of the car ([macos.md](macos.md#car)), Mac and iOS only.
+- X.12 (owner 2026-12-24: "widen the rear tyres, add the Ferrari's sponsors, the real treads of the intermediates
+  and full wets, extremely realistic damage"; awaiting the owner's review), Mac and iOS only:
+  **the Ferrari's race livery** with its marks ([macos.md](macos.md#livery)), rear tyres 430 mm wide, race rims,
+  squarer mirrors, the wets' treads traced from the owner's photos, Pirelli's sidewalls; **damage redone**
+  ([macos.md](macos.md#damage)): the bodywork bends, tears and flies off in its own pieces on the side that was
+  hit, dents and scrapes, bent wheels, sparks, dust, steam, better debris, a jolt of the camera. The rules are
+  unchanged.
 
 ## R — Race incidents (owner, 2026-11-24)
 
@@ -817,6 +875,20 @@ Off on the start screen, M in the race, the device's own volume ([audio.md](audi
 - A.2 ✅ (awaiting the owner's ear) **The Mac** — `AltF1Audio` (the port, bit-identical cues and
   samples: `audio.json`), the AVAudioEngine player (paused in the menus and while hidden), every
   mode, the Sound row on the start screen, M with a badge.
+
+## I — iOS app (owner, 2026-12-10)
+
+The macOS app on iPhone and iPad, following Apple's Human Interface Guidelines, steering with the
+gyroscope, from the same Swift code ([ios.md](ios.md)).
+
+- I.1 ✅ (awaiting the owner's test on an iPhone) **The iOS target and its controls** — the AltF1 iOS
+  target on the Mac's sources and `AltF1Core` (schemes AltF1 iOS and AltF1 iOS Play), every mode
+  (Time trial, Test, the Grand Prix, online); tilt steering (Core Motion, no calibration, three
+  sensitivities) or touch steering; the screen's halves as pedals; pause, camera, look back,
+  reset; the Grand Prix's buttons; menus with Back buttons; a condensed HUD on the iPhone; ambient
+  sound. The input split into `RaceControls` (shared) and the Mac's `Keyboard`.
+- I.2 game controllers and the iPad's keyboard · I.3 haptics · I.4 performance on real devices,
+  the app icon.
 
 ## Later
 

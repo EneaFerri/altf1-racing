@@ -78,8 +78,8 @@ woods (`landuse=forest`, `natural=wood`) and old raceways (`highway=raceway`) in
   8 m), and the lakes (`natural=water`), all ≥ 4 m beyond the walls and off the stands, pits and
   stadiums; buildings named in `domes` (Palacio de los Deportes, the velodrome) get a copper dome
   (`createDome` in `scenery/landmarks.ts`), the others `createCity`'s blocks, the lakes
-  `createSea`'s water. `north` places the look's `backdrop` by compass. **On an elevated track**
-  (São Paulo) the buildings stand on the land like Monaco's town (from the lowest ground under
+  `createSea`'s water. `north` places the look's `backdrop` by compass. **On the land**
+  the buildings stand on the land like Monaco's town (from the lowest ground under
   them, a floor above their uphill side), and each lake lies flat at its own level: the median of
   the land along its shore (`lakeLevel`), its bed 2 m under the water and the bank eased to that
   level over 30 m (`withLakes`, `scenery/ground.ts`, applied by `realCircuitTheme` to the look's
@@ -104,8 +104,8 @@ every real circuit:
 - **Props**: the stands, pit buildings, pit lane and old raceways (if any); trees dense in the real
   woods (≤ 400 per wood, 2400 in all) and sparse in the open (500), kept off all of them.
 - **Walls**: `concrete` by the stands and the pit lane (15 m past each end), `tyres` where the
-  run-off is gravel, the look's `barrier` everywhere else (`armco` by default; Jeddah's
-  `concrete`: concrete walls all round the lap, as the real one, beside the gravel too).
+  run-off is gravel (with [real run-offs](track.md#real-run-offs): where it is wider than 12 m), the look's `barrier` everywhere else (`armco` by default; `concrete` where
+  the real one has concrete walls all round: Singapore, Las Vegas, Baku, Jeddah, Miami, Madrid, Montréal).
 - **Town** layers when the layout has them (see below); the look can turn the trees in the open
   off (`parkTrees`).
 
@@ -208,9 +208,18 @@ their real buildings, the Flame Towers over 150 m, the old town's walls behind t
 
 ## Monza theme (`themes/monza.ts`)
 
-The Parco di Monza: pale blue sky, fog 450–2200 m, striped green park grass, broadleaf trees,
-red/white kerbs. Props from `themes/monzaLayout.ts` (generated): 42 real grandstands, pit lane and
-pit buildings on the inside of the main straight, the old oval with its bridges, 41 woods.
+The Parco di Monza: pale blue sky, fog 450–2200 m, striped green park grass, broadleaf trees. Props
+from `themes/monzaLayout.ts` (generated): 42 real grandstands, pit lane and pit buildings on the inside of
+the main straight, the old oval with its bridges, 41 woods. On top (owner, 2026-12-24: "colour the kerbs and
+make it far more realistic"), in both apps:
+
+- **Kerbs** in blocks of green, white and red 1.9 m long (`kerbBlock`, a new option of `CircuitProps`; 1.5 m
+  elsewhere), a strip of green concrete behind them, the road the darker asphalt laid in 2024 (`asphalt`, a
+  tint a theme may give; the Mac's `CircuitLook.asphalt`).
+- **Props** (`scenery/props/monza.ts`): the main stand full of red with its tall fence, the podium over the pit
+  lane, the start gantry, Italian flags, screens, lattice lamp masts, the green screens on the straight.
+- **Distance boards** (`scenery/brakeBoards.ts`, `brakeBoards`; the Mac draws them everywhere): 200, 150, 100
+  and 50 m before every bend the Hard bot brakes for, on its outside.
 
 ## Barcelona theme (`themes/barcelona.ts`)
 
@@ -297,8 +306,8 @@ A night race (c.2, below) in its town (c.3): ~1200 OSM buildings within 700 m wi
 heights (the financial district's towers across the bay, up to 220 m) and lit windows, Marina Bay
 and the river (dark water, cut at the bridges), 400 palms, the Singapore Flyer, Marina Bay Sands
 with its SkyPark, the Esplanade's durians; six grandstands placed by hand (Pit, Turn 1, Stamford,
-Padang, Esplanade Waterfront, Bay; on the side the city leaves free); park grass darkened, guard
-rails with catch fences, the real pit lane (on the left) and its garages (`singaporeLayout.ts`,
+Padang, Esplanade Waterfront, Bay; on the side the city leaves free); park grass darkened, concrete
+walls with catch fences, the real pit lane (on the left) and its garages (`singaporeLayout.ts`,
 generated).
 
 ## Night races (`RealCircuitLook.night`, step 2.4c.2)
@@ -327,8 +336,8 @@ A night race from the start (the night look above) in the Strip's town (d.2): 60
 within 500 m with their real heights and lit windows (the hotels' towers up to ~200 m), the
 Sphere, Paris's Eiffel Tower, the Fountains of Bellagio in their lake, the Stratosphere far to the
 north; five grandstands placed by hand (Main Grandstand on the pit straight, Koval, Sphere,
-Flamingo and East Harmon zones); dark paving as the ground (car parks and sidewalks), guard rails
-with catch fences, floodlights every 30 m, the real pit lane (on the left) and its garages
+Flamingo and East Harmon zones); dark paving as the ground (car parks and sidewalks), concrete
+walls with catch fences, floodlights every 30 m, the real pit lane (on the left) and its garages
 (`lasVegasLayout.ts`, generated).
 
 ## São Paulo theme (`themes/saoPaulo.ts`, step 2.4e)
@@ -346,7 +355,7 @@ e.3). OSM maps only that one lake within reach.
 
 A street circuit on the real land (the generated `bakuLand.ts`, SRTM, heights above the Caspian:
 [elevation.md](elevation.md#baku-24f)): a hazy Caspian sky and warm afternoon light, stone paving,
-broadleaf trees, guard rails with catch fences. The town from OSM (~1340 buildings within 600 m,
+broadleaf trees, concrete walls with catch fences. The town from OSM (~1340 buildings within 600 m,
 with their heights), the Caspian from its coastline with the boulevard's piers and palms, the small
 waters of its parks (Little Venice); four grandstands placed by hand (the main one on the sea side
 of Neftchilar Avenue, turn 1, Azadliq Square, turn 16). OSM maps the whole Caspian as a lake too,
@@ -361,7 +370,7 @@ section, from turn 8 up the climb, with battlements and round towers. Not drawn:
 
 A night race (the night look above) on the Corniche: a deep navy sky with stars, floodlights every
 30 m, the Corniche's pale paving darkened by the night, red/white kerbs; **concrete walls with
-catch fences all round the lap** (`barrier: 'concrete'`, beside the gravel too: the real circuit
+catch fences all round the lap** (`barrier: 'concrete'`: the real circuit
 has no guard rails). From OSM (`jeddahLayout.ts`, generated): its four grandstands (the main one,
 270 m, along the start straight), the real pit lane (on the left) and its garages along the
 straight, the towers along the shore within 600 m (among them the 432 m Diamond Tower, under
@@ -383,10 +392,9 @@ A day race in the Ardennes on the real land (`spaLand.ts`, EU-DEM; `groundUnderR
 Paulo's): a bright grey-blue sky, green grass, Belgium's **red and yellow kerbs**, and by the corners
 the run-off **painted in bands of red and yellow** (after the owner's photo of Eau Rouge: red by the
 kerb, yellow, red again, thin white lines between them, then the run-off's dark asphalt;
-`createSpaRunoffTexture`): `TrackTheme.runoff` with `atKerbs` (a new opt-in option: painted only
-within 25 m along the lap of a kerb, the ground's grass on the rest of the run-off; Lusail's stays
-painted all round), drawn over the elevated track's run-off grass; the physics unchanged (it drives
-as grass). **The forest**: Norway spruces (`createSpruces`: a trunk under three stacked dark cones),
+`createSpaRunoffTexture`): `TrackTheme.runoff` with `atKerbs` (painted only
+within 25 m along the lap of a kerb; Lusail's stays
+painted all round) and `across` (9 m), only where the real run-off is asphalt from the road's edge; the surface below is the real run-off's. **The forest**: Norway spruces (`createSpruces`: a trunk under three stacked dark cones),
 one tree in four a broadleaf (`createTrees`), dense in OSM's 74 woods and all round up to the
 barriers (`forest`, a new opt-in option of `RealCircuitLook`: up to 9000 trees in the woods, 1500 in
 each, instead of 2400 and 400; `parkTrees` 7000). Guard rails, OSM's grandstands, the pit lane and
@@ -412,11 +420,11 @@ kerb as the real one's (the satellite view, the start photo): a teal strip in pa
 line, a blue band, a white line at its edge (`createSilverstoneRunoffTexture`, with `atKerbs` 25 m as
 Spa's), 8 m across (`runoff.across`, a new opt-in option of `TrackTheme`: the paint only that far
 from the road's edge, its texture once across it, the lawn beyond; without it the paint spans the
-whole run-off, as Lusail's and Spa's), gravel outside the slow corners. **An open circuit** (owner,
-2026-12-01: "no walls where there are none"): 20 m run-offs, the barrier a low tyre wall far out
-(`barrier: 'tyres'`, concrete by the stands and the pits), as Lusail's; OSM's grandstands (21 beyond
-the wider run-offs), named as the real ones (Hamilton Straight, Abbey, Village, Luffield, Woodcote,
-Copse, Becketts, Chapel…); the Hamilton Straight's run-off paved up to the pit wall.
+whole run-off, as Lusail's and Spa's). **An open circuit** (owner,
+2026-12-01: "no walls where there are none"): its real run-offs, up to 34 m of grass, gravel and asphalt,
+tyres where they are wide, guard rails where they are not, concrete by the stands and the pits; OSM's
+grandstands (beyond the run-offs), named as the real ones (Hamilton Straight, Abbey, Village, Luffield, Woodcote,
+Copse, Becketts, Chapel…).
 
 **The Wing** (`createSilverstoneWing` in `scenery/landmarks.ts`), on OSM's footprint of the pit and
 paddock building: garages on the ground floor, two glass floors above, under its wing-shaped roof
@@ -425,6 +433,30 @@ from 17 m to the dark chequered media tower (32 m) at the Club end. A circuit dr
 building through `pitBuilding`, a new opt-in option of `RealCircuitLook` (the others keep
 `createPitBuilding`).
 
+## Props
+
+A circuit's own landmarks, main stands, bridges, kerb colours and painted run-offs as **plain data
+both apps draw** (2.4l: every circuit from Melbourne on, and Monza). One file per circuit in
+`view/scenery/props/<id>.ts`, a `CircuitProps`:
+
+- `finishes`: named surfaces (colour, roughness, a `pattern`: concrete, glass, windows, crowd,
+  panels, lattice, screen), `props`: solids in those finishes (`props/solids.ts`: box, prism, tube,
+  sheet) at a place, a turn and a height (the ground's unless `level`), `far` for the horizon;
+- kerbs, run-off bands (`PaintBand`), grass and spectators' colours;
+- `kit.ts` builds the common ones (stands with tiers and roofs, big wheel, flags, towers, skylines,
+  mountains, screens, boats) and places them: `inFrame`, `offRoad` (a footprint pushed clear of the
+  road), `alongWall`. Places come from the tool (`places` → `<ID>_PLACES`: an OSM footprint or a
+  point).
+
+The web merges them into one mesh per finish (`scenery/props.ts`, textures in `textures/props.ts`);
+the Swift export writes them in the circuit's JSON (`props`) for the Mac. A theme takes them with
+`withProps(id, props, look)`. Tests: no prop over the road, every finish defined (`props.test.ts`).
+
+One option came with them, off for the older circuits: `town.trees` (the town's planted trees in the look's
+own species instead of palms).
+
+The twelve looks: [circuits2026.md](circuits2026.md#look).
+
 ## Miami theme (`themes/miami.ts`, step 2.4k)
 
 A day race round the Hard Rock Stadium (owner: "as realistic as possible", after three photos): a
@@ -432,7 +464,7 @@ bright Florida sky and a strong sun, lawns, palms scattered round it (`createPal
 white kerbs, concrete walls all round (a temporary circuit in the stadium's car parks), and the
 run-off **painted turquoise** out to the wall with **palm fronds painted on it** in a deeper teal,
 as the shadows of a palm beyond the wall (`drawMiamiRunoff`: one palm every 20 m along, as the
-Mac's `paintRepeat`); gravel outside the slow corners. The campus's buildings from OSM within 350 m,
+Mac's `paintRepeat`), however wide the real run-off is there. The campus's buildings from OSM within 350 m,
 the Snake Creek canal, five grandstands placed by hand (`miamiLayout.ts`, generated).
 
 - **The Hard Rock Stadium** (`createHardRockStadium` in `scenery/landmarks.ts`), on its OSM outline
@@ -451,10 +483,10 @@ the Snake Creek canal, five grandstands placed by hand (`miamiLayout.ts`, genera
 ## Lusail theme (`themes/lusail.ts`, step 2.4h)
 
 A night race in the desert (the night look above, floodlights every 30 m), **an open circuit**
-(owner's choice): no guard rails by the track, wide run-offs (20 m) **painted as the real one's**
+(owner's choice): wide run-offs, the real ones (up to 36 m, all asphalt), **painted as the real one's**
 (after the owner's aerial photo: Qatar's maroon by the kerbs, an orange line, a band of Sadu
 diamonds in blue, green, purple, red and turquoise, each with a smaller one inside, on pale
-sand-coloured paint out to the barrier; no lettering, no sponsor): `TrackTheme.runoff`, a new option
+sand-coloured paint, then plain asphalt out to the barrier; no lettering, no sponsor): `TrackTheme.runoff`, a new option
 (`painted`: its texture once across the run-off, from the road's edge to the barrier, repeating
 every 20 m along), `createLusailRunoffTexture`, drawn as its own strip beside the road; the run-off
 still drives as grass (the physics unchanged); the desert's sand beyond (`createSandTexture`), the barrier far out a low tyre wall (`barrier: 'tyres'`; concrete by

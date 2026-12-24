@@ -16,8 +16,10 @@ export class FirstPersonCamera {
     const eye = toWorld({ x: pose.x, z: pose.z }, pose.heading, p.eyeAhead, 0);
     this.camera.position.set(eye.x, (pose.y ?? 0) + p.eyeHeight, eye.z);
     // Yaw first, then pitch: the camera looks down -Z like the car, so rotation.y = heading. The
-    // car's own pitch tilts the view too (the other way when looking back).
-    const carPitch = (pose.pitch ?? 0) * Math.cos(yawOffset);
-    this.camera.rotation.set(p.pitch + carPitch, pose.heading + yawOffset, 0, 'YXZ');
+    // car's own pitch and roll tilt the view too (the other way when looking back).
+    const facing = Math.cos(yawOffset);
+    const carPitch = (pose.pitch ?? 0) * facing;
+    const carRoll = (pose.roll ?? 0) * facing;
+    this.camera.rotation.set(p.pitch + carPitch, pose.heading + yawOffset, carRoll, 'YXZ');
   }
 }

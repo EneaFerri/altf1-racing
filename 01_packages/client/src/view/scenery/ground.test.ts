@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrack, locateOnTrack, MONACO, MONZA, SAO_PAULO } from '@altf1/shared';
+import { buildTrack, MONACO, runoffAt, SAO_PAULO, TEST_TRACK } from '@altf1/shared';
 import { SAO_PAULO_THEME } from '../themes/saoPaulo';
 import {
   elevatedGround,
@@ -18,7 +18,7 @@ import { clearance, trackBounds } from './placement';
 
 describe('trackGroundHeight', () => {
   it('is 0 everywhere around a flat track', () => {
-    const height = trackGroundHeight(buildTrack(MONZA));
+    const height = trackGroundHeight(buildTrack(TEST_TRACK));
     expect(height({ x: 0, z: 0 })).toBe(0);
     expect(height({ x: 500, z: -300 })).toBe(0);
   });
@@ -40,9 +40,13 @@ describe('trackGroundHeight', () => {
         const p = { x, z };
         if (clearance(track, p) <= 1) continue;
         const h = height(p);
-        // Next to the wall: about the road's height there.
+        // Next to the wall: about the road's height there (between two stretches, between theirs).
         if (clearance(track, p) < 4) {
-          expect(Math.abs(h + GROUND_DROP - locateOnTrack(track, p).height)).toBeLessThan(2);
+          const roads = track.samples
+            .filter((s) => Math.hypot(s.position.x - x, s.position.z - z) < 50)
+            .map((s) => s.height);
+          expect(h + GROUND_DROP).toBeGreaterThan(Math.min(...roads) - 2);
+          expect(h + GROUND_DROP).toBeLessThan(Math.max(...roads) + 2);
         }
         // Continuous, never a step: one metre further it moves less than a metre (Monaco is
         // steep: up to ~38° between the Casino and the stretches below it).
@@ -59,9 +63,9 @@ describe('settleUnderRoad', () => {
     const track = buildTrack(MONACO);
     const grid = groundGrid(trackBounds(track, 400), 8, trackGroundHeight(track));
     expect(settleUnderRoad(grid, track)).toBeGreaterThan(0);
-    for (const s of track.samples) {
-      const reach = s.halfWidth + track.runoffWidth;
-      for (let o = -reach; o <= reach; o += 0.7) {
+    for (const [i, s] of track.samples.entries()) {
+      const [left, right] = (['left', 'right'] as const).map((side) => runoffAt(track, side, i));
+      for (let o = -s.halfWidth - left!; o <= s.halfWidth + right!; o += 0.7) {
         const h = gridHeightAt(grid, s.position.x + s.normal.x * o, s.position.z + s.normal.z * o)!;
         expect(h).toBeLessThan(s.height);
       }

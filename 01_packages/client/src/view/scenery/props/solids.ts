@@ -1,0 +1,195 @@
+import type { Track, Vec2 } from '@altf1/shared';
+
+/**
+ * A circuit's own props (landmarks, main stands, bridges…) as plain data: a few kinds of solids in
+ * metres, each with a finish of the circuit's palette. Pure: written once per circuit
+ * (`props/<id>.ts`), drawn by the web (`../props.ts`) and, exported to JSON by
+ * `01_tools/swiftExport`, by the Mac with PBR materials (`PropsGeometry.swift`).
+ * See 01_docs/themes.md#props.
+ */
+
+/** A point in a prop's frame (m): x to its right seen from behind, y up, z the way it faces. */
+export type P3 = readonly [x: number, y: number, z: number];
+
+/** What a surface is made of. Colours are `#rrggbb`. */
+export interface Finish {
+  /**
+   * `glass`: a curtain wall; `windows`: a facade (`accent`: its frames); `crowd`: spectators on
+   * seats of `color`, on a sheet stepping back and up (a tread, a riser: one row of seats each
+   * two rows of its points); `panels`: cladding with joints; `lattice`: an open diamond grid; `screen`: a
+   * lit video wall.
+   */
+  readonly pattern?:
+    'plain' | 'concrete' | 'glass' | 'windows' | 'crowd' | 'panels' | 'lattice' | 'screen';
+  readonly color: string;
+  readonly accent?: string;
+  /** The crowd's shirts. */
+  readonly shirts?: readonly string[];
+  /** Metres per repeat of the pattern. */
+  readonly tile?: number;
+  readonly roughness?: number;
+  readonly metallic?: number;
+  /** `windows` or `glass` at night: the share of them lit. */
+  readonly lit?: number;
+  /** Lit from within, this bright (a lamp, a night race's edge lights); casts no shadow. */
+  readonly glow?: number;
+  /** See-through (glass, a net), 0..1. */
+  readonly alpha?: number;
+  /** A stretched fabric: the daylight comes through, never dark underneath. */
+  readonly membrane?: boolean;
+}
+
+export type Solid =
+  | {
+      readonly kind: 'box';
+      readonly finish: string;
+      /** Its middle. */
+      readonly at: P3;
+      readonly size: P3;
+      /** Turned round y, then x, then z (rad). */
+      readonly yaw?: number;
+      readonly pitch?: number;
+      readonly roll?: number;
+    }
+  | {
+      /** A round bar, a column or a cone from `from` (radius `r0`) to `to` (`r1`), closed ends. */
+      readonly kind: 'tube';
+      readonly finish: string;
+      readonly from: P3;
+      readonly to: P3;
+      readonly r0: number;
+      readonly r1: number;
+      readonly sides: number;
+    }
+  | {
+      /** Walls along a closed outline [x, z], a flat roof (`roof`: its own finish). */
+      readonly kind: 'prism';
+      readonly finish: string;
+      readonly roof?: string;
+      readonly ring: readonly (readonly [number, number])[];
+      readonly bottom: number;
+      readonly top: number;
+    }
+  | {
+      /** A curved surface through a grid of points, seen from both sides (canopies, shells). */
+      readonly kind: 'sheet';
+      readonly finish: string;
+      readonly rows: readonly (readonly P3[])[];
+    };
+
+/** Solids sharing a frame: its place, the way its +z faces (`yaw`: +z = (sin, cos)). */
+export interface Prop {
+  readonly at: Vec2;
+  readonly yaw: number;
+  /** Its zero level (m); left out: the lowest ground under its middle. */
+  readonly level?: number;
+  /** On the horizon: hazy, no shadow. */
+  readonly far?: boolean;
+  readonly solids: readonly Solid[];
+}
+
+/**
+ * One strip of a painted run-off, from the last one's edge to `to` m from the road's: `color`, or
+ * `alt` in turn with it: `stripes` across the band (`size` m each, leaning by `slant` m per metre
+ * out), `stars` or `diamonds` one every `size` m.
+ */
+export interface PaintBand {
+  readonly to: number;
+  readonly color: string;
+  readonly alt?: string;
+  readonly pattern?: 'stripes' | 'stars' | 'diamonds';
+  readonly size?: number;
+  readonly slant?: number;
+}
+
+/** A run-off painted in bands along the road (`TrackTheme.runoff`), repeating every `repeat` m. */
+export interface RunoffPaint {
+  readonly bands: readonly PaintBand[];
+  readonly repeat: number;
+  /** Only within this many metres along the lap of a kerb. */
+  readonly atKerbs?: number;
+}
+
+/** Everything a circuit adds to its OSM scenery: its colours, and its props on its `track`. */
+export interface CircuitProps {
+  readonly finishes: Readonly<Record<string, Finish>>;
+  /** Kerb colours, blocks in turn. */
+  readonly kerbs: readonly [string, string, ...string[]];
+  /** The length of a kerb's block (m); left out: 1.5. */
+  readonly kerbBlock?: number;
+  readonly paint?: RunoffPaint;
+  /** The grass's darker and lighter tones, when not a park's green. */
+  readonly grass?: { readonly dark: string; readonly light: string };
+  /** The grandstands' spectators, when not the usual ones (Zandvoort's orange). */
+  readonly crowd?: { readonly seat: string; readonly shirts: readonly string[] };
+  readonly build: (track: Track) => {
+    readonly props: readonly Prop[];
+    /** Ground they cover: no tree, no plain building there. */
+    readonly covers: readonly (readonly Vec2[])[];
+  };
+}
+
+export const box = (
+  finish: string,
+  at: P3,
+  size: P3,
+  turn: { readonly yaw?: number; readonly pitch?: number; readonly roll?: number } = {},
+): Solid => ({ kind: 'box', finish, at, size, ...turn });
+
+export const tube = (finish: string, from: P3, to: P3, r0: number, r1 = r0, sides = 8): Solid => ({
+  kind: 'tube',
+  finish,
+  from,
+  to,
+  r0,
+  r1,
+  sides,
+});
+
+export const prism = (
+  finish: string,
+  ring: readonly (readonly [number, number])[],
+  bottom: number,
+  top: number,
+  roof?: string,
+): Solid => ({ kind: 'prism', finish, ring, bottom, top, ...(roof && { roof }) });
+
+export const sheet = (finish: string, rows: readonly (readonly P3[])[]): Solid => ({
+  kind: 'sheet',
+  finish,
+  rows,
+});
+
+/** `count` + 1 numbers from `a` to `b`. */
+export const steps = (count: number, a = 0, b = 1): number[] =>
+  Array.from({ length: count + 1 }, (_, i) => a + ((b - a) * i) / count);
+
+/** A tube along a line of points. */
+export const pipe = (finish: string, line: readonly P3[], r: number, sides = 6): Solid[] =>
+  line.slice(1).map((to, i) => tube(finish, line[i]!, to, r, r, sides));
+
+/** `solids` moved by `by` and turned by `yaw` round y, in the same frame. */
+export function moved(solids: readonly Solid[], by: P3, yaw = 0): Solid[] {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  const p = ([x, y, z]: P3): P3 => [x * c + z * s + by[0], y + by[1], z * c - x * s + by[2]];
+  return solids.map((solid): Solid => {
+    switch (solid.kind) {
+      case 'box':
+        return { ...solid, at: p(solid.at), yaw: (solid.yaw ?? 0) + yaw };
+      case 'tube':
+        return { ...solid, from: p(solid.from), to: p(solid.to) };
+      case 'prism':
+        return {
+          ...solid,
+          ring: solid.ring.map(([x, z]) => {
+            const q = p([x, 0, z]);
+            return [q[0], q[2]] as const;
+          }),
+          bottom: solid.bottom + by[1],
+          top: solid.top + by[1],
+        };
+      case 'sheet':
+        return { ...solid, rows: solid.rows.map((row) => row.map(p)) };
+    }
+  });
+}

@@ -4,9 +4,10 @@ public struct SegmentGrid: Sendable {
     private var cells: [Int: [Int]] = [:]
     private let cellSize: Double
 
-    public init(_ segments: [(Vec2, Vec2)], cellSize: Double = 10) {
+    /// `keep`: which segments are in it (nil: all); the others keep their indices.
+    public init(_ segments: [(Vec2, Vec2)], cellSize: Double = 10, keep: ((Int) -> Bool)? = nil) {
         self.cellSize = cellSize
-        for (index, (a, b)) in segments.enumerated() {
+        for (index, (a, b)) in segments.enumerated() where keep?(index) ?? true {
             forEachCell(min(a.x, b.x), min(a.z, b.z), max(a.x, b.x), max(a.z, b.z)) { key in
                 cells[key, default: []].append(index)
             }

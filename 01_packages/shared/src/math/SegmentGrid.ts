@@ -8,9 +8,15 @@ export class SegmentGrid {
   private readonly cells = new Map<number, number[]>();
   private readonly cellSize: number;
 
-  constructor(segments: readonly (readonly [Vec2, Vec2])[], cellSize = 10) {
+  /** `keep`: which segments are in it (left out: all); the others keep their indices. */
+  constructor(
+    segments: readonly (readonly [Vec2, Vec2])[],
+    cellSize = 10,
+    keep?: (index: number) => boolean,
+  ) {
     this.cellSize = cellSize;
     segments.forEach(([a, b], index) => {
+      if (keep && !keep(index)) return;
       this.forEachCell(
         Math.min(a.x, b.x),
         Math.min(a.z, b.z),

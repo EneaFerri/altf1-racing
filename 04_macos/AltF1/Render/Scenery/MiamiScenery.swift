@@ -381,7 +381,19 @@ nonisolated extension SceneryGeometry {
     /// raised stretch walled in concrete down to the ground on both sides, open where the access
     /// road passes under its crest (the deck's girders and underside, an abutment at either end of
     /// the opening), and the road itself, two lanes with their lines, across under it.
-    static func addMiamiBridge(_ parts: inout SceneryParts, _ track: Track) {
+    /// `level`: the lap as the ground lies under it (`Ground.under(bridge:of:)`).
+    static func addMiamiBridge(_ parts: inout SceneryParts, _ track: Track, on level: Track) {
+        // Drawn from the road's height over the ground, then stood on it.
+        var above = track
+        for i in above.samples.indices { above.samples[i].height -= level.samples[i].height }
+        guard let crest = above.samples.max(by: { $0.height < $1.height }) else { return }
+        parts.raised(by: { p in
+            let at = locateOnTrack(level, p)
+            return at.lateral.magnitude < 20 ? at.height : level.samples.min { abs($0.distance - crest.distance) < abs($1.distance - crest.distance) }!.height
+        }) { addBridge(&$0, above) }
+    }
+
+    private static func addBridge(_ parts: inout SceneryParts, _ track: Track) {
         let samples = track.samples
         let raised = samples.indices.filter { samples[$0].height > 0.02 }
         guard let crest = raised.max(by: { samples[$0].height < samples[$1].height }) else { return }

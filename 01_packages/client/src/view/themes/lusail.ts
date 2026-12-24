@@ -1,4 +1,5 @@
 import { lusailRunoffSurface, sandSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createPalms } from '../scenery/town';
 import {
   LUSAIL_OVAL,
@@ -9,14 +10,14 @@ import {
   LUSAIL_SURROUNDINGS,
   LUSAIL_WOODS,
 } from './lusailLayout';
+import { LUSAIL_LAND } from './lusailLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /**
  * Lusail (Lusail International Circuit, Qatar), a night race in the desert: a deep navy sky with
- * stars, the track bright under its floodlights; an open circuit (owner's choice): no guard rails
- * by the track, wide painted run-offs as the real one's (Qatar's maroon by the kerbs, an orange
- * line, a band of Sadu diamonds, pale paint; after the owner's photo), the desert's sand beyond, a
- * low tyre barrier far out; date palms round the complex, its buildings, the main
+ * stars, the track bright under its floodlights; an open circuit: its real
+ * wide run-offs of asphalt, painted (Qatar's maroon by the kerbs, an orange line, a band of Sadu
+ * diamonds, pale paint; after the owner's photo), tyres beyond them; date palms round the complex, its buildings, the main
  * grandstand and the F1's stands at turns 1, 6, 10 and 16 (positions in the generated
  * lusailLayout.ts). See 01_docs/themes.md.
  */
@@ -38,13 +39,14 @@ export const LUSAIL_THEME = realCircuitTheme(
     light: { sky: '#eef1ff', ground: '#2a2f45', intensity: 2.1, sun: 0.7 },
     // The desert, darkened by the night away from the floodlights.
     ground: { surface: sandSurface, tile: 8, margin: 1400, tint: '#6b6358' },
-    // Painted: maroon by the kerb, an orange line, Sadu diamonds, pale paint out to the barrier.
-    runoff: { surface: lusailRunoffSurface, tint: '#c4c4c4', painted: 20 },
+    // Painted: maroon by the kerb, an orange line, Sadu diamonds, then pale paint.
+    runoff: { surface: lusailRunoffSurface, tint: '#c4c4c4', painted: 20, across: 12 },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createPalms,
     parkTrees: 160,
-    barrier: 'tyres',
+    groundHeight: landGroundHeight(LUSAIL_LAND, []),
+    groundUnderRoutes: true,
     night: { floodlightSpacing: 30 },
   },
 );

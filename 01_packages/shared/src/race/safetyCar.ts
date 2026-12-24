@@ -15,7 +15,7 @@ import { findCar, findLap, type GameState, type InputMap } from '../sim/game';
 import type { Vec2 } from '../math/vec2';
 import { NEUTRAL_INPUT } from '../types/input';
 import { inLimit, pitLanePlace } from '../sim/pit';
-import { locateOnLoop } from '../track/query';
+import { locateOnLoop, roadOn } from '../track/query';
 import type { Track } from '../track/types';
 import type { InputCommand } from '../types/input';
 
@@ -147,7 +147,7 @@ interface Spot {
 }
 
 function spotOf(track: Track, car: CarState): Spot {
-  const main = locateOnLoop(track, car.position);
+  const main = locateOnLoop(roadOn(track, car.level), car.position);
   return {
     progress: main.distance,
     index: main.index,

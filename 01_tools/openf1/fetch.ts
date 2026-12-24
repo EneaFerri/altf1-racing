@@ -19,7 +19,8 @@ import {
 } from './openf1.ts';
 
 const API = 'https://api.openf1.org/v1';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+/** Another public server with OVERPASS_URL, when the main one is down (README.md). */
+const OVERPASS = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
 /** Relation members that are not the racing line. */
 const NOT_THE_TRACK = new Set([...PIT_LANE_ROLES, 'penalty']);
 /** Extra data either side of the lap, so its ends can be interpolated (ms). */
@@ -69,6 +70,7 @@ if (process.argv.includes('--no-osm')) process.exit(0);
 interface OverpassMember {
   readonly type: string;
   readonly role: string;
+  readonly ref: number;
   readonly geometry?: readonly { readonly lat: number; readonly lon: number }[];
 }
 interface OverpassElement {
@@ -116,6 +118,7 @@ if (ways) {
     attribution,
     ways: (relation.members ?? [])
       .filter((m) => m.type === 'way' && m.geometry && !NOT_THE_TRACK.has(m.role))
+      .filter((m) => !circuit.pitLaneWays?.includes(m.ref))
       .map((m) => toPoints(m.geometry!)),
   };
 }

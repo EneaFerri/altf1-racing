@@ -11,7 +11,7 @@ struct RaceScreen: View {
     let exit: () -> Void
 
     @State private var session: DriveSession?
-    @State private var assets: RaceAssets?
+    @State private var skies: RaceSkies?
     @State private var cameraRig = CameraRig()
     @State private var hud = TimingHud()
     @State private var debug: DebugOverlay
@@ -28,10 +28,19 @@ struct RaceScreen: View {
 
     var body: some View {
         ZStack {
-            if let session, let assets {
-                RaceViewport(session: session, assets: assets, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
+            if let session, let skies, let scenery {
+                RaceViewport(session: session, skies: skies, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
                     .ignoresSafeArea()
                 overlay(session)
+                #if os(iOS)
+                    TouchControls(
+                        controls: session.controls, audio: session.audio, pauses: true,
+                        menu: mode == .test
+                            ? [
+                                TouchAction(title: "Bot: next level") { session.controls.onAction(.cycleBot) },
+                                TouchAction(title: "Telemetry") { session.controls.onAction(.toggleDebug) },
+                            ] : [])
+                #endif
             } else {
                 MenuBackdrop()
                 loading
@@ -39,7 +48,7 @@ struct RaceScreen: View {
         }
         .task { await load() }
         .onDisappear {
-            session?.keyboard.stop()
+            session?.controls.stop()
             session?.audio.stop()
         }
     }
@@ -98,14 +107,16 @@ struct RaceScreen: View {
                 Spacer()
                 HStack(alignment: .bottom) {
                     Spacer()
-                    Text(keys)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .glassEffect(.regular, in: .capsule)
-                    SoundBadge(audio: session.audio)
-                    Spacer()
+                    #if os(macOS)
+                        Text(keys)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .glassEffect(.regular, in: .capsule)
+                        SoundBadge(audio: session.audio)
+                        Spacer()
+                    #endif
                     speed(session)
                 }
             }
@@ -113,10 +124,12 @@ struct RaceScreen: View {
         .padding(20)
     }
 
-    private var keys: String {
-        let bot = mode == .test ? " · B bot" : ""
-        return "WASD drive · Space brake · R reset · V camera · Z look back\(bot) · F3 telemetry · Esc menu"
-    }
+    #if os(macOS)
+        private var keys: String {
+            let bot = mode == .test ? " · B bot" : ""
+            return "WASD drive · Space brake · R reset · V camera · Z look back\(bot) · F3 telemetry · Esc menu"
+        }
+    #endif
 
     private func speed(_ session: DriveSession) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -135,9 +148,9 @@ struct RaceScreen: View {
     private func load() async {
         do {
             let session = try DriveSession(circuit: circuit, mode: mode)
-            let assets = try await RaceAssets.load(night: CircuitLook.of(circuit.id)?.night ?? false)
-            scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
-            session.keyboard.onAction = { [cameraRig, debug] action in
+            let scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
+            let skies = try await RaceSkies.load(scenery.look)
+            session.controls.onAction = { [cameraRig, debug] action in
                 switch action {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
@@ -147,7 +160,7 @@ struct RaceScreen: View {
                 case .confirm, .choice, .lapsDown, .lapsUp: break  // the Grand Prix's keys
                 }
             }
-            session.keyboard.start()
+            session.controls.start()
             #if DEBUG
                 if DevOptions.firstPerson { cameraRig.toggle() }
                 DevOptions.overlay = { size in
@@ -157,7 +170,8 @@ struct RaceScreen: View {
                 }
             #endif
             self.session = session
-            self.assets = assets
+            self.scenery = scenery
+            self.skies = skies
         } catch {
             failure = "Could not load \(circuit.name): \(error)"
             #if DEBUG

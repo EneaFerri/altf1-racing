@@ -25,13 +25,16 @@ public func botInput(_ car: CarState, _ plan: BotPlan, _ memory: BotMemory, _ ot
     -> (input: InputCommand, memory: BotMemory)
 {
     let speed = car.velocity.dot(.forward(car.heading))
-    // Held in its pit box (or just leaving it) is not stuck.
-    let stuckTicks = speed < BotDriver.stuckSpeed && car.pitStop == nil ? memory.stuckTicks + 1 : 0
+    // Held in its pit box (or just leaving it), or waiting behind a car that is, is not stuck.
+    let waiting = ([car] + others).contains {
+        $0.pitStop != nil && ($0.position - car.position).length < BotDriver.alongside
+    }
+    let stuckTicks = speed < BotDriver.stuckSpeed && !waiting ? memory.stuckTicks + 1 : 0
     if Double(stuckTicks) >= BotDriver.stuckSeconds * Double(tickRate) {
         return (InputCommand(reset: true), .new)
     }
 
-    let track = plan.road
+    let track = roadOn(plan.road, car.level)
     let selfLoc = locateOnTrack(track, car.position)
     let here = selfLoc.index
     let travel = max(0, speed)
@@ -58,7 +61,9 @@ public func botInput(_ car: CarState, _ plan: BotPlan, _ memory: BotMemory, _ ot
 private func trafficAround(_ track: Track, _ car: CarState, _ distance: Double, _ others: [CarState]) -> [Traffic] {
     others.compactMap { other in
         if other.id == car.id { return nil }
-        let loc = locateOnLoop(track, other.position)
+        // Near the crossing, a car on its other road is never on this one's.
+        if let own = car.level, let level = other.level, own != level { return nil }
+        let loc = locateOnLoop(roadOn(track, other.level), other.position)
         var gap = loc.distance - distance
         if gap > track.length / 2 { gap -= track.length }
         if gap < -track.length / 2 { gap += track.length }

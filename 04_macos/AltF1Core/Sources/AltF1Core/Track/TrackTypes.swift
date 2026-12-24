@@ -8,9 +8,14 @@ public enum KerbKind: String, Codable, Sendable {
     case none, low, high
 }
 
-/// What lies between the asphalt and the wall: a run-off area is paved (`runoffAreas`).
+/// What lies between the asphalt and the wall.
 public enum RunoffKind: String, Codable, Sendable {
     case grass, gravel, asphalt
+}
+
+/// The two roads where a circuit crosses over itself: its bridge, and the road under it.
+public enum CrossingLevel: String, Codable, Sendable {
+    case over, under
 }
 
 /// What a wheel can be on. Effects per surface live in `SurfaceTable`.
@@ -99,20 +104,48 @@ public struct TrackDefinition: Codable, Hashable, Sendable {
     public var kerbBand: KerbBand?
     /// Real circuits: the pit lane.
     public var pitLane: PitLaneDefinition?
-    /// Run-off wider than `runoffWidth` on one side: an escape area outside a corner (Baku's turn 16).
-    public var runoffAreas: [RunoffArea]?
-    /// An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them,
-    /// the run-off narrows (`TrackRules.insideRunoffShare`) instead of the corner being opened.
-    public var narrowInsideRunoff: Bool?
+    /// The real circuit's own run-offs, side by side with it: what they are made of and where the
+    /// barrier stands, stretch by stretch. Every real circuit has them; without, `runoffWidth` m of
+    /// grass all round, with gravel traps outside the tight corners. See
+    /// 01_docs/track.md#real-run-offs.
+    public var runoffs: RealRunoffs?
+    /// Banked corners (Zandvoort's, Madrid's La Monumental).
+    public var banking: [BankedCorner]?
+    /// Where the circuit crosses over itself on a bridge (Suzuka's figure of eight); the higher road
+    /// is the bridge (01_docs/track.md#crossings).
+    public var crossing: Vec2?
 }
 
-/// `width` m more run-off on `side` from control point `fromPoint` to `toPoint`, eased in and out
-/// over `TrackRules.runoffAreaRamp` at its ends.
-public struct RunoffArea: Codable, Hashable, Sendable {
+/// A band of the run-off along the track: what it is made of, and how wide it is (m).
+public struct RunoffBand: Codable, Hashable, Sendable {
+    public var kind: RunoffKind
+    public var width: Double
+}
+
+/// One side's run-off from control point `fromPoint` to the side's next stretch (the last one runs
+/// over the line to the first): its bands from the road's edge out to the barrier, which stands
+/// where they end, eased from one stretch to the next over `TrackRules.runoffEase`.
+public struct RunoffStretch: Codable, Hashable, Sendable {
+    public var fromPoint: Int
+    public var bands: [RunoffBand]
+}
+
+/// Both sides' real run-offs.
+public struct RealRunoffs: Codable, Hashable, Sendable {
+    public var left: [RunoffStretch]
+    public var right: [RunoffStretch]
+}
+
+/// A corner whose road is tilted across, rising from its `inside` edge to its outside one, from
+/// control point `fromPoint` to `toPoint` (Zandvoort's Hugenholtz and Arie Luyendyk,
+/// 01_docs/track.md#banking).
+public struct BankedCorner: Codable, Hashable, Sendable {
     public var fromPoint: Int
     public var toPoint: Int
-    public var side: TrackSide
-    public var width: Double
+    public var inside: TrackSide
+    /// The tilt at the inside edge and at the outside one (degrees).
+    public var bottom: Double
+    public var top: Double
 }
 
 public struct TrackSample: Codable, Hashable, Sendable {
@@ -131,14 +164,21 @@ public struct TrackSample: Codable, Hashable, Sendable {
     public var height: Double
     /// Slope along the driving direction (rise / run: + = uphill; 0 on a flat track).
     public var grade: Double
+    /// Slope across the road on the centreline (rise / run: + = rising to the right; 0 where it isn't
+    /// banked), and how much it grows per metre to the right.
+    public var bank: Double = 0
+    public var bankCurve: Double = 0
 }
 
 /// What lies on one side of the track, per sample.
 public struct TrackSideInfo: Sendable {
     public var kerb: [KerbKind]
+    /// The run-off's surface; with `bands`, the widest one's.
     public var runoff: [RunoffKind]
-    /// Run-off beyond `Track.runoffWidth` per sample (m; negative where it narrows on a corner's
-    /// inside, `narrowInsideRunoff`): only with `runoffAreas` or `narrowInsideRunoff`. See `runoffAt`.
+    /// The run-off's bands per sample, from the edge out: only with `TrackDefinition.runoffs`.
+    public var bands: [[RunoffBand]]? = nil
+    /// Run-off beyond `Track.runoffWidth` per sample (m; negative where it is narrower): only with
+    /// `TrackDefinition.runoffs` or at a crossing. See `runoffAt`.
     public var extraRunoff: [Double]? = nil
 }
 
@@ -202,6 +242,38 @@ public struct PitLaneRules: Sendable {
 public protocol WallSet {
     var walls: [WallSegment] { get }
     var wallGrid: SegmentGrid { get }
+    /// The walls a car on `level` of the track's crossing meets.
+    func on(_ level: CrossingLevel?) -> Self
+}
+
+extension WallSet {
+    public func on(_ level: CrossingLevel?) -> Self { self }
+}
+
+/// A crossing (`TrackDefinition.crossing`): the track as a car on each of the two roads meets it,
+/// without the other one's asphalt and walls near `center`. Which of the two a car is on is its
+/// `CarState.level`, kept while it is within `radius` m of it (`roadOn`, `levelOf`).
+public struct Crossing: Sendable {
+    /// First and last sample of a road near the crossing, in driving order.
+    public typealias Span = (first: Int, last: Int)
+
+    public var center: Vec2
+    public var radius: Double
+    public var over: Span
+    public var under: Span
+    /// The two views: over, under.
+    fileprivate var views: [Track]
+
+    init(center: Vec2, radius: Double, over: Span, under: Span, views: (over: Track, under: Track)) {
+        self.center = center
+        self.radius = radius
+        self.over = over
+        self.under = under
+        self.views = [views.over, views.under]
+    }
+
+    public func span(_ level: CrossingLevel) -> Span { level == .over ? over : under }
+    public subscript(level: CrossingLevel) -> Track { views[level == .over ? 0 : 1] }
 }
 
 /// Compiled, immutable track used by both model and view. Static: never part of `GameState`.
@@ -211,9 +283,9 @@ public struct Track: WallSet, Sendable {
     public var maxHalfWidth: Double
     /// True when its points have heights: only then does the slope act.
     public var elevated: Bool
-    /// Run-off all round (m); wider on one side in a run-off area (`runoffAt`).
+    /// Run-off all round (m), where the circuit has not its real ones (`runoffAt`).
     public var runoffWidth: Double
-    /// Widest run-off anywhere (m), for search radii: only with `runoffAreas`.
+    /// Widest run-off anywhere (m), for search radii: only where it isn't `runoffWidth` all round.
     public var maxRunoffWidth: Double? = nil
     /// Kerb band across the edge (m).
     public var kerbInset: Double
@@ -230,10 +302,14 @@ public struct Track: WallSet, Sendable {
     public var wallGrid: SegmentGrid
     /// One complete loop per branch (and the pit lane's, last).
     public var routes: [Track]
+    /// Where it crosses over itself; nil on every track but Suzuka.
+    public var crossing: Crossing?
     /// On a route: where its branch runs.
     public var branch: BranchSpan?
     /// On a route: true for the pit lane's.
     public var pit: Bool = false
     /// On the pit lane's route: its speed limit and boxes.
     public var pitRules: PitLaneRules?
+
+    public func on(_ level: CrossingLevel?) -> Track { roadOn(self, level) }
 }

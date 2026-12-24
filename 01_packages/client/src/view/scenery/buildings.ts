@@ -5,6 +5,7 @@ import {
   createGarageTexture,
   createRoofTexture,
 } from '../pixelTexture';
+import type { Surface } from '../textures/surface';
 
 // Buildings for themed tracks, each built in a local frame: X along its length, +Z facing the
 // track, Y up, origin at its front centre on the ground. Callers place and turn them.
@@ -21,11 +22,17 @@ export function face(object: THREE.Object3D, towards: { x: number; z: number }):
 /** How far a grandstand reaches from its front: seats and back wall behind, roof in front (m). */
 export const GRANDSTAND_REACH = { back: ROWS * ROW_DEPTH + 0.6, roof: 3 } as const;
 
-/** Grandstand `length` m long: stepped rows of seats with a pixel crowd, under a striped roof. */
-export function createGrandstand(length: number): THREE.Group {
+/** Metres along one repeat of a circuit's own crowd (`crowdSurface`). */
+const PEOPLE_REPEAT = 8.8;
+
+/**
+ * Grandstand `length` m long: stepped rows of seats with a pixel crowd (or a circuit's own,
+ * `people`), under a striped roof.
+ */
+export function createGrandstand(length: number, people?: Surface): THREE.Group {
   const group = new THREE.Group();
-  const crowdTexture = createCrowdTexture();
-  crowdTexture.repeat.set(length / 4, 1);
+  const crowdTexture = people ? people.map.clone() : createCrowdTexture();
+  crowdTexture.repeat.set(length / (people ? PEOPLE_REPEAT : 4), 1);
   const crowd = new THREE.MeshLambertMaterial({ map: crowdTexture });
   for (let row = 0; row < ROWS; row++) {
     const height = (row + 1) * ROW_RISE;

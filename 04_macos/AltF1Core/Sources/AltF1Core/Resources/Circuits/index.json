@@ -2,79 +2,151 @@
   {
     "id": "monza",
     "name": "Monza",
-    "elevated": false,
-    "length": 5448.8
+    "elevated": true,
+    "length": 5102
   },
   {
     "id": "barcelona",
     "name": "Barcelona",
-    "elevated": false,
-    "length": 4693.9
+    "elevated": true,
+    "length": 4319.2
   },
   {
     "id": "monaco",
     "name": "Monaco",
     "elevated": true,
-    "length": 3714.6
+    "length": 3539.3
   },
   {
     "id": "mexico",
     "name": "Mexico City",
-    "elevated": false,
-    "length": 4245.8
+    "elevated": true,
+    "length": 4132.5
   },
   {
     "id": "singapore",
     "name": "Singapore",
-    "elevated": false,
-    "length": 5095.3
+    "elevated": true,
+    "length": 4717.3
   },
   {
     "id": "lasVegas",
     "name": "Las Vegas",
-    "elevated": false,
-    "length": 5805.3
+    "elevated": true,
+    "length": 5716.3
   },
   {
     "id": "saoPaulo",
     "name": "São Paulo",
     "elevated": true,
-    "length": 4491.9
+    "length": 4062.8
   },
   {
     "id": "baku",
     "name": "Baku",
     "elevated": true,
-    "length": 5650.4
+    "length": 5844.5
   },
   {
     "id": "jeddah",
     "name": "Jeddah",
-    "elevated": false,
-    "length": 5581.3
+    "elevated": true,
+    "length": 5376.6
   },
   {
     "id": "lusail",
     "name": "Lusail",
-    "elevated": false,
-    "length": 5015.7
+    "elevated": true,
+    "length": 4714.8
   },
   {
     "id": "spa",
     "name": "Spa-Francorchamps",
     "elevated": true,
-    "length": 6015
+    "length": 6208.4
   },
   {
     "id": "silverstone",
     "name": "Silverstone",
-    "elevated": false,
-    "length": 5323.7
+    "elevated": true,
+    "length": 5154.5
   },
   {
     "id": "miami",
     "name": "Miami",
-    "elevated": false,
-    "length": 5262
+    "elevated": true,
+    "length": 5070.1
+  },
+  {
+    "id": "melbourne",
+    "name": "Melbourne",
+    "elevated": true,
+    "length": 4350.7
+  },
+  {
+    "id": "shanghai",
+    "name": "Shanghai",
+    "elevated": true,
+    "length": 5160.9
+  },
+  {
+    "id": "suzuka",
+    "name": "Suzuka",
+    "elevated": true,
+    "length": 5251.8
+  },
+  {
+    "id": "sakhir",
+    "name": "Sakhir",
+    "elevated": true,
+    "length": 5295.5
+  },
+  {
+    "id": "sepang",
+    "name": "Sepang",
+    "elevated": true,
+    "length": 5237.7
+  },
+  {
+    "id": "montreal",
+    "name": "Montréal",
+    "elevated": true,
+    "length": 4126.5
+  },
+  {
+    "id": "spielberg",
+    "name": "Spielberg",
+    "elevated": true,
+    "length": 3635.7
+  },
+  {
+    "id": "hungaroring",
+    "name": "Hungaroring",
+    "elevated": true,
+    "length": 3949.6
+  },
+  {
+    "id": "zandvoort",
+    "name": "Zandvoort",
+    "elevated": true,
+    "length": 3717.6
+  },
+  {
+    "id": "madrid",
+    "name": "Madrid",
+    "elevated": true,
+    "length": 5162.5
+  },
+  {
+    "id": "austin",
+    "name": "Austin",
+    "elevated": true,
+    "length": 5041.7
+  },
+  {
+    "id": "yasMarina",
+    "name": "Yas Marina",
+    "elevated": true,
+    "length": 4830.1
   }
 ]

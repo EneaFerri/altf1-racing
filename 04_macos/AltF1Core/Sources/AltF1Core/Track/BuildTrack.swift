@@ -31,24 +31,80 @@ public func buildTrack(_ def: TrackDefinition, pitLane: Bool = false) throws -> 
         if !(0 < branch.fromPoint && branch.fromPoint < branch.toPoint) {
             throw TrackError(description: "\(def.name): a branch must run forwards and not over the start line")
         }
+        // A branch's route counts its points anew: no banked circuit has one.
+        if def.banking != nil {
+            throw TrackError(description: "\(def.name): banked corners and branches don't go together")
+        }
     }
 
     let lane = pitLane ? def.pitLane : nil
     if pitLane && lane == nil { throw TrackError(description: "\(def.name): no pit lane in its data") }
     if let lane { try checkPitLane(def, lane) }
 
-    let main = compileLoop(def, route: -1)
-    var routes = (def.branches ?? []).enumerated().map { r, branch in
-        compileRoute(def, branch, route: r, main: main)
+    let main = try compileLoop(def, route: -1)
+    var routes = try (def.branches ?? []).enumerated().map { r, branch in
+        try compileRoute(def, branch, route: r, main: main)
     }
-    if let lane { routes.append(compilePitLane(def, lane, route: routes.count, main: main)) }
+    if let lane { routes.append(try compilePitLane(def, lane, route: routes.count, main: main)) }
     var track = main.track
-    if routes.isEmpty { return track }
+    if routes.isEmpty { return try withCrossing(def, track) }
     let walls = outlineWalls(main.track, routes)
     track.walls = walls
     track.wallGrid = SegmentGrid(walls.map { ($0.a, $0.b) })
-    track.routes = routes
-    return track
+    track.routes = try routes.map { try withCrossing(def, $0) }
+    return try withCrossing(def, track)
+}
+
+/// `road` with its crossing, when `def` has one: the road as seen from each of its two levels.
+private func withCrossing(_ def: TrackDefinition, _ road: Track) throws -> Track {
+    guard let center = def.crossing else { return road }
+    let samples = road.samples
+    let n = samples.count
+    func near(_ i: Int) -> Bool {
+        samples[wrapIndex(i, n)].position.distance(to: center) <= TrackRules.crossingRadius + TrackRules.crossingReach
+    }
+    // The stretches of road round the crossing: the two that cross.
+    var stretches: [Crossing.Span] = []
+    for i in 0..<n where near(i) && !near(i - 1) {
+        var last = i
+        while near(last + 1) { last += 1 }
+        stretches.append((i, last % n))
+    }
+    if stretches.count != 2 {
+        throw TrackError(description: "\(def.name): \(stretches.count) roads at its crossing, it needs two")
+    }
+    /// A stretch's height where it is nearest the crossing.
+    func heightOf(_ span: Crossing.Span) -> Double {
+        var best = span.first
+        var i = span.first
+        while i != (span.last + 1) % n {
+            if samples[i].position.distance(to: center) < samples[best].position.distance(to: center) { best = i }
+            i = (i + 1) % n
+        }
+        return samples[best].height
+    }
+    let firstIsOver = heightOf(stretches[0]) > heightOf(stretches[1])
+    let over = stretches[firstIsOver ? 0 : 1]
+    let under = stretches[firstIsOver ? 1 : 0]
+    let centerSegments = (0..<n).map { i in (samples[i].position, samples[(i + 1) % n].position) }
+    /// The road without `other`'s stretch: its asphalt and its walls.
+    func without(_ other: Crossing.Span) -> Track {
+        func on(_ sample: Int) -> Bool {
+            other.first <= other.last
+                ? sample >= other.first && sample <= other.last : sample >= other.first || sample <= other.last
+        }
+        var view = road
+        // A wall of another road (the pit lane) counts by that road's own samples: none is near here.
+        view.walls = road.walls.filter { $0.route != road.walls[0].route || !on($0.sample) }
+        view.centerGrid = SegmentGrid(centerSegments, keep: { !on($0) })
+        view.wallGrid = SegmentGrid(view.walls.map { ($0.a, $0.b) })
+        return view
+    }
+    var crossed = road
+    crossed.crossing = Crossing(
+        center: center, radius: TrackRules.crossingRadius, over: over, under: under,
+        views: (over: without(under), under: without(over)))
+    return crossed
 }
 
 private struct Loop {
@@ -58,7 +114,7 @@ private struct Loop {
 }
 
 /// The main loop with `branch` driven instead of the stretch it skips, plus where the branch runs.
-private func compileRoute(_ def: TrackDefinition, _ branch: TrackBranch, route: Int, main: Loop) -> Track {
+private func compileRoute(_ def: TrackDefinition, _ branch: TrackBranch, route: Int, main: Loop) throws -> Track {
     let fromPoint = branch.fromPoint
     let toPoint = branch.toPoint
     let removed = toPoint - fromPoint - 1
@@ -75,7 +131,7 @@ private func compileRoute(_ def: TrackDefinition, _ branch: TrackBranch, route: 
     }
     // Sectors are timed on main-loop progress: the route reuses the main loop's (set below).
     routeDef.sectorPoints = nil
-    let loop = compileLoop(routeDef, route: route)
+    let loop = try compileLoop(routeDef, route: route)
     func sampleAt(_ control: Int, _ of: Loop) -> TrackSample {
         of.track.samples[of.controlIndices[control]]
     }
@@ -110,7 +166,9 @@ private func checkPitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition) thr
 
 /// The pit lane's route: the main loop from where the lane rejoins (`toPoint`) round to where it
 /// leaves (`fromPoint`), then the lane back to the start. No run-off and no kerbs on the lane.
-private func compilePitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition, route: Int, main: Loop) -> Track {
+private func compilePitLane(
+    _ def: TrackDefinition, _ lane: PitLaneDefinition, route: Int, main: Loop
+) throws -> Track {
     let n = def.points.count
     var around: [TrackPoint] = []
     var i = lane.toPoint
@@ -124,9 +182,18 @@ private func compilePitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition, r
     laneDef.highKerbs = []
     laneDef.sectorPoints = nil
     laneDef.runoffWidth = 0
-    laneDef.runoffAreas = nil
-    laneDef.narrowInsideRunoff = nil
-    let loop = compileLoop(laneDef, route: route)
+    laneDef.runoffs = nil
+    // The banked corners keep their points, now counted from where the lane rejoins.
+    laneDef.banking = def.banking?.map { corner in
+        var moved = corner
+        moved.fromPoint = (corner.fromPoint - lane.toPoint + n) % n
+        moved.toPoint = (corner.toPoint - lane.toPoint + n) % n
+        return moved
+    }
+    if laneDef.banking?.contains(where: { $0.fromPoint > $0.toPoint || $0.toPoint >= around.count }) == true {
+        throw TrackError(description: "\(def.name): the pit lane leaves or rejoins in a banked corner")
+    }
+    let loop = try compileLoop(laneDef, route: route)
     let span = BranchSpan(
         from: loop.track.samples[loop.controlIndices[around.count - 1]].distance,
         to: loop.track.length,
@@ -162,6 +229,7 @@ private func compilePitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition, r
         kerb.enumerated().map { i, k in onLane(i) ? .none : k }
     }
     var track = loop.track
+    if track.elevated { track.samples = levelWithRoad(main.track, loop.track, onLane) }
     track.sectorStarts = main.track.sectorStarts
     track.sides.left.kerb = noKerbs(loop.track.sides.left.kerb)
     track.sides.right.kerb = noKerbs(loop.track.sides.right.kerb)
@@ -174,6 +242,64 @@ private func compilePitLane(_ def: TrackDefinition, _ lane: PitLaneDefinition, r
     track.pit = true
     track.pitRules = pitRules
     return track
+}
+
+/// The pit lane's samples (`onLane` of `lane`), level with `road` wherever they reach into its asphalt
+/// or its run-off (flat across): the two are one surface there. Past it the difference fades out over
+/// `laneLevelFade` m along the lane, nowhere steeper than `laneMaxGrade`.
+private func levelWithRoad(_ road: Track, _ lane: Track, _ onLane: (Int) -> Bool) -> [TrackSample] {
+    let fade = TrackRules.laneLevelFade
+    var samples = lane.samples
+    let n = samples.count
+    func ease(_ f: Double) -> Double { f * f * (3 - 2 * f) }
+    // What each sample inside the road's edges is off by, and the steepest it may be.
+    var steepest = [Double](repeating: TrackRules.laneMaxGrade, count: n)
+    let off = samples.enumerated().map { i, s -> Double? in
+        guard onLane(i) else { return nil }
+        let loc = locateOnLoop(road, s.position)
+        let edge = loc.halfWidth + runoffAt(road, loc.lateral >= 0 ? .right : .left, loc.index)
+        if abs(loc.lateral) - s.halfWidth > edge { return nil }
+        steepest[i] = max(steepest[i], abs(loc.grade) * 1.1)
+        return loc.height - s.height
+    }
+    let level = samples.enumerated().map { i, s -> Double in
+        guard onLane(i) else { return s.height }
+        if let own = off[i] { return s.height + own }
+        // The nearest samples inside the edges behind and ahead.
+        var behind = i
+        while behind >= 0 && off[behind] == nil { behind -= 1 }
+        var ahead = i
+        while ahead < n && off[ahead] == nil { ahead += 1 }
+        let before = behind >= 0 ? s.distance - samples[behind].distance : .infinity
+        let after = ahead < n ? samples[ahead].distance - s.distance : .infinity
+        let a = behind >= 0 ? off[behind]! : 0
+        let b = ahead < n ? off[ahead]! : 0
+        if before + after < 2 * fade { return s.height + a + (b - a) * ease(before / (before + after)) }
+        if before < fade { return s.height + a * ease(1 - before / fade) }
+        if after < fade { return s.height + b * ease(1 - after / fade) }
+        return s.height
+    }
+    // The grade limited from either end, the two averaged.
+    var (up, down) = (level, level)
+    func limited(_ h: Double, _ from: Double, _ most: Double) -> Double {
+        min(from + most, max(from - most, h))
+    }
+    for i in 1..<n where onLane(i) {
+        up[i] = limited(up[i], up[i - 1], steepest[i] * (samples[i].distance - samples[i - 1].distance))
+    }
+    for i in stride(from: n - 2, through: 0, by: -1) where onLane(i) {
+        down[i] = limited(down[i], down[i + 1], steepest[i] * (samples[i + 1].distance - samples[i].distance))
+    }
+    let heights = level.indices.map { up[$0] == down[$0] ? level[$0] : (up[$0] + down[$0]) / 2 }
+    let original = samples
+    for i in 0..<n {
+        let (prev, next) = ((i - 1 + n) % n, (i + 1) % n)
+        guard [prev, i, next].contains(where: { heights[$0] != original[$0].height }) else { continue }
+        let run = (original[next].distance - original[prev].distance + lane.length).truncatingRemainder(dividingBy: lane.length)
+        samples[i].height = heights[i]
+        samples[i].grade = (heights[next] - heights[prev]) / run
+    }
+    return samples
 }
 
 /// One outline for all the roads: the main loop's walls plus each route's walls along its branch,
@@ -204,7 +330,7 @@ private func outlineWalls(_ main: Track, _ routes: [Track]) -> [WallSegment] {
 }
 
 /// One closed road: samples, kerbs, run-off and its own walls (`route`: −1 = main loop).
-private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
+private func compileLoop(_ def: TrackDefinition, route: Int) throws -> Loop {
     let spline = sampleClosedSpline(def.points.map(\.at), spacing: TrackRules.sampleSpacing)
     let points = spline.samples
     let params = spline.params
@@ -249,6 +375,8 @@ private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
         }
     }
 
+    for corner in def.banking ?? [] { tilt(&samples, controlIndices, length, corner) }
+
     // Side of the corner's inside for each sample (curvature > 0 = right turn = inside is right).
     func inside(_ i: Int) -> TrackSide { samples[i].curvature > 0 ? .right : .left }
 
@@ -270,8 +398,18 @@ private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
         }
     }
 
-    // Gravel traps outside tight corners, mostly downstream where cars run wide.
-    for i in 0..<n {
+    // A banked corner is one corner: kerbed all along, however little it bends halfway round.
+    for corner in def.banking ?? [] {
+        for (i, _) in stretch(samples, controlIndices, length, corner.fromPoint, corner.toPoint, ramp: 1) {
+            kerbLeft[i] = .low
+            kerbRight[i] = .low
+        }
+    }
+
+    // Gravel traps outside tight corners, mostly downstream where cars run wide (a circuit with its
+    // real run-offs has its own).
+    let real = try def.runoffs.map { try realRunoffs(def, $0, samples, controlIndices) }
+    for i in 0..<n where real == nil {
         if abs(samples[i].curvature) < TrackRules.gravelMinCurvature { continue }
         let outsideIsLeft = inside(i) == .right
         for k in -toSamples(TrackRules.gravelBefore)...toSamples(TrackRules.gravelAfter) {
@@ -292,15 +430,18 @@ private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
         }
     }
 
-    let areas = extraRunoff(def, samples, controlIndices, length)
-    // A run-off area is paved, as the real escape areas are.
-    if let areas {
-        for i in 0..<n {
-            if areas.left[i] > 0 { runoffLeft[i] = .asphalt }
-            if areas.right[i] > 0 { runoffRight[i] = .asphalt }
+    // A banked corner's outside is paved: its road runs up to the barrier.
+    for corner in def.banking ?? [] where real == nil {
+        for (i, _) in stretch(samples, controlIndices, length, corner.fromPoint, corner.toPoint, ramp: 1) {
+            if corner.inside == .left { runoffRight[i] = .asphalt } else { runoffLeft[i] = .asphalt }
         }
     }
-    let extra = def.narrowInsideRunoff == true ? narrowInside(def, samples, areas) : areas
+    if let real {
+        runoffLeft = real.left.bands.map(widest)
+        runoffRight = real.right.bands.map(widest)
+    }
+    let open = real.map { (left: $0.left.extra, right: $0.right.extra) }
+    let extra = def.crossing.map { narrowCrossing(def, $0, samples, open) } ?? open
     let walls =
         buildWall(samples, def, .left, route: route, extra: extra?.left)
         + buildWall(samples, def, .right, route: route, extra: extra?.right)
@@ -318,13 +459,32 @@ private func compileLoop(_ def: TrackDefinition, route: Int) -> Loop {
         sectorStarts: sectorStarts(def, samples, controlIndices, length),
         samples: samples,
         sides: TrackSides(
-            left: TrackSideInfo(kerb: kerbLeft, runoff: runoffLeft, extraRunoff: extra?.left),
-            right: TrackSideInfo(kerb: kerbRight, runoff: runoffRight, extraRunoff: extra?.right)),
+            left: TrackSideInfo(kerb: kerbLeft, runoff: runoffLeft, bands: real?.left.bands, extraRunoff: extra?.left),
+            right: TrackSideInfo(
+                kerb: kerbRight, runoff: runoffRight, bands: real?.right.bands, extraRunoff: extra?.right)),
         walls: walls,
         centerGrid: SegmentGrid(centerSegments),
         wallGrid: SegmentGrid(walls.map { ($0.a, $0.b) }),
         routes: [])
     return Loop(track: track, controlIndices: controlIndices)
+}
+
+/// The run-off either side at a crossing (`def.crossing`), down to `TrackRules.crossingRunoff` m
+/// between the bridge's walls and under it, eased out linearly over `crossingRamp` m; `extra`:
+/// what the run-off already has beyond `runoffWidth`.
+private func narrowCrossing(
+    _ def: TrackDefinition, _ center: Vec2, _ samples: [TrackSample], _ extra: (left: [Double], right: [Double])?
+) -> (left: [Double], right: [Double]) {
+    func narrowed(_ own: [Double]?) -> [Double] {
+        samples.enumerated().map { i, s in
+            let own = own?[i] ?? 0
+            let past = (s.position.distance(to: center) - TrackRules.crossingRadius) / TrackRules.crossingRamp
+            let share = 1 - min(1, max(0, past))
+            let cut = min(0, TrackRules.crossingRunoff - def.runoffWidth - own)
+            return own + cut * share
+        }
+    }
+    return (narrowed(extra?.left), narrowed(extra?.right))
 }
 
 /// Where each timing sector starts: at the declared control points, or every length / count.
@@ -385,62 +545,87 @@ private func buildWall(
     }
 }
 
-/// An open circuit's run-off per side and sample beyond `runoffWidth` (`areas` plus a narrowing,
-/// negative): on a corner's inside, the wall within `TrackRules.insideRunoffShare` of its radius
-/// from the centreline, so it never folds; each narrowing eased out linearly over
-/// `insideRunoffRamp` m either side, the run-off never below `insideRunoffMin` m.
-private func narrowInside(
-    _ def: TrackDefinition, _ samples: [TrackSample], _ areas: (left: [Double], right: [Double])?
-) -> (left: [Double], right: [Double]) {
-    let n = samples.count
-    let reach = Int((TrackRules.insideRunoffRamp / TrackRules.sampleSpacing).rounded())
-    func narrowed(_ side: TrackSide) -> [Double] {
-        let sign: Double = side == .right ? 1 : -1
-        // What each sample's run-off must give up on its corner's inside (0 or less).
-        let need = samples.map { s -> Double in
-            if s.curvature * sign <= 0 { return 0 }
-            let room = TrackRules.insideRunoffShare / abs(s.curvature) - s.halfWidth - def.runoffWidth
-            return max(TrackRules.insideRunoffMin - def.runoffWidth, min(0, room))
-        }
-        let own = side == .right ? areas?.right : areas?.left
-        return (0..<n).map { i in
-            var cut = 0.0
-            for k in -reach...reach {
-                let j = ((i + k) % n + n) % n
-                cut = min(cut, need[j] * (1 - Double(abs(k)) / Double(reach + 1)))
-            }
-            return (own?[i] ?? 0) + cut
-        }
-    }
-    return (narrowed(.left), narrowed(.right))
+/// The surface most of a run-off is made of.
+private func widest(_ bands: [RunoffBand]) -> RunoffKind {
+    bands.dropFirst().reduce(bands[0]) { most, band in band.width > most.width ? band : most }.kind
 }
 
-/// Each side's run-off beyond `runoffWidth` per sample, from `def.runoffAreas` (nil without any):
-/// each area's `width` from its first control point to its last, eased in and out (smoothstep)
-/// over `TrackRules.runoffAreaRamp` inside its ends.
-private func extraRunoff(
-    _ def: TrackDefinition, _ samples: [TrackSample], _ controlIndices: [Int], _ length: Double
-) -> (left: [Double], right: [Double])? {
-    guard let areas = def.runoffAreas, !areas.isEmpty else { return nil }
+/// One side's real run-off per sample: its bands, and its width beyond `runoffWidth`.
+private typealias RealSide = (bands: [[RunoffBand]], extra: [Double])
+
+/// The real run-offs (`def.runoffs`) per side and sample: their bands, and the run-off's width beyond
+/// `runoffWidth`. The barrier moves from one stretch's distance to the next over `runoffEase` m; on a
+/// corner's inside it stays within `insideRunoffShare` of the radius from the centreline, so it never
+/// folds, opening again at 45°.
+private func realRunoffs(
+    _ def: TrackDefinition, _ runoffs: RealRunoffs, _ samples: [TrackSample], _ controlIndices: [Int]
+) throws -> (left: RealSide, right: RealSide) {
     let n = samples.count
-    var left = [Double](repeating: 0, count: n)
-    var right = [Double](repeating: 0, count: n)
-    let ramp = TrackRules.runoffAreaRamp
-    for area in areas {
-        let from = controlIndices[area.fromPoint]
-        let span = (controlIndices[area.toPoint] - from + n) % n
-        /// Metres along the area from its start to sample `i` (over the line if it must).
-        func along(_ i: Int) -> Double {
-            (samples[i].distance - samples[from].distance + length).truncatingRemainder(dividingBy: length)
+    let spacing = TrackRules.sampleSpacing
+    let reach = Int(jsRound(TrackRules.runoffEase / 2 / spacing))
+    func compile(_ side: TrackSide, _ stretches: [RunoffStretch]) throws -> RealSide {
+        // Before the first stretch's start, the last one runs on over the line.
+        guard var current = stretches.last else {
+            throw TrackError(description: "\(def.name): no run-off on the \(side.rawValue)")
         }
-        let total = along((from + span) % n)
-        for k in 0...span {
-            let i = (from + k) % n
-            let m = along(i)
-            let f = min(1, min(m, total - m) / ramp)
-            let w = area.width * f * f * (3 - 2 * f)
-            if area.side == .left { left[i] = max(left[i], w) } else { right[i] = max(right[i], w) }
+        let starts = Dictionary(stretches.map { (controlIndices[$0.fromPoint], $0) }) { _, last in last }
+        let bands = (0..<n).map { i -> [RunoffBand] in
+            current = starts[i] ?? current
+            return current.bands
         }
+        let widths = bands.map { $0.reduce(0) { $0 + $1.width } }
+        let sign: Double = side == .right ? 1 : -1
+        var most = samples.map { s in
+            s.curvature * sign > 0
+                ? max(TrackRules.insideRunoffMin, TrackRules.insideRunoffShare / abs(s.curvature) - s.halfWidth)
+                : Double.infinity
+        }
+        // Away from a corner's inside the limit grows a metre per metre; twice round, over the line.
+        for k in 1..<(2 * n) { most[k % n] = min(most[k % n], most[(k - 1) % n] + spacing) }
+        for k in stride(from: 2 * n - 2, through: 0, by: -1) { most[k % n] = min(most[k % n], most[(k + 1) % n] + spacing) }
+        let extra = (0..<n).map { i -> Double in
+            var sum = 0.0
+            for k in -reach...reach { sum += widths[wrapIndex(i + k, n)] }
+            return min(sum / Double(2 * reach + 1), most[i]) - def.runoffWidth
+        }
+        return (bands, extra)
     }
-    return (left, right)
+    return (try compile(.left, runoffs.left), try compile(.right, runoffs.right))
+}
+
+/// The samples from control point `fromPoint` to `toPoint` (over the line if it must), each with how
+/// far into the stretch it is: 0 at its ends, 1 from `ramp` m inside them.
+private func stretch(
+    _ samples: [TrackSample], _ controlIndices: [Int], _ length: Double, _ fromPoint: Int, _ toPoint: Int,
+    ramp: Double
+) -> [(i: Int, f: Double)] {
+    let n = samples.count
+    let from = controlIndices[fromPoint]
+    let span = (controlIndices[toPoint] - from + n) % n
+    /// Metres along it from its start to sample `i`.
+    func along(_ i: Int) -> Double {
+        (samples[i].distance - samples[from].distance + length).truncatingRemainder(dividingBy: length)
+    }
+    let total = along((from + span) % n)
+    return (0...span).map { k in
+        let i = (from + k) % n
+        let m = along(i)
+        return (i, min(1, min(m, total - m) / ramp))
+    }
+}
+
+/// Tilts the samples of a banked corner (`BankedCorner`), eased in and out (smoothstep).
+private func tilt(
+    _ samples: inout [TrackSample], _ controlIndices: [Int], _ length: Double, _ corner: BankedCorner
+) {
+    func slope(_ degrees: Double) -> Double { tan((degrees * Double.pi) / 180) }
+    let (bottom, top) = (slope(corner.bottom), slope(corner.top))
+    // Rising away from the inside, steeper as it rises.
+    let sign: Double = corner.inside == .left ? 1 : -1
+    let ramp = TrackRules.bankRamp
+    for (i, f) in stretch(samples, controlIndices, length, corner.fromPoint, corner.toPoint, ramp: ramp) {
+        let share = f * f * (3 - 2 * f)
+        samples[i].bank = ((sign * (bottom + top)) / 2) * share
+        samples[i].bankCurve = ((top - bottom) / (2 * samples[i].halfWidth)) * share
+    }
 }

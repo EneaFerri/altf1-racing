@@ -18,7 +18,7 @@ final class OnlineSession: RaceSession {
     let playerId: CarId
     let mode: OnlineMode
     let track: Track
-    @ObservationIgnored let keyboard = Keyboard()
+    @ObservationIgnored let controls = RaceControls()
     /// The player's car's sound, from the predicted world.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let lobby: Lobby
@@ -88,7 +88,7 @@ final class OnlineSession: RaceSession {
     var ownPitBox: Int? { info?.boxes[playerId] }
 
     func livery(_ id: CarId) -> Livery {
-        players.first { $0.id == id }.map { Livery.online($0.livery) } ?? .grey
+        players.first { $0.id == id }.map { Livery.online($0.livery).seated($0.livery) } ?? .grey
     }
 
     func name(_ id: CarId) -> String { players.first { $0.id == id }?.nickname ?? id }
@@ -107,8 +107,13 @@ final class OnlineSession: RaceSession {
         return order.first { state.car($0) != nil } ?? state.cars.first?.id ?? playerId
     }
 
+    var impacts: [ImpactEvent] { loop.impacts }
+
     func advance(_ frameSeconds: Double) -> (alpha: Double, seconds: Double) {
-        let result = loop.advance(frameSeconds) { tick() }
+        let result = loop.advance(frameSeconds) {
+            tick()
+            return current.impacts
+        }
         predictor.decay(result.seconds)
         let state = current
         speedKmh = state.car(playerId).map { Int(($0.velocity.length * 3.6).rounded()) } ?? 0
@@ -159,7 +164,7 @@ final class OnlineSession: RaceSession {
     /// One fixed tick: this player's numbered input goes to the server (R rides along as `reset`)
     /// and moves the predicted world.
     private func tick() {
-        lastInput = keyboard.sample()
+        lastInput = controls.sample(current.car(playerId))
         #if DEBUG
             if DevOptions.autopilot, let car = current.car(playerId) { lastInput = DevOptions.drive(car, track) }
         #endif
@@ -250,7 +255,7 @@ final class OnlineSession: RaceSession {
         case (.choice(let n), .lobby) where canRain && n <= 3: command(.weather(Weather.allCases[n - 1]))
         // On track, stopped in the box: 1 softs, 2 mediums, 3 intermediates, 4 full wets.
         case (.choice(let n), .qualifying), (.choice(let n), .race):
-            if (1...4).contains(n) { keyboard.chooseCompound(TyreCompound.allCases[n - 1]) }
+            if (1...4).contains(n) { controls.chooseCompound(TyreCompound.allCases[n - 1]) }
         default: break
         }
     }
@@ -261,7 +266,7 @@ final class OnlineSession: RaceSession {
 
     /// Leaving the race: the lobby stops forwarding to it.
     func stop() {
-        keyboard.stop()
+        controls.stop()
         audio.stop()
         lobby.onRaceMessage = nil
     }

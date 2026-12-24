@@ -20,16 +20,39 @@ export const TRACK_RULES = {
   kerbOutset: 1.0,
   /** High kerbs are placed on samples curving more than this (1/m). */
   highKerbMinCurvature: 1 / 300,
-  /** A run-off area (`TrackDefinition.runoffAreas`) widens and narrows over this much at its ends (m). */
-  runoffAreaRamp: 20,
   /**
-   * An open circuit (`TrackDefinition.narrowInsideRunoff`, Lusail): on a corner's inside the wall
-   * stays within this share of the corner's radius from the centreline (it never folds), the run-off
-   * narrowing there eased in and out over `insideRunoffRamp` m, never below `insideRunoffMin` m.
+   * Real run-offs (`TrackDefinition.runoffs`): the barrier moves from one stretch's distance to the
+   * next one's over `runoffEase` m; on a corner's inside it stays within `insideRunoffShare` of the
+   * radius from the centreline (it never folds), but never below `insideRunoffMin` m, opening again
+   * at 45°.
    */
+  runoffEase: 16,
   insideRunoffShare: 0.75,
-  insideRunoffRamp: 30,
   insideRunoffMin: 1,
+  /**
+   * Where a circuit crosses over itself (`TrackDefinition.crossing`, Suzuka): cars within
+   * `crossingRadius` m of it are on one of the two roads, its bridge or the one under it
+   * (`CarState.level`). The run-off narrows to `crossingRunoff` m there, between the bridge's
+   * walls, eased in and out over `crossingRamp` m; `crossingReach` m beyond the radius each road
+   * is still left out of the other's view (its own surfaces and walls: the longest search).
+   */
+  crossingRadius: 40,
+  crossingRunoff: 2.5,
+  crossingRamp: 30,
+  crossingReach: 40,
+  /**
+   * A banked corner (`TrackDefinition.banking`, Zandvoort) tilts and levels out over `bankRamp` m at
+   * its ends; past the road's edges the tilt fades to level ground over `bankFade` m.
+   */
+  bankRamp: 45,
+  bankFade: 3,
+  /** A pit lane is level with the road where it crosses its run-off, then its own height again (m). */
+  laneLevelFade: 40,
+  /**
+   * The steepest a pit lane gets, unless the road it runs in is steeper: a step between two
+   * stretches of road beside it becomes a ramp.
+   */
+  laneMaxGrade: 0.15,
   /** Timing sectors per lap, of equal length along the centreline; they double as checkpoints. */
   sectorCount: 3,
 } as const;

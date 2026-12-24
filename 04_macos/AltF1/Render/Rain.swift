@@ -1,5 +1,5 @@
 import AltF1Core
-import AppKit
+import Foundation
 import RealityKit
 
 /// The rain on the Mac (2.8, 01_docs/macos.md#rain): everything follows the track's wetness (0 dry …
@@ -13,7 +13,7 @@ import RealityKit
 ///   irregular pool with a soft edge, mirror-smooth (the overcast sky in it), its surface broken by
 ///   the drops' rings (an animated normal map: `RainTextures`).
 /// - An overcast sky that lights the scene (image-based lighting), a dimmer sun (`RaceRenderer`).
-/// The cars' spray and rain light are `CarEntity.setWet`.
+/// The cars' spray is `CarEffects`' and their rain light `CarEntity.setWet`'s.
 @MainActor
 final class RainEffects {
     let root = Entity()
@@ -33,7 +33,7 @@ final class RainEffects {
     private var rippleFrame = -1
     private var rippleSeconds = 0.0
     /// Every material that gets wet, with its dry self.
-    private var wetTargets: [(entity: ModelEntity, dry: [PhysicallyBasedMaterial])] = []
+    private var wetTargets: [(entity: ModelEntity, dry: [any RealityKit.Material])] = []
     /// The wetness last drawn (materials are only redone when it moves on).
     private var shown = -1.0
     private var lastCamera: SIMD3<Float>?
@@ -56,12 +56,9 @@ final class RainEffects {
         Task { await self.loadPuddles() }
     }
 
-    /// The meshes that get wet: everything under `entity` drawn in a physically based material.
+    /// The meshes that get wet: everything under `entity`.
     func wets(_ entity: Entity) {
-        if let model = entity as? ModelEntity, let materials = model.model?.materials {
-            let pbr = materials.compactMap { $0 as? PhysicallyBasedMaterial }
-            if pbr.count == materials.count, !pbr.isEmpty { wetTargets.append((model, pbr)) }
-        }
+        if let model = entity as? ModelEntity, let materials = model.model?.materials { wetTargets.append((model, materials)) }
         for child in entity.children { wets(child) }
     }
 
@@ -120,7 +117,7 @@ final class RainEffects {
         drop.stretchFactor = 26
         drop.billboardMode = .billboardYAligned
         drop.acceleration = .zero
-        drop.color = .constant(.single(NSColor(red: 0.86, green: 0.89, blue: 0.93, alpha: 0.55)))
+        drop.color = .constant(.single(PlatformColor(red: 0.86, green: 0.89, blue: 0.93, alpha: 0.55)))
         drop.opacityCurve = .constant
         drop.blendMode = .alpha
         drop.isLightingEnabled = false
@@ -139,7 +136,7 @@ final class RainEffects {
         splash.spreadingAngle = 1.2
         splash.acceleration = SIMD3(0, -9.8, 0)
         splash.billboardMode = .billboard
-        splash.color = .constant(.single(NSColor(red: 0.9, green: 0.92, blue: 0.95, alpha: 0.5)))
+        splash.color = .constant(.single(PlatformColor(red: 0.9, green: 0.92, blue: 0.95, alpha: 0.5)))
         splash.opacityCurve = .linearFadeOut
         splash.blendMode = .alpha
         splash.isLightingEnabled = false
@@ -170,7 +167,7 @@ final class RainEffects {
         drop.stretchFactor = 12
         drop.billboardMode = .billboardYAligned
         drop.acceleration = .zero
-        drop.color = .constant(.single(NSColor(red: 0.72, green: 0.75, blue: 0.8, alpha: 0.22)))
+        drop.color = .constant(.single(PlatformColor(red: 0.72, green: 0.75, blue: 0.8, alpha: 0.22)))
         drop.opacityCurve = .gradualFadeInOut
         drop.blendMode = .alpha
         drop.isLightingEnabled = false
@@ -180,21 +177,38 @@ final class RainEffects {
 
     // MARK: A wet track
 
-    /// `dry` soaked to `w`: darker (water deepens a surface's colour), much smoother, and a clear
-    /// coat over it that mirrors the sky like a film of water.
+    /// `dry` soaked to `w`: a lifelike surface knows how it looks wet (`soak` in Surfaces.metal).
+    private static func wet(_ dry: any RealityKit.Material, _ w: Float) -> any RealityKit.Material {
+        if let plain = dry as? PhysicallyBasedMaterial { return wet(plain, w) }
+        guard var surface = dry as? CustomMaterial else { return dry }
+        surface.custom.value.w = w
+        return surface
+    }
+
+    /// A plain finish soaked to `w`: darker (water deepens a surface's colour), much smoother, and a
+    /// clear coat over it that mirrors the sky like a film of water.
     private static func wet(_ dry: PhysicallyBasedMaterial, _ w: Float) -> PhysicallyBasedMaterial {
         guard w > 0 else { return dry }
         var m = dry
         m.roughness.scale = dry.roughness.scale * (1 - 0.7 * w)
-        if let tint = dry.baseColor.tint.usingColorSpace(.deviceRGB) {
+        if let (red, green, blue, alpha) = rgba(dry.baseColor.tint) {
             let k = CGFloat(1 - 0.38 * w)
-            m.baseColor.tint = NSColor(
-                red: tint.redComponent * k, green: tint.greenComponent * k, blue: tint.blueComponent * k,
-                alpha: tint.alphaComponent)
+            m.baseColor.tint = PlatformColor(red: red * k, green: green * k, blue: blue * k, alpha: alpha)
         }
         m.clearcoat = .init(floatLiteral: 0.85 * w)
         m.clearcoatRoughness = .init(floatLiteral: 0.05)
         return m
+    }
+
+    /// A colour's red, green, blue and alpha (nil if it has none, e.g. a pattern).
+    private static func rgba(_ color: PlatformColor) -> (CGFloat, CGFloat, CGFloat, CGFloat)? {
+        #if os(macOS)
+            guard let rgb = color.usingColorSpace(.deviceRGB) else { return nil }
+            return (rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
+        #else
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            return color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) ? (red, green, blue, alpha) : nil
+        #endif
     }
 
     // MARK: Standing water
@@ -211,7 +225,7 @@ final class RainEffects {
         guard let mesh = Self.puddleMesh(track), !normals.isEmpty else { return }
         var water = PhysicallyBasedMaterial()
         // Water over dark asphalt: nearly black, it shows what it mirrors.
-        water.baseColor = .init(tint: NSColor(red: 0.018, green: 0.022, blue: 0.026, alpha: 1))
+        water.baseColor = .init(tint: PlatformColor(red: 0.018, green: 0.022, blue: 0.026, alpha: 1))
         water.roughness = 0.0
         water.metallic = 0.0
         water.specular = 1.0
@@ -353,43 +367,5 @@ nonisolated enum RainTextures {
             }
             return T.normalMap(size, strength: 6, height)
         }
-    }
-}
-
-extension CarEntity {
-    /// The spray a car throws up behind it on a wet track: a mist from the rear tyres and the
-    /// diffuser, thicker the faster and the wetter, drifting and spreading as it hangs in the air.
-    static func sprayEmitter() -> ParticleEmitterComponent {
-        var spray = ParticleEmitterComponent()
-        spray.emitterShape = .box
-        spray.emitterShapeSize = SIMD3(1.7, 0.2, 0.3)
-        spray.birthLocation = .volume
-        spray.birthDirection = .local
-        spray.emissionDirection = simd_normalize(SIMD3(0, 0.45, 1))
-        spray.speed = 5
-        spray.speedVariation = 2
-        spray.fieldSimulationSpace = .global
-        spray.particlesInheritTransform = false
-        spray.isEmitting = false
-        spray.timing = .repeating(warmUp: 0, emit: .init(duration: 60))
-        var mist = spray.mainEmitter
-        mist.birthRate = 0
-        mist.lifeSpan = 1.3
-        mist.lifeSpanVariation = 0.4
-        mist.size = 0.35
-        mist.sizeVariation = 0.15
-        mist.sizeMultiplierAtEndOfLifespan = 7
-        mist.spreadingAngle = 0.5
-        mist.dampingFactor = 2.5
-        mist.acceleration = SIMD3(0, -0.6, 0)
-        mist.billboardMode = .billboard
-        mist.color = .constant(.single(NSColor(red: 0.82, green: 0.84, blue: 0.86, alpha: 0.16)))
-        mist.opacityCurve = .gradualFadeInOut
-        mist.blendMode = .alpha
-        mist.isLightingEnabled = true
-        mist.noiseStrength = 0.4
-        mist.noiseScale = 1
-        spray.mainEmitter = mist
-        return spray
     }
 }

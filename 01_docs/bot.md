@@ -78,9 +78,9 @@ all levels' laps and sectors vs reality: [circuits.md](circuits.md).
 
 | Level  | Monza (pole 78.79 s) | Barcelona (pole 71.55 s) | Monaco (pole 69.95 s) |
 | ------ | -------------------- | ------------------------ | --------------------- |
-| Hard   | 78.50 s              | 71.53 s                  | 70.05 s               |
-| Medium | 80.03 s              | 72.77 s                  | 71.05 s               |
-| Easy   | 93.30 s              | 82.85 s                  | 91.65 s               |
+| Hard   | 78.88 s              | 71.53 s                  | 70.05 s               |
+| Medium | 80.38 s              | 72.77 s                  | 71.05 s               |
+| Easy   | 94.72 s              | 82.85 s                  | 91.65 s               |
 
 When editing a track, re-run the bot tests: they catch a layout the bots can't lap cleanly (wheels on
 the grass, walls) and the real circuits' lap times.
@@ -187,7 +187,8 @@ built with its pit lane (`buildTrack(…, { pitLane: true })`) and the race's pi
   pit plan while a stop is owed and on its race plan otherwise, switching only where both roads
   are the same (`canSwitchPlan`: not between the pit entry and exit, 30 m either side), so the
   bot takes the pit lane at the next entry and comes back to its line after the exit.
-- Held in its box (or still in the lane after the stop) a bot is never "stuck" (no reset).
+- Held in its box (or still in the lane after the stop) a bot is never "stuck" (no reset); nor is one
+  waiting right behind a car stopped in its box (within `BOT_DRIVER.alongside`).
 
 Measured (`ai/pitPlan.test.ts`): a Hard bot over 5 laps stops on lap 2 and finishes on every
 circuit, without touching a wall or resetting; three Hard bots in a row (boxes 7, 0, 3) pitting

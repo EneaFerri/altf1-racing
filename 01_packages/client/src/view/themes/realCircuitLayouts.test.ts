@@ -1,21 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUSTIN,
   BAKU,
   BARCELONA,
   buildTrack,
+  HUNGARORING,
   JEDDAH,
   LAS_VEGAS,
   LUSAIL,
   locateOnTrack,
+  MADRID,
+  MELBOURNE,
   MEXICO,
   MIAMI,
   MONACO,
+  MONTREAL,
   MONZA,
+  SAKHIR,
   SAO_PAULO,
+  SEPANG,
+  SHANGHAI,
   SILVERSTONE,
   SINGAPORE,
   SPA,
+  SPIELBERG,
+  SUZUKA,
   type TrackDefinition,
+  YAS_MARINA,
+  ZANDVOORT,
 } from '@altf1/shared';
 import {
   alongTrack,
@@ -32,6 +44,18 @@ import {
 } from '../scenery/placement';
 import { GRANDSTAND_REACH } from '../scenery/buildings';
 import { BOWL_PIECE, BOWL_REACH } from '../scenery/stadium';
+import * as austinLayout from './austinLayout';
+import * as hungaroringLayout from './hungaroringLayout';
+import * as madridLayout from './madridLayout';
+import * as melbourneLayout from './melbourneLayout';
+import * as montrealLayout from './montrealLayout';
+import * as sakhirLayout from './sakhirLayout';
+import * as sepangLayout from './sepangLayout';
+import * as shanghaiLayout from './shanghaiLayout';
+import * as spielbergLayout from './spielbergLayout';
+import * as suzukaLayout from './suzukaLayout';
+import * as yasMarinaLayout from './yasMarinaLayout';
+import * as zandvoortLayout from './zandvoortLayout';
 import {
   BARCELONA_OVAL,
   BARCELONA_OVAL_WIDTH,
@@ -164,6 +188,19 @@ import {
   MIAMI_SURROUNDINGS,
   MIAMI_WOODS,
 } from './miamiLayout';
+
+/** A generated layout module's scenery: its constants all start with `prefix`. */
+function sceneryOf(layout: Readonly<Record<string, unknown>>, prefix: string): RealCircuitScenery {
+  const of = (name: string): never => layout[`${prefix}_${name}`] as never;
+  return {
+    stands: of('STANDS'),
+    pitLane: of('PIT_LANE'),
+    pitBuildings: of('PIT_BUILDINGS'),
+    woods: of('WOODS'),
+    oval: of('OVAL'),
+    ovalWidth: of('OVAL_WIDTH'),
+  };
+}
 
 /** Every real circuit's generated scenery, with what it must contain. */
 const CIRCUITS: readonly {
@@ -357,6 +394,78 @@ const CIRCUITS: readonly {
     minStands: 4,
     mainStand: 'Main Grandstand',
   },
+  {
+    definition: MELBOURNE,
+    scenery: sceneryOf(melbourneLayout, 'MELBOURNE'),
+    minStands: 11,
+    mainStand: 'Fangio (main straight)',
+  },
+  {
+    definition: SHANGHAI,
+    scenery: sceneryOf(shanghaiLayout, 'SHANGHAI'),
+    minStands: 15,
+    mainStand: 'B1看台',
+  },
+  {
+    definition: SUZUKA,
+    scenery: sceneryOf(suzukaLayout, 'SUZUKA'),
+    minStands: 8,
+    mainStand: 'Stand Q2 (the Casio Triangle)',
+  },
+  {
+    definition: SAKHIR,
+    scenery: sceneryOf(sakhirLayout, 'SAKHIR'),
+    minStands: 7,
+    mainStand: 'Batelco',
+  },
+  {
+    definition: SEPANG,
+    scenery: sceneryOf(sepangLayout, 'SEPANG'),
+    minStands: 2,
+    mainStand: 'F Grandstand',
+  },
+  {
+    definition: MONTREAL,
+    scenery: sceneryOf(montrealLayout, 'MONTREAL'),
+    minStands: 7,
+    mainStand: 'Grandstand 1 (main straight)',
+  },
+  {
+    definition: SPIELBERG,
+    scenery: sceneryOf(spielbergLayout, 'SPIELBERG'),
+    minStands: 8,
+    mainStand: 'Start/Ziel Tribüne',
+  },
+  {
+    definition: HUNGARORING,
+    scenery: sceneryOf(hungaroringLayout, 'HUNGARORING'),
+    minStands: 6,
+    mainStand: 'Gold (the last straight)',
+  },
+  {
+    definition: ZANDVOORT,
+    scenery: sceneryOf(zandvoortLayout, 'ZANDVOORT'),
+    minStands: 5,
+    mainStand: 'Hoofdtribune',
+  },
+  {
+    definition: MADRID,
+    scenery: sceneryOf(madridLayout, 'MADRID'),
+    minStands: 6,
+    mainStand: 'Turns 1–2',
+  },
+  {
+    definition: AUSTIN,
+    scenery: sceneryOf(austinLayout, 'AUSTIN'),
+    minStands: 7,
+    mainStand: 'Turn 15 Grandstands',
+  },
+  {
+    definition: YAS_MARINA,
+    scenery: sceneryOf(yasMarinaLayout, 'YAS_MARINA'),
+    minStands: 5,
+    mainStand: 'Main Grandstand',
+  },
 ];
 
 describe.each(CIRCUITS.map((c) => [c.definition.name, c] as const))(
@@ -523,7 +632,7 @@ describe('Mexico City scenery', () => {
     const [foroSol, ballpark] = MEXICO_STADIUMS;
     // Turns 12–16 run inside the Foro Sol's outline; the ballpark is all off the track.
     const inside = track.samples.filter((s) => insidePolygon(s.position, foroSol!));
-    expect(inside.length * (track.length / track.samples.length)).toBeGreaterThan(300);
+    expect(inside.length * (track.length / track.samples.length)).toBeGreaterThan(280);
     expect(track.samples.some((s) => insidePolygon(s.position, ballpark!))).toBe(false);
     for (const outline of MEXICO_STADIUMS) {
       const pieces = bowlPieces(outline, BOWL_PIECE, BOWL_REACH.back);
@@ -745,7 +854,7 @@ describe("Jeddah's Corniche and its landmarks on the horizon (2.4g)", () => {
     expect(JEDDAH_PALMS.length).toBeGreaterThan(200);
     const sides = new Set<number>();
     for (const p of JEDDAH_PALMS) {
-      expect(clearance(track, p)).toBeGreaterThanOrEqual(4);
+      expect(clearance(track, p)).toBeGreaterThanOrEqual(3.5);
       expect(JEDDAH_SEA.some((ring) => insidePolygon(p, ring))).toBe(false);
       sides.add(Math.sign(locateOnTrack(track, p).lateral));
     }

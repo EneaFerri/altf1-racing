@@ -4,7 +4,7 @@ import type { TyreState } from './tyres';
 import type { CarParams } from '../config/car';
 import { moveToward, wrapAngle } from '../math/angle';
 import { add, dot, forward, headingOf, length, right, scale, ZERO, type Vec2 } from '../math/vec2';
-import type { Surface } from '../track/types';
+import type { CrossingLevel, Surface } from '../track/types';
 import type { InputCommand } from '../types/input';
 import { NO_SLIPSTREAM, type SlipstreamEffect } from './slipstream';
 import { NEUTRAL_SURFACE_EFFECT, type SurfaceEffect } from './surface';
@@ -51,6 +51,11 @@ export interface CarState {
    * its first metre; absent: new mediums.
    */
   readonly tyres?: TyreState;
+  /**
+   * Which road it is on where the track crosses over itself (`Track.crossing`: Suzuka), from
+   * getting near the bridge until it leaves it; absent everywhere else.
+   */
+  readonly level?: CrossingLevel;
 }
 
 export interface CarSpawn {
@@ -83,7 +88,8 @@ export function slipAngle(car: CarState): number {
 /**
  * Advances one car by `dt` seconds on the given surface, towed by `slip`, pushed along its heading
  * by `slopeAccel` (m/s², + = forward: downhill; 0 on a flat track). Pure: returns a new state.
- * Tyres always grip; see 01_docs/physics.md.
+ * `bankTurn` is what the road's tilt adds to turning left and takes from turning right (a share of
+ * the turn rate; 0 on a level road). Tyres always grip; see 01_docs/physics.md.
  */
 export function stepCar(
   car: CarState,
@@ -93,6 +99,7 @@ export function stepCar(
   surface: SurfaceEffect = NEUTRAL_SURFACE_EFFECT,
   slip: SlipstreamEffect = NO_SLIPSTREAM,
   slopeAccel = 0,
+  bankTurn = 0,
 ): CarState {
   const steer = smoothSteer(car.steer, input.steer, p, dt);
   const spin =
@@ -126,7 +133,9 @@ export function stepCar(
   const lowSpeedFactor = Math.min(1, speed / p.fullTurnSpeed);
   const highSpeedFactor = 1 - p.highSpeedSteerLoss * Math.min(1, speed / p.maxSpeed);
   // Steering right (+) turns clockwise (heading decreases); reversing flips it, like a real car.
-  const targetYaw = -steer * p.maxYawRate * lowSpeedFactor * highSpeedFactor * Math.sign(vForward);
+  const levelYaw = -steer * p.maxYawRate * lowSpeedFactor * highSpeedFactor * Math.sign(vForward);
+  // Turning towards the low side of a banked corner, the tilt holds the car in.
+  const targetYaw = bankTurn === 0 ? levelYaw : levelYaw * (1 + bankTurn * Math.sign(levelYaw));
   const yawRate = approach(car.yawRate, targetYaw, p.yawResponse, dt);
 
   const velocity = add(scale(fwd, vForward), scale(side, vLateral));

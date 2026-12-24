@@ -67,6 +67,7 @@ import {
   TYRE_PARAMS,
   quantizeState,
   roadOf,
+  roadOn,
   scale,
   SLIPSTREAM_PARAMS,
   stepGame,
@@ -86,6 +87,7 @@ import {
   type SimContext,
   type Track,
   type TrackDefinition,
+  type TrackSide,
   fitTyres,
   type Forecast,
   type TyreCompound,
@@ -112,6 +114,12 @@ const runoffCode = { grass: 'g', gravel: 'v', asphalt: 'a' } as const;
 const STRIDE = 7;
 const every = <T>(list: readonly T[]): T[] => list.filter((_, i) => i % STRIDE === 0);
 
+/** The real run-offs of one side, every `STRIDE`th sample: each band's code and width (m). */
+const bandsOf = (track: Track, side: TrackSide): string[] =>
+  every(track.sides[side].bands!).map((bands) =>
+    bands.map((b) => `${runoffCode[b.kind]}${b.width}`).join(' '),
+  );
+
 /** A compiled track: its counts, every `STRIDE`th sample and wall (exact doubles), all its kerbs. */
 function trackSummary(track: Track): unknown {
   return {
@@ -132,6 +140,9 @@ function trackSummary(track: Track): unknown {
       left: track.sides.left.runoff.map((r) => runoffCode[r]).join(''),
       right: track.sides.right.runoff.map((r) => runoffCode[r]).join(''),
     },
+    ...(track.sides.left.bands && {
+      bands: { left: bandsOf(track, 'left'), right: bandsOf(track, 'right') },
+    }),
     wallCount: track.walls.length,
     walls: every(track.walls).map((w) => [
       w.a.x,
@@ -165,6 +176,7 @@ function probes(track: Track, count: number): unknown[] {
       halfWidth: loc.halfWidth,
       height: loc.height,
       grade: loc.grade,
+      bank: loc.bank,
       surface: surfaceAt(track, p),
     });
   }
@@ -197,7 +209,9 @@ function driver(car: CarState, track: Track, style: Style, tick: number): InputC
   const onPit = style.pit && pitRoute >= 0;
   const road = onPit
     ? track.routes[pitRoute]!
-    : roadOf(track, locateOnTrack(track, car.position).route);
+    : track.crossing
+      ? roadOn(track, car.level)
+      : roadOf(track, locateOnTrack(track, car.position).route);
   const loc = locateOnLoop(road, car.position);
   const n = road.samples.length;
   const ahead = road.samples[(loc.index + 6) % n]!;
@@ -291,6 +305,32 @@ const SCENARIOS: readonly Scenario[] = [
       a: { offset: -1, speed: 75, weave: 2 },
       b: { offset: 1, speed: 80, weave: 7 },
       c: { offset: 0, speed: 85, weave: 12 },
+    },
+  },
+  {
+    // A figure of eight: the lap goes under its own bridge, then over it (`Track.crossing`).
+    name: 'suzuka',
+    circuit: 'Suzuka',
+    pitLane: true,
+    damage: false,
+    rain: false,
+    ticks: 8400,
+    styles: {
+      a: { offset: -1, speed: 62, weave: 1 },
+      b: { offset: 1, speed: 50, weave: 2 },
+    },
+  },
+  {
+    // Banked corners (`TrackDefinition.banking`), driven low and high.
+    name: 'zandvoort',
+    circuit: 'Zandvoort',
+    pitLane: true,
+    damage: false,
+    rain: false,
+    ticks: 5400,
+    styles: {
+      a: { offset: -3, speed: 62, weave: 1 },
+      b: { offset: 3, speed: 55, weave: 3 },
     },
   },
 ];

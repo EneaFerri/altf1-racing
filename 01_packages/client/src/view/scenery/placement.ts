@@ -248,7 +248,7 @@ export function polygonBounds(polygon: readonly Vec2[]): Area {
 export function clearance(track: Track, p: Vec2): number {
   const loc = locateOnTrack(track, p);
   const side = loc.lateral >= 0 ? 'right' : 'left';
-  // A run-off area widens the main loop's only.
+  // Only the main loop's run-off changes along the lap.
   const runoff = loc.route < 0 ? runoffAt(track, side, loc.index) : track.runoffWidth;
   return Math.abs(loc.lateral) - loc.halfWidth - runoff;
 }
@@ -410,7 +410,7 @@ export function mooredBoats(
           const mid = length / 2 + sternOff;
           const at = vec2(a.x + along.x * s + bow.x * mid, a.z + along.z * s + bow.z * mid);
           const corners = boatCorners({ at, bow, length });
-          const onWater = corners.every(
+          const onWater = [at, ...corners].every(
             (c) =>
               water.some((ring) => insidePolygon(c, ring)) &&
               !areas.some((ring) => insidePolygon(c, ring)),

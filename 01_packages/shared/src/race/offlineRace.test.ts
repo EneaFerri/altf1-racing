@@ -27,7 +27,8 @@ describe('single-player Grand Prix, headless (S.5)', () => {
       for (const level of ['hard', 'medium'] as const) {
         lapOf.set(level, botLapTicks(room.sim, level)!);
       }
-      expect(lapOf.get('hard')! / TICK_RATE).toBeCloseTo(78.5, 0); // the calibrated pole, near
+      // The real pole, near (bot.test.ts).
+      expect(Math.abs(lapOf.get('hard')! / TICK_RATE / 78.79 - 1)).toBeLessThan(0.015);
       const gp = new GrandPrix(room, () => 0.5);
       const [manager, ...rest] = seats;
       gp.add(manager!.id, manager!.name);

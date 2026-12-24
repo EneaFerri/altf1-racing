@@ -35,13 +35,20 @@ private enum Screen: Hashable {
     case lobbyProblem(label: String, LobbyProblem)
     /// The graphics quality (Q).
     case quality
+    /// iOS: steering by tilt or touch, the tilt's sensitivity (I.1).
+    case controls
 }
 
 private enum GameMode: Hashable {
-    case singleplayer, multiplayer, quality, sound
+    case singleplayer, multiplayer, quality, sound, controls
 }
 
-private let back = "W/S · Enter — Esc: back"
+/// The Controls menu's rows (iOS).
+private enum ControlRow: Hashable {
+    case steering, sensitivity
+}
+
+private let back = keyHint("W/S · Enter — Esc: back")
 
 /// The start flow (the web's `singleplayer/start.ts`): mode → single-player mode → (Grand Prix: team)
 /// → circuit → (Grand Prix, where it may rain: weather) → the session; and multiplayer's
@@ -54,6 +61,11 @@ struct StartView: View {
     @State private var recordsTrack: String?
     /// The game's sound (A.2): the Sound row switches it in place.
     @State private var soundOn = SoundSettings.on
+    #if os(iOS)
+        /// The Controls menu's rows switch in place too.
+        @State private var steering = ControlSettings.steering
+        @State private var sensitivity = ControlSettings.sensitivity
+    #endif
 
     var body: some View {
         ZStack {
@@ -95,23 +107,21 @@ struct StartView: View {
         case .mode:
             ListMenu(
                 label: "MODE",
-                items: [
-                    ListMenuItem(name: "Singleplayer", detail: "tracks · bot", value: GameMode.singleplayer),
-                    ListMenuItem(name: "Multiplayer", detail: "online lobby", value: GameMode.multiplayer),
-                    ListMenuItem(name: "Quality", detail: GraphicsQuality.current.name, value: GameMode.quality),
-                    ListMenuItem(name: "Sound", detail: SoundSettings.label(soundOn), value: GameMode.sound),
-                ],
-                hint: "W/S · Enter"
+                items: modeItems,
+                hint: keyHint("W/S · Enter")
             ) { mode in
                 switch mode {
                 case .singleplayer: screen = .singleplayer
                 case .multiplayer: screen = .nickname
                 case .quality: screen = .quality
+                case .controls: screen = .controls
                 case .sound:
                     soundOn.toggle()
                     SoundSettings.on = soundOn
                 }
             }
+        case .controls:
+            controlsMenu
         case .quality:
             ListMenu(
                 label: "QUALITY",
@@ -144,7 +154,7 @@ struct StartView: View {
             ListMenu(
                 label: "GRAND PRIX · TEAM",
                 items: Teams.all.map { ListMenuItem(name: $0.name, detail: $0.drivers.joined(separator: " · "), value: $0.id) },
-                hint: "\(back) — you take the seat of one of its drivers",
+                hint: [back, "you take the seat of one of its drivers"].filter { !$0.isEmpty }.joined(separator: " — "),
                 back: { screen = .singleplayer }
             ) { screen = .gpTrack($0) }
         case .gpTrack(let team):
@@ -176,14 +186,14 @@ struct StartView: View {
             ListMenu(
                 label: "MULTIPLAYER · MODE",
                 items: LobbyText.modeItems(lobby.rooms),
-                hint: "W/S · Enter — Esc: back to the start",
+                hint: keyHint("W/S · Enter — Esc: back to the start"),
                 back: leaveServer
             ) { screen = .onlineTrack($0) }
         case .onlineTrack(let mode):
             ListMenu(
                 label: "\(LobbyText.modeName(mode).uppercased()) · TRACK",
                 items: LobbyText.trackItems(mode, lobby.rooms, known: Set(circuits.map(\.name))),
-                hint: "W/S · Enter — Esc: back to the start",
+                hint: keyHint("W/S · Enter — Esc: back to the start"),
                 back: leaveServer,
                 content: OnlineMode.recordModes.contains(mode) ? AnyView(records(mode)) : nil,
                 onSelect: { recordsTrack = $0 }
@@ -203,10 +213,55 @@ struct StartView: View {
             ListMenu(
                 label: label,
                 items: [ListMenuItem(name: "Back to the start", detail: LobbyText.problem(problem), value: 0)],
-                hint: "Enter / Esc",
+                hint: keyHint("Enter / Esc"),
                 back: leaveServer
             ) { _ in leaveServer() }
         }
+    }
+
+    /// The start menu's rows; on iOS the Controls too.
+    private var modeItems: [ListMenuItem<GameMode>] {
+        var items = [
+            ListMenuItem(name: "Singleplayer", detail: "tracks · bot", value: GameMode.singleplayer),
+            ListMenuItem(name: "Multiplayer", detail: "online lobby", value: GameMode.multiplayer),
+            ListMenuItem(name: "Quality", detail: GraphicsQuality.current.name, value: GameMode.quality),
+        ]
+        #if os(iOS)
+            items.append(ListMenuItem(name: "Controls", detail: "steering: \(steering.name.lowercased())", value: .controls))
+        #endif
+        items.append(ListMenuItem(name: "Sound", detail: SoundSettings.label(soundOn), value: .sound))
+        return items
+    }
+
+    /// iOS: how to steer, and how far to tilt for full lock; each row switches in place.
+    @ViewBuilder private var controlsMenu: some View {
+        #if os(iOS)
+            ListMenu(
+                label: "CONTROLS",
+                items: [
+                    ListMenuItem(
+                        name: "Steering: \(steering.name)",
+                        detail: TiltSteering.available ? steering.detail : "touch: this device cannot tilt",
+                        value: ControlRow.steering, disabled: !TiltSteering.available),
+                    ListMenuItem(
+                        name: "Tilt sensitivity: \(sensitivity.name)",
+                        detail: "full lock at \(Int(sensitivity.fullLockDegrees))°",
+                        value: ControlRow.sensitivity, disabled: steering != .tilt),
+                ],
+                hint: "Left half: brake (again once stopped: reverse) · right half: throttle",
+                back: { screen = .mode }
+            ) { row in
+                switch row {
+                case .steering:
+                    steering = steering == .tilt ? .touch : .tilt
+                    ControlSettings.steering = steering
+                case .sensitivity:
+                    let all = TiltSensitivity.allCases
+                    sensitivity = all[(all.firstIndex(of: sensitivity)! + 1) % all.count]
+                    ControlSettings.sensitivity = sensitivity
+                }
+            }
+        #endif
     }
 
     /// The record board of the online track menu's selected circuit (TOP 10).

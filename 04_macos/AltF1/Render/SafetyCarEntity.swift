@@ -1,5 +1,9 @@
 import AltF1Core
-import AppKit
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
 import RealityKit
 
 /// The safety car (R.3, the web's `SafetyCarView`; rebuilt after the owner's photo, R.3b): a red
@@ -288,6 +292,7 @@ final class SafetyCarEntity {
         root.orientation =
             simd_quatf(angle: Float(pose.heading), axis: SIMD3(0, 1, 0))
             * simd_quatf(angle: Float(pose.pitch), axis: SIMD3(1, 0, 0))
+            * simd_quatf(angle: Float(pose.roll), axis: SIMD3(0, 0, 1))
         let steer = simd_quatf(angle: -Float(pose.steer) * 0.4, axis: SIMD3(0, 1, 0))
         for pivot in frontPivots { pivot.orientation = steer }
         spin -= Float(pose.forwardSpeed * frameSeconds) / Self.wheelRadius
@@ -343,7 +348,7 @@ final class SafetyCarEntity {
 
     private static func glow(_ colour: SIMD3<Float>, _ intensity: Float) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
-        let tint = NSColor(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1)
+        let tint = PlatformColor(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1)
         material.baseColor = .init(tint: tint)
         material.emissiveColor = .init(color: tint)
         material.emissiveIntensity = intensity
@@ -432,15 +437,7 @@ final class SafetyCarEntity {
             flame(0.3, 0.76, upper: 0.98, lower: 0.8, bow: 0.06, black)
             flame(0.46, 0.64, upper: 0.72, lower: 0.6, bow: 0.04, paint)
         }
-        let graphics = NSGraphicsContext(cgContext: context, flipped: false)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = graphics
-        let font = NSFont.systemFont(ofSize: top * (plate ? 0.6 : 0.34), weight: .black).withTraits(italic: !plate)
-        let colour = plate ? NSColor(white: 0.04, alpha: 1) : NSColor(white: 0.97, alpha: 1)
-        let text = NSAttributedString(string: "SAFETY CAR", attributes: [.font: font, .foregroundColor: colour, .kern: 2])
-        let bounds = text.size()
-        text.draw(at: CGPoint(x: (CGFloat(w) - bounds.width) / 2, y: plate ? (top - bounds.height) / 2 : top * 0.07))
-        NSGraphicsContext.restoreGraphicsState()
+        lettering(context, width: CGFloat(w), top: top, plate: plate)
         guard let image = context.makeImage(),
             let texture = try? TextureResource(image: image, options: .init(semantic: .color))
         else { return nil }
@@ -453,10 +450,35 @@ final class SafetyCarEntity {
     }
 }
 
-private extension NSFont {
-    /// This font, slanted (the flanks' lettering leans forward).
-    func withTraits(italic: Bool) -> NSFont {
-        guard italic else { return self }
-        return NSFontManager.shared.convert(self, toHaveTrait: .italicFontMask)
-    }
+/// `SAFETY CAR` across a decal `width` × `top` drawn in `context` (origin bottom left): centred on
+/// a plate, low on a door, slanted forward there.
+private func lettering(_ context: CGContext, width: CGFloat, top: CGFloat, plate: Bool) {
+    let colour = plate ? PlatformColor(white: 0.04, alpha: 1) : PlatformColor(white: 0.97, alpha: 1)
+    #if os(macOS)
+        let graphics = NSGraphicsContext(cgContext: context, flipped: false)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = graphics
+        var font = NSFont.systemFont(ofSize: top * (plate ? 0.6 : 0.34), weight: .black)
+        if !plate { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
+        let text = NSAttributedString(string: "SAFETY CAR", attributes: [.font: font, .foregroundColor: colour, .kern: 2])
+        let bounds = text.size()
+        text.draw(at: CGPoint(x: (width - bounds.width) / 2, y: plate ? (top - bounds.height) / 2 : top * 0.07))
+        NSGraphicsContext.restoreGraphicsState()
+    #else
+        // UIKit draws top down: flip the context, and place the text from the top.
+        var font = UIFont.systemFont(ofSize: top * (plate ? 0.6 : 0.34), weight: .black)
+        if !plate, let slanted = font.fontDescriptor.withSymbolicTraits(.traitItalic) {
+            font = UIFont(descriptor: slanted, size: font.pointSize)
+        }
+        let text = NSAttributedString(string: "SAFETY CAR", attributes: [.font: font, .foregroundColor: colour, .kern: 2])
+        let bounds = text.size()
+        let y = plate ? (top - bounds.height) / 2 : top * 0.07
+        context.saveGState()
+        context.translateBy(x: 0, y: top)
+        context.scaleBy(x: 1, y: -1)
+        UIGraphicsPushContext(context)
+        text.draw(at: CGPoint(x: (width - bounds.width) / 2, y: top - y - bounds.height))
+        UIGraphicsPopContext()
+        context.restoreGState()
+    #endif
 }

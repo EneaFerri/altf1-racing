@@ -6,6 +6,9 @@
  * have moved: scale, widths, run-off).
  */
 
+import { CIRCUITS_2026 } from './circuits2026.ts';
+import { PHOTO, RUNOFFS, type RunoffMarks } from './runoffs.ts';
+
 /** The real asphalt width at one point of the lap; eased to the next mark (see generate.ts). */
 export interface WidthMark {
   /** Distance from the line along the profile's centreline (m, real scale). */
@@ -22,7 +25,8 @@ export interface WidthMark {
  * A corner made sharper than the real one (owner's choice: one you must brake for). Our car turns
  * far tighter than an F1, so a real 90° corner with a round apex is nearly flat out on its wide
  * line. Rebuilt as its two legs, straight on from `span` m either side of the apex, joined by the
- * tightest arc the walls allow (see generate.ts).
+ * tightest arc the walls allow (see generate.ts). Fitted corner by corner so that none the real
+ * pole lifts for is taken flat (difficulty.ts); a long one as two or three arcs.
  */
 export interface SharpCorner {
   /** Distance of its apex from the line along the profile's centreline (m, real scale). */
@@ -35,18 +39,27 @@ export interface SharpCorner {
    * a corner you must brake for, but only a little (Jeddah's turn 4).
    */
   readonly radius?: number;
+  /**
+   * The corner's vertex pushed this much further out (m, game scale), its legs turning a little
+   * towards it first: a fast kink the real cars must lift for turns too little to need it in the
+   * game at any radius (Hungaroring's turn 4). Default 0.
+   */
+  readonly push?: number;
 }
 
 /**
- * An escape area: the run-off `width` m wider (game m) on `side` over `length` m round `at` (real
- * m along the profile's centreline), as the real one outside a corner (Baku's turn 16).
+ * A banked corner over `length` m round `at` (real m along the profile's centreline), its ramps
+ * included: the tilt across the road from its inside edge (`bottom`) to its outside one (`top`),
+ * in degrees. See 01_docs/track.md#banking.
  */
-export interface RunoffAreaConfig {
+export interface BankedCornerConfig {
   readonly at: number;
   readonly length: number;
-  readonly side: 'left' | 'right';
-  readonly width: number;
+  readonly inside: 'left' | 'right';
+  readonly bottom: number;
+  readonly top: number;
   readonly place: string;
+  readonly source: string;
 }
 
 /** A grandstand placed by hand (temporary stands are not in OSM). Real metres. */
@@ -165,10 +178,10 @@ export interface CircuitConfig {
    */
   readonly lowestHeight?: number;
   /**
-   * A flat circuit with one rise (Miami's chicane, on a bridge over an access ramp): the profile's
-   * heights (OpenF1 z) over this stretch only, above its level at `from` and scaled so the highest
-   * point is `rise` m up (a published figure); flat at 0 everywhere else, never under it. No land
-   * (terrain) needed: the ground stays flat (01_docs/elevation.md). Real m along the profile.
+   * With elevation: one rise the pole lap's heights are too coarse for (Miami's chicane, on a bridge
+   * over an access ramp): over this stretch the road runs level between its two ends, the
+   * profile's own rise on top scaled so its highest point is `rise` m up (a published figure). The
+   * ground stays level under it: it is a bridge (01_docs/elevation.md). Real m along the profile.
    */
   readonly crest?: {
     readonly from: number;
@@ -178,10 +191,22 @@ export interface CircuitConfig {
     readonly source: string;
   };
   /**
+   * Where the circuit crosses over itself on a bridge (Suzuka): real m along the profile where its
+   * lower and its upper road pass it, and how far above the lower one's surface the upper one's is
+   * (m; the pole lap's heights are too coarse for it). The two roads are not pushed apart there
+   * (`TrackDefinition.crossing`, 01_docs/track.md#crossings).
+   */
+  readonly crossing?: { readonly under: number; readonly over: number; readonly rise: number };
+  /**
    * With elevation: the surface of the circuit's own sea (m above the oceans), when not 0: Baku's
    * Caspian, at -29 m (SRTM). Heights are then kept above it, where the sea is drawn (terrainOf).
    */
   readonly seaLevel?: number;
+  /**
+   * With elevation, inland and high up (Mexico City, Las Vegas): heights are measured from this one
+   * (m above sea level), so what is drawn at 0 (far mountains) stands on the plain (terrainOf).
+   */
+  readonly datum?: number;
   /** Exported constant of the generated TrackDefinition, and its display name. */
   readonly constName: string;
   readonly name: string;
@@ -195,6 +220,11 @@ export interface CircuitConfig {
    */
   readonly osmRelation?: number;
   readonly osmWays?: OsmWays;
+  /**
+   * The pit lane's OSM ways, where the relation gives them no pit lane role: left out of it (Sakhir,
+   * Zandvoort) or among the track's own ways (Spielberg, Yas Marina), from which they are taken out.
+   */
+  readonly pitLaneWays?: readonly number[];
   /** Published width range of the whole circuit (m), and where it comes from. */
   readonly widthRange: readonly [number, number];
   readonly widthSource: string;
@@ -202,14 +232,10 @@ export interface CircuitConfig {
   readonly widths: readonly WidthMark[];
 
   // ---- Adaptation to the game ----
-  /** Game width / real width, when not WIDTH_FACTOR (see there). */
-  readonly widthFactor?: number;
   /** Uniform scale of the real circuit, calibrated so the Hard bot laps in the real pole time. */
   readonly scale: number;
   /** Direction of the start straight seen from above (degrees, 0 = right, 90 = up): as in the PNG. */
   readonly lineDirection: number;
-  /** Distance from the asphalt edge to the wall (m, game scale). */
-  readonly runoffWidth: number;
   readonly kerbs: 'corners' | 'everywhere';
   /** The real pit lane speed limit (km/h; default 80, Monaco's 60): Phase 4, see pitLane.ts. */
   readonly pitSpeedLimit?: number;
@@ -245,6 +271,11 @@ export interface CircuitConfig {
    */
   readonly pitLaneFollow?: number;
   /**
+   * OSM draws the lane with few points (Suzuka's: 270 m from one to the next): its segments are
+   * split every this many metres (real), so that it follows the track beside it. Default: as it is.
+   */
+  readonly pitLaneStep?: number;
+  /**
    * OSM's lane is cut where it reaches this far along the lap (m, real, from the line), and rejoins
    * the track's edge there (needs `pitLaneAtEdge`): Spa's real exit rounds La Source's inside to
    * the run down to Eau Rouge, where the game's tighter hairpin leaves it no room. Default: the
@@ -252,15 +283,25 @@ export interface CircuitConfig {
    */
   readonly pitLaneEnd?: number;
   /**
+   * The same at its start: OSM's lane is left out until this far along the lap (m, real, from the
+   * line), and leaves the track's edge there (Austin's rounds the inside of the last hairpin).
+   */
+  readonly pitLaneStart?: number;
+  /**
    * The boxes `spacing` m apart, centred where the lane passes the start line, and the limiter only
    * `margin` m before the first and after the last (São Paulo's lane is 1350 m long). Default: the
    * limit lines where the lane is fully beside the track, the boxes over the garages or spread.
+   * `shift`: centred this many metres past the line instead (Austin's, right after the last corner).
    */
-  readonly pitBoxesAtLine?: { readonly spacing: number; readonly margin: number };
+  readonly pitBoxesAtLine?: {
+    readonly spacing: number;
+    readonly margin: number;
+    readonly shift?: number;
+  };
   /**
-   * Town circuits: the garages stand only from `from` to `to` (m, real, along the profile's
-   * centreline from the line; may wrap over it), as the real pit building (Jeddah's, along the start
-   * straight). Default: along the lane but for its ends.
+   * Where the garages are a row of boxes: they stand only from `from` to `to` (m, real, along the
+   * profile's centreline from the line; may wrap over it), as the real pit building (Jeddah's, along
+   * the start straight). Default: along the lane but for its ends.
    */
   readonly pitGarages?: { readonly from: number; readonly to: number };
   /**
@@ -271,14 +312,10 @@ export interface CircuitConfig {
   readonly pitBuildingsByLane?: boolean;
   /** Corners made sharper than the real ones, sorted by `at`. */
   readonly sharpCorners?: readonly SharpCorner[];
-  /** Escape areas: the run-off wider on one side (01_docs/track.md). */
-  readonly runoffAreas?: readonly RunoffAreaConfig[];
-  /**
-   * An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them, the
-   * run-off narrows (`TrackDefinition.narrowInsideRunoff`) instead of the corner being opened, so
-   * its corners can be as tight as the real ones are slow.
-   */
-  readonly narrowInsideRunoff?: boolean;
+  /** The real run-offs, side by side with the lap: surfaces and barriers (runoffs.ts). */
+  readonly runoffs: RunoffMarks;
+  /** Banked corners (Zandvoort's). */
+  readonly banking?: readonly BankedCornerConfig[];
 
   // ---- Scenery (scenery.ts) ----
   /**
@@ -286,6 +323,8 @@ export interface CircuitConfig {
    * tunnel, from OSM (Monaco). See 01_docs/themes.md.
    */
   readonly town?: boolean;
+  /** Its OSM tunnel ways are one tunnel, whatever lies between them (Monaco). */
+  readonly oneTunnel?: boolean;
   /** Grandstands placed by hand where OSM has none. */
   readonly stands?: readonly HandStand[];
   /**
@@ -307,19 +346,14 @@ export interface CircuitConfig {
   readonly notStands?: readonly string[];
   /** Buildings, lakes and domes around a park circuit, and the volcanoes' bearing. */
   readonly surroundings?: Surroundings;
-}
-
-/**
- * Game width = real width × WIDTH_FACTOR, the default of every new circuit (owner, 2026-11-17: was
- * 1.6), so their differences stay. Not multiplied by `scale`: that only fits the lap time. A circuit
- * may set its own `widthFactor`: Monza and Barcelona keep 1.6 (built with it); Monaco and Singapore
- * keep the real car-to-road ratio (1.2) so that overtaking stays as hard as in reality.
- */
-export const WIDTH_FACTOR = 1.4;
-
-/** A circuit's game width / real width. */
-export function widthFactorOf(circuit: CircuitConfig): number {
-  return circuit.widthFactor ?? WIDTH_FACTOR;
+  /** A town building's height when OSM has none (m); default: a dense town's, 18. */
+  readonly townHeight?: number;
+  /**
+   * Where the circuit's own props stand (scenery/props/<id>.ts, 01_docs/themes.md#props), by name: an
+   * OSM way (a building: its footprint) or a point, [lat, lon]. Generated as `<ID>_PLACES`; the
+   * buildings and stands there are left to the props.
+   */
+  readonly places?: Readonly<Record<string, number | readonly [lat: number, lon: number]>>;
 }
 
 /**
@@ -358,23 +392,6 @@ const FIA_MINIMUM = 'FIA Appendix O: 12 m, the minimum of a new Grade 1 circuit'
 const JEDDAH_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 /** Lusail: the official figure, the same all round (MotoGP's circuit specs). */
 const MOTOGP_LUSAIL = 'motogp.com circuit specs: 12 m';
-/**
- * Spa: no width published, no asphalt areas in OSM: the FIA's minimum (12 m) in the tight corners,
- * La Source and the Bus Stop narrower (11 m, owner's choice: tighter still), wider on the straights,
- * the grid and the fast sweepers, within 11–15 m.
- */
-const SPA_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
-/**
- * Silverstone: 15 m, the GP circuit's published width (MotoGP races on the same layout); the grid
- * on the Hamilton Straight estimated wider, 18 m.
- */
-const MOTOGP_SILVERSTONE = 'motogp.com circuit specs: 15 m';
-const SILVERSTONE_WIDTHS = `${MOTOGP_SILVERSTONE}; the grid estimated wider`;
-/**
- * Miami: no width published (searched: the F1, the designers, circuit guides), no asphalt areas in
- * OSM: estimated as Jeddah's, within 12–15 m.
- */
-const MIAMI_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
 
 const MONACO: CircuitConfig = {
@@ -405,13 +422,22 @@ const MONACO: CircuitConfig = {
     { at: 2950, width: 9, place: 'Anthony Noghes' },
     { at: 3150, width: 12, place: 'start/finish straight', source: ILLMAN },
   ],
-  // Real car-to-road ratio (our car is 2.2 m wide, an F1 2 m): overtaking as hard as in reality.
-  widthFactor: 1.2,
-  scale: 1.133,
+  scale: 1.0695,
+  sharpCorners: [
+    { at: 752, span: 40, radius: 32, push: 4, place: 'Massenet (turn 3)' },
+    { at: 865, span: 30, radius: 22, push: 4, place: 'Casino (turn 4)' },
+    { at: 1105, span: 26, radius: 14, place: 'Mirabeau Haute (turn 5)' },
+    { at: 1375, span: 60, radius: 16, place: 'Portier (turn 8)' },
+    { at: 2020, span: 15, place: 'the Nouvelle Chicane (turn 10)' },
+    { at: 2060, span: 10, place: 'the Nouvelle Chicane (turn 11)' },
+    { at: 2300, span: 40, radius: 26, push: 6, place: 'Tabac (turn 12)' },
+    { at: 2861, span: 25, place: 'La Rascasse (turn 18)' },
+  ],
   lineDirection: 80,
-  runoffWidth: 3,
+  runoffs: RUNOFFS.monaco,
   kerbs: 'corners',
   town: true,
+  oneTunnel: true,
   pitSpeedLimit: 60,
   pitLaneAtEdge: true,
   // Phase 3: its real heights (01_docs/elevation.md). The harbour front (Tabac, Piscine) on its
@@ -444,20 +470,32 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 0, width: 12, place: 'Rettifilo di partenza (start straight)' },
       { at: 790, width: 12, place: 'braking for the Variante del Rettifilo' },
       { at: 945, width: 10, place: 'Variante del Rettifilo' },
-      { at: 1300, width: 11, place: 'Curva Biassono (Curva Grande)' },
+      { at: 1300, width: 10.5, place: 'Curva Biassono (Curva Grande)', source: PHOTO },
       { at: 2120, width: 10, place: 'Variante della Roggia' },
       { at: 2530, width: 10, place: 'Lesmo 1' },
       { at: 2845, width: 10, place: 'Lesmo 2' },
       { at: 3300, width: 11, place: 'Curva del Serraglio' },
       { at: 3920, width: 10, place: 'Variante Ascari' },
-      { at: 4500, width: 11, place: 'Rettifilo centrale (back straight)' },
+      { at: 4400, width: 10, place: 'Rettifilo centrale (back straight)', source: PHOTO },
+      { at: 4900, width: 10, place: 'Rettifilo centrale (back straight)', source: PHOTO },
       { at: 5150, width: 12, place: 'Curva Alboreto (Parabolica)' },
     ],
-    scale: 0.948,
-    // Built with the old default (1.6): kept as it is (owner).
-    widthFactor: 1.6,
+    scale: 0.8815,
     lineDirection: 180,
-    runoffWidth: 10,
+    runoffs: RUNOFFS.monza,
+    sharpCorners: [
+      { at: 884, span: 21, radius: 14, place: 'Variante del Rettifilo (turn 1)' },
+      { at: 925, span: 21, radius: 13, place: 'Variante del Rettifilo (turn 2)' },
+      { at: 2095, span: 22, radius: 18, place: 'Variante della Roggia (turn 4)' },
+      { at: 2138, span: 22, radius: 18, place: 'Variante della Roggia (turn 5)' },
+      { at: 2470, span: 60, radius: 23, place: 'Lesmo 1 (turn 6)' },
+      { at: 2828, span: 40, radius: 23, push: 6, place: 'Lesmo 2 (turn 7)' },
+      { at: 3889, span: 30, radius: 27, place: 'Variante Ascari (turn 8)' },
+      { at: 3953, span: 30, radius: 27, place: 'Variante Ascari (turn 9)' },
+      { at: 5085, span: 60, radius: 32, place: 'Curva Alboreto (Parabolica, turn 11)' },
+    ],
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
     kerbs: 'corners',
   },
   {
@@ -469,8 +507,8 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     widthRange: [12, 14],
     widthSource: CATALUNYA,
     widths: [
-      { at: 0, width: 14, place: 'main straight' },
-      { at: 720, width: 14, place: 'braking for turn 1 (Elf)' },
+      { at: 0, width: 13, place: 'main straight', source: PHOTO },
+      { at: 720, width: 13, place: 'braking for turn 1 (Elf)', source: PHOTO },
       { at: 850, width: 13, place: 'turns 1–2' },
       { at: 1200, width: 12, place: 'turn 3 (Renault)' },
       { at: 1700, width: 12, place: 'turn 4 (Repsol)' },
@@ -483,11 +521,23 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 4000, width: 12, place: 'turn 13' },
       { at: 4300, width: 12, place: 'turn 14 (New Holland)' },
     ],
-    scale: 1.011,
-    // Built with the old default (1.6): kept as it is (owner).
-    widthFactor: 1.6,
+    scale: 0.9229,
+    sharpCorners: [
+      { at: 785, span: 24, radius: 27, place: 'Elf (turn 1, entry)' },
+      { at: 835, span: 24, radius: 27, place: 'Elf (turn 1, exit)' },
+      { at: 885, span: 24, radius: 27, place: 'turn 2' },
+      { at: 1659, span: 43, radius: 32, place: 'Repsol (turn 4, entry)' },
+      { at: 1749, span: 43, radius: 32, place: 'Repsol (turn 4, exit)' },
+      { at: 2030, span: 57, radius: 16, place: 'Seat (turn 5, entry)' },
+      { at: 2150, span: 57, radius: 16, place: 'Seat (turn 5, exit)' },
+      { at: 2509, span: 60, radius: 27, place: 'turn 7' },
+      { at: 3722, span: 21, radius: 16, push: 12, place: 'Banc Sabadell (turn 12, entry)' },
+      { at: 3766, span: 21, radius: 16, push: 12, place: 'Banc Sabadell (turn 12, exit)' },
+    ],
     lineDirection: 180,
-    runoffWidth: 10,
+    runoffs: RUNOFFS.barcelona,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
     kerbs: 'corners',
   },
   MONACO,
@@ -516,21 +566,28 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 4000, width: 14.6, place: 'turns 16–17 (Peraltada exit)', source: OSM_AREAS },
       { at: 4200, width: 14.7, place: 'main straight', source: OSM_AREAS },
     ],
-    scale: 0.9858,
+    scale: 0.9482,
     lineDirection: 20,
-    // 10 m (Monza, Barcelona) leaves the walls no room in the tight corners (real radii 14–20 m:
-    // turns 4–6, the stadium), and the sharp corners' arcs are as tight as it lets them be.
-    runoffWidth: 4,
+    runoffs: RUNOFFS.mexico,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
+    dem: 'srtm30m',
+    datum: 2221,
     kerbs: 'corners',
-    // Owner's choice: the 90° corners made sharp, so that you must brake for them.
     sharpCorners: [
-      { at: 1185, span: 30, place: 'turn 1' },
+      { at: 1185, span: 30, radius: 16, place: 'turn 1' },
+      { at: 1248, span: 43, radius: 27, place: 'turn 2' },
+      { at: 1338, span: 43, radius: 27, place: 'turn 3' },
       { at: 2020, span: 28, place: 'turn 4' },
       { at: 2092, span: 30, place: 'turn 5' },
-      { at: 2235, span: 40, place: 'turn 6' },
+      { at: 2172, span: 31, radius: 16, place: 'turn 6 (entry)' },
+      { at: 2237, span: 31, radius: 16, place: 'turn 6 (middle)' },
+      { at: 2302, span: 31, radius: 16, place: 'turn 6 (exit)' },
+      { at: 2590, span: 40, radius: 23, push: 12, place: 'turn 7' },
+      { at: 2954, span: 40, radius: 23, push: 12, place: 'turn 10' },
       { at: 3618, span: 25, place: 'turn 12 (into the stadium)' },
       { at: 3795, span: 28, place: 'turn 13 (Foro Sol)' },
-      { at: 3982, span: 28, place: 'turn 16' },
+      { at: 3982, span: 60, radius: 16, place: 'turn 16' },
     ],
     // Turns 12–16 run through the Foro Sol, in front of its stands; the ballpark stands in the infield.
     stadiums: [
@@ -543,8 +600,8 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     // The GP's temporary grandstands, on the outside of the corners (the pits are on the right).
     stands: [
       { name: 'Grada Curva 1', at: 1090, length: 140, depth: 16, side: 'left' },
-      { name: 'Grada Curva 3', at: 1350, length: 70, depth: 14, side: 'left' },
-      { name: 'Grada Curva 4', at: 1985, length: 80, depth: 14, side: 'right' },
+      { name: 'Grada Curva 3', at: 1355, length: 70, depth: 14, side: 'left' },
+      { name: 'Grada Curva 4', at: 1960, length: 80, depth: 14, side: 'right' },
       { name: 'Grada Curvas 5–6', at: 2170, length: 70, depth: 14, side: 'left' },
       { name: 'Grada Eses', at: 2700, length: 160, depth: 14, side: 'left' },
       { name: 'Grada Curva 12', at: 3560, length: 80, depth: 14, side: 'left' },
@@ -578,14 +635,26 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 3800, width: 13.2, place: 'Raffles Avenue, turn 14', source: OSM_LANES },
       { at: 4250, width: 10, place: 'Raffles Avenue, turn 16', source: OSM_LANES },
       { at: 4400, width: 11, place: 'Bay section (purpose-built)' },
-      { at: 4700, width: 11, place: 'last corner, under the grandstand' },
-      { at: 4891, width: 14, place: 'start/finish straight (purpose-built)' },
+      { at: 4700, width: 13.2, place: 'last corner, under the grandstand' },
+      { at: 4740, width: 13.3, place: 'last corner (exit)' },
+      { at: 4770, width: 14, place: 'start/finish straight (purpose-built)' },
     ],
-    // Owner's choice: a narrow street circuit, the real car-to-road ratio like Monaco.
-    widthFactor: 1.2,
-    scale: 1.048,
+    scale: 0.9588,
+    sharpCorners: [
+      { at: 511, span: 21, radius: 16, push: 12, place: 'turn 3 (entry)' },
+      { at: 555, span: 21, radius: 16, push: 12, place: 'turn 3 (exit)' },
+      { at: 940, span: 40, radius: 23, place: 'turn 5' },
+      { at: 2165, span: 40, radius: 16, place: 'turn 9' },
+      { at: 2741, span: 21, radius: 16, push: 12, place: 'turn 11' },
+      { at: 2785, span: 21, radius: 16, push: 12, place: 'turn 12' },
+      { at: 4639, span: 60, radius: 23, push: 12, place: 'turn 18' },
+    ],
     lineDirection: 95,
-    runoffWidth: 3,
+    runoffs: RUNOFFS.singapore,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
+    dem: 'srtm30m',
+    lowestHeight: 2.5,
     kerbs: 'corners',
     pitSpeedLimit: 60,
     // Its real exit runs into turns 1–2: joined at the track's edge, as Monaco's (no folded walls).
@@ -637,13 +706,26 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 5150, width: 13, place: 'Harmon Avenue', source: OSM_LANES },
       { at: 6000, width: 15, place: 'pit straight (purpose-built)' },
     ],
-    scale: 0.945,
+    scale: 0.9257,
+    sharpCorners: [
+      { at: 272, span: 30, radius: 19, place: 'turn 1 (entry)' },
+      { at: 336, span: 30, radius: 19, place: 'turn 1 (exit)' },
+      { at: 2020, span: 30, radius: 16, place: 'turn 7' },
+      { at: 2108, span: 60, radius: 16, push: 12, place: 'turn 8' },
+      { at: 2210, span: 60, radius: 16, push: 6, place: 'turn 9' },
+      { at: 5104, span: 40, radius: 16, push: 12, place: 'turn 14' },
+    ],
     lineDirection: 140,
-    runoffWidth: 3,
+    runoffs: RUNOFFS.lasVegas,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
+    dem: 'srtm30m',
+    datum: 589,
     kerbs: 'corners',
     // Its real lane steps sideways after the entry and exits inside the turn 1 hairpin: joined at
     // the track's edge, as Monaco's and Singapore's (no folded walls).
     pitLaneAtEdge: true,
+    pitGarages: { from: 5900, to: 180 },
     // The Strip's hotels and casinos, their towers up to ~200 m.
     town: true,
     townReach: 500,
@@ -670,11 +752,11 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     name: 'São Paulo',
     qualifying: 9865,
     osmRelation: 6781071,
-    widthRange: [10.6, 16.3],
+    widthRange: [10.6, 14.7],
     widthSource: OSM_AREAS,
     widths: [
-      { at: 0, width: 15.7, place: 'start/finish straight', source: OSM_AREAS },
-      { at: 200, width: 15.8, place: 'braking for the Senna S', source: OSM_AREAS },
+      { at: 0, width: 13, place: 'start/finish straight', source: PHOTO },
+      { at: 200, width: 13, place: 'braking for the Senna S', source: PHOTO },
       { at: 400, width: 13.6, place: 'Senna S (turns 1–2)', source: OSM_AREAS },
       { at: 600, width: 13.2, place: 'Curva do Sol (turn 3)', source: OSM_AREAS },
       // OSM's area is cut short here (5–9 m across): the neighbours' width.
@@ -691,15 +773,29 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 2600, width: 13.2, place: 'Bico de Pato (turn 10)', source: OSM_AREAS },
       { at: 2800, width: 12, place: 'Mergulho (turn 11)', source: OSM_AREAS },
       { at: 3000, width: 10.6, place: 'Junção (turn 12)', source: OSM_AREAS },
-      { at: 3200, width: 13.1, place: 'Subida dos Boxes', source: OSM_AREAS },
-      { at: 3400, width: 15.7, place: 'Subida dos Boxes', source: OSM_AREAS },
-      { at: 3800, width: 14.7, place: 'Arquibancadas', source: OSM_AREAS },
-      { at: 4000, width: 16.3, place: 'start/finish straight', source: OSM_AREAS },
-      { at: 4288, width: 15.7, place: 'start/finish straight', source: OSM_AREAS },
+      { at: 3200, width: 12, place: 'Subida dos Boxes', source: PHOTO },
+      { at: 3400, width: 12, place: 'Subida dos Boxes', source: PHOTO },
+      { at: 3800, width: 12.5, place: 'Arquibancadas', source: PHOTO },
+      { at: 4000, width: 13, place: 'start/finish straight', source: PHOTO },
+      { at: 4288, width: 13, place: 'start/finish straight', source: PHOTO },
     ],
-    scale: 1.048,
+    scale: 0.936,
+    sharpCorners: [
+      { at: 335, span: 21, radius: 16, push: 12, place: 'the Senna S (turn 1, entry)' },
+      { at: 379, span: 25, radius: 16, push: 12, place: 'the Senna S (turn 1, exit)' },
+      { at: 1404, span: 60, radius: 38, place: 'Descida do Lago (turn 4)' },
+      { at: 2024, span: 57, radius: 38, place: 'Ferradura (turn 6, entry)' },
+      { at: 2144, span: 57, radius: 38, place: 'Ferradura (turn 6, exit)' },
+      { at: 2318, span: 21, radius: 16, place: 'Laranjinha (turn 8, entry)' },
+      { at: 2362, span: 21, radius: 16, place: 'Laranjinha (turn 8, exit)' },
+      { at: 2413, span: 43, radius: 16, place: 'Pinheirinho (turn 9, entry)' },
+      { at: 2503, span: 43, radius: 16, place: 'Pinheirinho (turn 9, exit)' },
+      { at: 2695, span: 18, radius: 16, place: 'Bico de Pato (turn 10, entry)' },
+      { at: 2733, span: 18, radius: 16, place: 'Bico de Pato (turn 10, middle)' },
+      { at: 2771, span: 18, radius: 16, place: 'Bico de Pato (turn 10, exit)' },
+    ],
     lineDirection: 210,
-    runoffWidth: 10,
+    runoffs: RUNOFFS.saoPaulo,
     kerbs: 'corners',
     // Its real heights (Phase 3, 01_docs/elevation.md), on SRTM: EU-DEM covers Europe only.
     elevation: true,
@@ -711,6 +807,8 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     // Owner (2026-11-18): the lane's heights stepped and plunged (30%), and its limiter ran 1 km.
     pitLaneMaxGrade: 0.05,
     pitBoxesAtLine: { spacing: 20, margin: 50 },
+    // The garages along the start straight, not round the last bend.
+    pitGarages: { from: 4130, to: 200 },
     // OSM maps only the stands of the start straight: the others placed by hand, on the outside of
     // the corners (the pits are on the left, inside the lap).
     stands: [
@@ -751,31 +849,27 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 4300, width: 15, place: 'Neftchilar Avenue, the run to the line' },
       { at: 5946, width: 15, place: 'Neftchilar Avenue (start/finish straight)' },
     ],
-    // Owner's choice: a narrow street circuit, the real car-to-road ratio like Monaco.
-    widthFactor: 1.2,
-    scale: 0.9517,
+    scale: 0.9801,
     lineDirection: 17,
-    runoffWidth: 3,
+    runoffs: RUNOFFS.baku,
     kerbs: 'corners',
     pitSpeedLimit: 60,
     pitLaneAtEdge: true,
     // OSM draws the lane on Neftchilar Avenue 5–10 m from the track's middle: behind its wall.
     pitLaneOutset: 10,
-    // Owner's choice (2026-11-25): the 90° corners made sharp, so that you must brake for them.
     sharpCorners: [
-      { at: 285, span: 30, place: 'turn 1' },
+      { at: 230, span: 43, radius: 16, place: 'turn 1 (entry)' },
+      { at: 320, span: 43, radius: 16, place: 'turn 1 (exit)' },
       { at: 605, span: 30, place: 'turn 2' },
       { at: 1465, span: 30, place: 'turn 3' },
       { at: 1695, span: 30, place: 'turn 4' },
       { at: 2075, span: 25, place: 'turn 6' },
-      { at: 2475, span: 25, place: 'turn 8, the castle' },
-      { at: 2771, span: 25, place: 'turn 11' },
-      { at: 2836, span: 25, place: 'turn 12' },
-      { at: 4016, span: 30, place: 'turn 16' },
+      { at: 2475, span: 30, radius: 14, place: 'turn 8, the castle' },
+      { at: 2767, span: 30, radius: 16, push: 12, place: 'turn 11' },
+      { at: 2831, span: 30, radius: 16, push: 12, place: 'turn 12 (entry)' },
+      { at: 2841, span: 40, radius: 27, place: 'turn 12 (exit)' },
+      { at: 4016, span: 90, radius: 23, place: 'turn 16' },
     ],
-    // Owner's choice: the last corner before the long run to the line has room to run wide, as the
-    // real one: an escape area on its outside, from the braking zone past the apex.
-    runoffAreas: [{ at: 3990, length: 150, side: 'right', width: 18, place: 'turn 16' }],
     // The garages face the start line; its entry steps behind the wall only past them.
     pitBoxesAtLine: { spacing: 20, margin: 50 },
     town: true,
@@ -786,7 +880,7 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { name: 'Main Grandstand', at: 5650, length: 260, depth: 16, side: 'right' },
       { name: 'Turn 1 Grandstand', at: 330, length: 100, depth: 14, side: 'right' },
       { name: 'Azadliq Avenue Grandstand', at: 1000, length: 160, depth: 14, side: 'left' },
-      { name: 'Turn 16 Grandstand', at: 4140, length: 80, depth: 14, side: 'right' },
+      { name: 'Turn 16 Grandstand', at: 4130, length: 80, depth: 14, side: 'right' },
     ],
     landmarks: [
       // The Flame Towers on the hill above the old town, 660 m from the track (OSM: Tower 1–3).
@@ -833,26 +927,30 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 5620, width: 12, place: 'turn 27, the last corner', source: FIA_MINIMUM },
       { at: 5800, width: 15, place: 'start/finish straight' },
     ],
-    // Owner's choice (2026-11-29): the real car-to-road ratio, as Baku and Singapore.
-    widthFactor: 1.2,
-    scale: 0.8997,
+    scale: 0.8664,
     lineDirection: 215,
-    runoffWidth: 3,
+    runoffs: RUNOFFS.jeddah,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
+    dem: 'srtm30m',
+    lowestHeight: 2,
     kerbs: 'corners',
     pitLaneAtEdge: true,
     pitLaneOutset: 3,
     // The pit building runs along the start straight, not round the lane's exit into turn 1.
-    pitGarages: { from: 5940, to: 270 },
-    // Owner (2026-11-29): corners you must brake for, as in reality (OSM's smooth line let them be
-    // taken flat out): the turn 1–2 chicane and the last corner as tight as the walls allow, turn
-    // 4 a little (a wider arc), the turn 15–16 chicane in between.
+    pitGarages: { from: 5940, to: 250 },
     sharpCorners: [
       { at: 452, span: 20, place: 'turn 1' },
       { at: 545, span: 35, place: 'turn 2' },
-      { at: 980, span: 45, radius: 30, place: 'turn 4' },
-      { at: 3064, span: 30, radius: 22, place: 'turn 15' },
-      { at: 3150, span: 30, radius: 22, place: 'turn 16' },
-      { at: 5530, span: 50, place: 'turn 27, the last corner' },
+      { at: 980, span: 40, radius: 23, push: 12, place: 'turn 4' },
+      { at: 1600, span: 60, radius: 36, place: 'turn 8' },
+      { at: 2371, span: 30, radius: 27, push: 6, place: 'turn 13 (entry)' },
+      { at: 2435, span: 30, radius: 27, push: 6, place: 'turn 13 (exit)' },
+      { at: 3064, span: 30, radius: 27, push: 6, place: 'turn 15' },
+      { at: 3150, span: 30, radius: 27, push: 6, place: 'turn 16' },
+      { at: 4253, span: 60, radius: 27, push: 6, place: 'turn 22' },
+      { at: 5483, span: 43, radius: 16, place: 'turn 27, the last corner (entry)' },
+      { at: 5573, span: 43, radius: 16, place: 'turn 27, the last corner (exit)' },
     ],
     // The Corniche: the Red Sea, the lagoon and the marina, the towers along the shore.
     town: true,
@@ -890,29 +988,25 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 4950, width: 12, place: 'turn 16', source: MOTOGP_LUSAIL },
       { at: 5250, width: 15, place: 'start/finish straight (the grid)' },
     ],
-    scale: 0.9155,
+    scale: 0.8591,
     lineDirection: 180,
-    // Owner (2026-11-29): an open circuit, no barriers by the track: wide run-offs (the real
-    // one's, built for MotoGP), the barrier far out. 20 m: wider opens its tight corners (the walls
-    // must not fold), the hairpin first.
-    runoffWidth: 20,
-    // Its corners as tight as the real ones are slow (owner, 2026-11-29, after the 2026
-    // qualifying's telemetry: "the corners at the same speed"): the run-off narrows on their
-    // inside instead of each corner being opened for its 20 m.
-    narrowInsideRunoff: true,
-    // Each radius sets the corner's speed (the Hard bot ~4.6 km/h per metre); the longest
-    // corners as two arcs, so that their legs stay within the real corner.
+    runoffs: RUNOFFS.lusail,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
+    dem: 'srtm30m',
     sharpCorners: [
-      { at: 715, span: 40, radius: 36, place: 'turn 1 (entry)' },
-      { at: 805, span: 40, radius: 36, place: 'turn 1 (exit)' },
-      { at: 1070, span: 90, radius: 50, place: 'turn 2' },
-      { at: 1704, span: 60, radius: 57.4, place: 'turn 4' },
-      { at: 2150, span: 22, radius: 18.3, place: 'turn 6 (entry)' },
-      { at: 2195, span: 22, radius: 18.3, place: 'turn 6 (exit)' },
-      { at: 2534, span: 45, radius: 30, place: 'turn 7 (entry)' },
-      { at: 2624, span: 45, radius: 30, place: 'turn 7 (exit)' },
-      { at: 3139, span: 65, radius: 36.8, place: 'turn 10' },
-      { at: 4955, span: 80, radius: 42.7, place: 'turn 16' },
+      { at: 711, span: 43, radius: 32, place: 'turn 1 (entry)' },
+      { at: 801, span: 43, radius: 32, place: 'turn 1 (exit)' },
+      { at: 1064, span: 45, radius: 23, push: 3, place: 'turn 2' },
+      { at: 1704, span: 60, radius: 32, place: 'turn 4' },
+      { at: 2138, span: 30, radius: 16, place: 'turn 6 (entry)' },
+      { at: 2202, span: 30, radius: 16, place: 'turn 6 (exit)' },
+      { at: 2512, span: 57, radius: 23, place: 'turn 7 (entry)' },
+      { at: 2632, span: 57, radius: 23, place: 'turn 7 (exit)' },
+      { at: 3139, span: 40, radius: 23, place: 'turn 10' },
+      { at: 4500, span: 60, radius: 33, place: 'turn 15' },
+      { at: 4907, span: 43, radius: 23, place: 'turn 16 (entry)' },
+      { at: 4997, span: 43, radius: 23, place: 'turn 16 (exit)' },
     ],
     kerbs: 'corners',
     pitLaneAtEdge: true,
@@ -937,54 +1031,46 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     name: 'Spa-Francorchamps',
     qualifying: 9935,
     osmRelation: 284560,
-    widthRange: [11, 15],
-    widthSource: SPA_WIDTHS,
+    widthRange: [10, 15],
+    widthSource: PHOTO,
     widths: [
       { at: 0, width: 15, place: 'start/finish straight (the grid)' },
       { at: 300, width: 14, place: 'braking for La Source' },
-      // Owner (2026-11-30: "brake hard at turn 1, the chicane…"): the hairpins narrower than the
-      // FIA's minimum, so that they can be tighter still.
-      { at: 390, width: 11, place: 'La Source (turn 1)' },
-      { at: 700, width: 13, place: 'the run down to Eau Rouge' },
-      { at: 1000, width: 13, place: 'Eau Rouge (turns 2–3)' },
-      { at: 1150, width: 13, place: 'Raidillon (turn 4)' },
-      { at: 1500, width: 12, place: 'Kemmel straight', source: FIA_MINIMUM },
-      { at: 2250, width: 14, place: 'braking for Les Combes' },
-      { at: 2420, width: 12, place: 'Les Combes (turns 5–6)', source: FIA_MINIMUM },
-      { at: 2560, width: 12, place: 'Malmedy (turn 7)', source: FIA_MINIMUM },
-      { at: 3000, width: 13, place: 'Bruxelles (turn 8)' },
-      { at: 3110, width: 12, place: "Speaker's Corner (turn 9)", source: FIA_MINIMUM },
-      { at: 3750, width: 13, place: 'Pouhon (Double Gauche, turns 10–11)' },
-      { at: 4450, width: 12, place: 'Les Fagnes (turns 12–13)', source: FIA_MINIMUM },
-      { at: 4900, width: 12, place: 'Campus (turn 14)', source: FIA_MINIMUM },
-      { at: 5050, width: 12, place: 'Paul Frère (turn 15)', source: FIA_MINIMUM },
-      { at: 5600, width: 13, place: 'Blanchimont (turns 16–17)' },
-      { at: 6500, width: 14, place: 'braking for the chicane' },
-      { at: 6720, width: 11, place: 'the Bus Stop chicane (turns 18–19)' },
-      { at: 6900, width: 15, place: 'start/finish straight (the grid)' },
+      { at: 390, width: 12.5, place: 'La Source (turn 1)' },
+      { at: 700, width: 11.5, place: 'the run down to Eau Rouge' },
+      { at: 1000, width: 12, place: 'Eau Rouge (turns 2–3)' },
+      { at: 1150, width: 11.5, place: 'Raidillon (turn 4)' },
+      { at: 1500, width: 11, place: 'Kemmel straight' },
+      { at: 2250, width: 10.5, place: 'braking for Les Combes' },
+      { at: 2560, width: 10.3, place: 'Les Combes and Malmedy (turns 5–7)' },
+      { at: 3000, width: 10.5, place: 'Bruxelles (turn 8)' },
+      { at: 3350, width: 11, place: 'turn 9' },
+      { at: 3750, width: 10.8, place: 'Pouhon (Double Gauche, turns 10–11)' },
+      { at: 4200, width: 10.2, place: 'the run to Les Fagnes' },
+      { at: 4900, width: 10.2, place: 'Les Fagnes to Campus (turns 12–14)' },
+      { at: 5100, width: 10.8, place: 'Paul Frère (turn 15)' },
+      { at: 5700, width: 10, place: 'Blanchimont (turns 16–17)' },
+      { at: 6400, width: 10.8, place: 'braking for the chicane' },
+      { at: 6700, width: 12, place: 'the Bus Stop chicane (turns 18–19)' },
+      { at: 6810, width: 14.5, place: 'start/finish straight (the grid)' },
     ],
-    // Owner (2026-11-30): a narrow track, the real car-to-road ratio as Monaco, Baku and Jeddah.
-    widthFactor: 1.2,
-    scale: 0.8579,
+    scale: 0.8869,
     lineDirection: 225,
-    runoffWidth: 10,
-    // Its wide asphalt run-offs narrow on the inside of the tight corners (as Lusail's), so that
-    // La Source and the Bus Stop can be as tight as the real ones are slow.
-    narrowInsideRunoff: true,
-    // Slow corners slow and sharp (owner, 2026-11-30: "brake very hard at turn 1, at the chicane
-    // after…", then "narrow the track, make the corners more acute"): each rebuilt with its own
-    // radius (game m), the long ones as two arcs; La Source, Bruxelles and the Bus Stop as tight as
-    // the walls allow, Les Combes, Les Fagnes and Campus nearly so.
+    runoffs: RUNOFFS.spa,
     sharpCorners: [
       { at: 362, span: 50, place: 'La Source (turn 1)' },
-      { at: 2392, span: 30, radius: 16, place: 'Les Combes (turn 5)' },
-      { at: 2465, span: 30, radius: 16, place: 'Les Combes (turn 6)' },
-      { at: 2990, span: 40, place: 'Bruxelles (turn 8, entry)' },
-      { at: 3075, span: 40, place: 'Bruxelles (turn 8, exit)' },
-      { at: 4475, span: 45, radius: 19, place: 'Les Fagnes (turn 12)' },
-      { at: 4905, span: 40, radius: 16, place: 'Campus (turn 14)' },
+      { at: 2405, span: 21, radius: 32, place: 'Les Combes (turn 5)' },
+      { at: 2449, span: 21, radius: 32, place: 'Les Combes (turn 6)' },
+      { at: 2994, span: 30, radius: 19, place: 'Bruxelles (turn 8, entry)' },
+      { at: 3058, span: 30, radius: 19, place: 'Bruxelles (turn 8, exit)' },
+      { at: 3258, span: 60, radius: 23, push: 3, place: 'turn 9' },
+      { at: 4438, span: 43, radius: 27, place: 'Les Fagnes (turn 12, entry)' },
+      { at: 4528, span: 43, radius: 27, place: 'Les Fagnes (turn 12, exit)' },
+      { at: 4593, span: 30, radius: 19, push: 12, place: 'Les Fagnes (turn 13, entry)' },
+      { at: 4657, span: 30, radius: 19, push: 12, place: 'Les Fagnes (turn 13, exit)' },
+      { at: 4905, span: 60, radius: 23, place: 'Campus (turn 14)' },
       { at: 6680, span: 25, place: 'the Bus Stop (turn 18)' },
-      { at: 6745, span: 25, place: 'the Bus Stop (turn 19)' },
+      { at: 6745, span: 40, radius: 23, place: 'the Bus Stop (turn 19)' },
     ],
     kerbs: 'corners',
     pitLaneAtEdge: true,
@@ -993,9 +1079,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     pitLaneEnd: 290,
     // The garages face the start line: the boxes there, the limiter round them.
     pitBoxesAtLine: { spacing: 20, margin: 60 },
-    // Owner (2026-11-30): no grass between the track and the pit lane, as the real pit straight:
-    // its run-off paved from the lane's entry to its exit (a run-off area 0.1 m wider: paved).
-    runoffAreas: [{ at: 25, length: 600, side: 'right', width: 0.1, place: 'the pit straight' }],
     // OSM's "Tribune RX" (the rallycross's spectator bank above the run to Eau Rouge) is a 180 m
     // deep outline, no grandstand: drawn as one it stood on the hillside as a huge block.
     notStands: ['Tribune RX'],
@@ -1008,28 +1091,40 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     name: 'Silverstone',
     qualifying: 9943,
     osmRelation: 51160,
-    widthRange: [15, 18],
-    widthSource: SILVERSTONE_WIDTHS,
+    widthRange: [12, 16.5],
+    widthSource: PHOTO,
     widths: [
-      { at: 0, width: 18, place: 'Hamilton Straight (the grid)' },
-      { at: 150, width: 15, place: 'Abbey (turn 1)', source: MOTOGP_SILVERSTONE },
+      { at: 0, width: 14.5, place: 'Hamilton Straight (the grid)' },
+      { at: 500, width: 15, place: 'Farm (turn 2)' },
+      { at: 880, width: 16.5, place: 'Village and the Loop (turns 3–4)' },
+      { at: 1100, width: 15, place: 'Aintree (turn 5)' },
+      { at: 1350, width: 13, place: 'onto the Wellington Straight' },
+      { at: 1600, width: 12, place: 'the Wellington Straight' },
+      { at: 1900, width: 15, place: 'Brooklands and Luffield (turns 6–7)' },
+      { at: 2650, width: 16, place: 'the National pits' },
+      { at: 3050, width: 15, place: 'Copse (turn 9)' },
+      { at: 4100, width: 15, place: 'Maggotts, Becketts, Chapel (turns 10–14)' },
+      { at: 4300, width: 12, place: 'the Hangar Straight' },
+      { at: 4650, width: 12, place: 'the Hangar Straight' },
+      { at: 4900, width: 14.5, place: 'Stowe (turn 15)' },
+      { at: 5500, width: 15, place: 'Vale and Club (turns 16–18)' },
     ],
-    // Owner (2026-12-01: "too wide, I can lap it flat out"): the real widths.
-    widthFactor: 1,
-    scale: 0.8996,
+    scale: 0.869,
     lineDirection: 140,
-    // Owner (2026-12-01): no walls where there are none: an open circuit, as Lusail, the barrier
-    // far out beyond wide run-offs; running wide ends in the grass or the gravel.
-    runoffWidth: 20,
-    narrowInsideRunoff: true,
+    runoffs: RUNOFFS.silverstone,
+    // Its real heights (01_docs/elevation.md).
+    elevation: true,
     sharpCorners: [
       { at: 880, span: 35, radius: 20, place: 'Village (turn 3)' },
       { at: 1035, span: 40, radius: 15, place: 'the Loop (turn 4)' },
-      { at: 1985, span: 60, radius: 30, place: 'Brooklands (turn 6)' },
-      { at: 2135, span: 45, radius: 21, place: 'Luffield (turn 7, entry)' },
-      { at: 2225, span: 45, radius: 21, place: 'Luffield (turn 7, exit)' },
+      { at: 1926, span: 43, radius: 27, place: 'Brooklands (turn 6, entry)' },
+      { at: 2016, span: 43, radius: 27, place: 'Brooklands (turn 6, exit)' },
+      { at: 2130, span: 30, radius: 19, push: 12, place: 'Luffield (turn 7, entry)' },
+      { at: 2194, span: 30, radius: 19, push: 12, place: 'Luffield (turn 7, exit)' },
+      { at: 3996, span: 45, radius: 26, push: 4, place: 'Becketts (turn 12)' },
+      { at: 4966, span: 60, radius: 38, place: 'Stowe (turn 15)' },
       { at: 5490, span: 34, radius: 17, place: 'Vale (turn 16)' },
-      { at: 5560, span: 35, radius: 23, place: 'Club (turn 17)' },
+      { at: 5577, span: 40, radius: 27, place: 'Club (turn 17)' },
     ],
     kerbs: 'corners',
     pitLaneAtEdge: true,
@@ -1037,11 +1132,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     pitLaneFollow: 400,
     pitBuildingsByLane: true,
     pitBoxesAtLine: { spacing: 20, margin: 60 },
-    // The Hamilton Straight's run-off is painted asphalt up to the pit wall, no grass (the
-    // owner's photo; as Spa's pit straight): a run-off area 0.1 m wider, paved.
-    runoffAreas: [
-      { at: 200, length: 700, side: 'right', width: 0.1, place: 'the Hamilton Straight' },
-    ],
   },
   {
     id: 'miami',
@@ -1054,47 +1144,45 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       track: [1017340351, 1485453204, 1472684485, 1485453202, 1485453200, 1472686141, 1485453197],
       pitLane: [1017340352],
     },
-    widthRange: [12, 15],
-    widthSource: MIAMI_WIDTHS,
+    widthRange: [11, 15],
+    widthSource: PHOTO,
     widths: [
       { at: 0, width: 15, place: 'start/finish straight (the grid)' },
-      { at: 250, width: 14, place: 'braking for turn 1' },
-      { at: 360, width: 12, place: 'turns 1–3', source: FIA_MINIMUM },
-      { at: 600, width: 13, place: 'the run to turns 4–6' },
-      { at: 1450, width: 12, place: 'turns 7–8 (round the marina)', source: FIA_MINIMUM },
-      { at: 1800, width: 13, place: 'turns 9–10' },
+      { at: 250, width: 15, place: 'braking for turn 1' },
+      { at: 400, width: 13.5, place: 'turns 1–3' },
+      { at: 1300, width: 13.5, place: 'turns 4–6' },
+      { at: 1500, width: 13, place: 'turns 7–8 (round the marina)' },
+      { at: 1800, width: 13.5, place: 'turns 9–10' },
       { at: 2300, width: 14, place: 'the straight to turn 11' },
-      { at: 3000, width: 13, place: 'braking for turn 11' },
-      {
-        at: 3080,
-        width: 12,
-        place: 'turns 11–16 (the chicane under the overpass)',
-        source: FIA_MINIMUM,
-      },
-      { at: 3650, width: 14, place: 'the back straight' },
-      { at: 4800, width: 13, place: 'turn 17 (the hairpin)' },
+      { at: 3000, width: 14, place: 'braking for turn 11' },
+      { at: 3200, width: 13.5, place: 'turns 11–12' },
+      { at: 3330, width: 12, place: 'turns 13–16 (the chicane under the overpass)' },
+      { at: 3700, width: 11, place: 'the back straight, beside the Turnpike' },
+      { at: 3950, width: 11, place: 'the back straight, beside the Turnpike' },
+      { at: 4150, width: 14, place: 'the back straight' },
+      { at: 4800, width: 13.5, place: 'turn 17 (the hairpin)' },
       { at: 5000, width: 14, place: 'turns 18–19' },
       { at: 5300, width: 15, place: 'start/finish straight (the grid)' },
     ],
-    // The real car-to-road ratio (as Jeddah and Baku): its corners can be as tight as the real
-    // ones are slow.
-    widthFactor: 1.2,
-    scale: 0.9698,
+    scale: 0.9273,
     lineDirection: 151,
-    runoffWidth: 6,
-    narrowInsideRunoff: true,
+    runoffs: RUNOFFS.miami,
     sharpCorners: [
       { at: 385, span: 35, radius: 17, place: 'turn 1' },
-      { at: 1585, span: 30, radius: 30, place: 'turn 7' },
-      { at: 1650, span: 30, radius: 25, place: 'turn 8' },
+      { at: 1295, span: 60, radius: 25, push: 3, place: 'turn 5' },
+      { at: 1585, span: 30, radius: 23, push: 12, place: 'turn 7' },
+      { at: 1650, span: 30, radius: 23, push: 12, place: 'turn 8' },
       { at: 3115, span: 35, radius: 16, place: 'turn 11' },
-      { at: 3255, span: 30, radius: 18, place: 'turn 12' },
+      { at: 3215, span: 30, radius: 16, push: 6, place: 'turn 12 (entry)' },
+      { at: 3279, span: 30, radius: 16, push: 6, place: 'turn 12 (exit)' },
       { at: 3550, span: 30, place: 'turn 16' },
       { at: 4880, span: 60, place: 'turn 17 (the hairpin)' },
     ],
     kerbs: 'corners',
     // The chicane on its crest: the track climbs 11 ft over the southbound access ramp, then dips
-    // under the Turnpike's two overpasses (the dip is left out: the ground is flat).
+    // under the Turnpike's two overpasses. The rest of the lap at its real heights, ±0.7 m.
+    elevation: true,
+    dem: 'srtm30m',
     crest: {
       from: 3340,
       to: 3610,
@@ -1115,12 +1203,13 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     // the outside of the corners (the marina's beyond the painted run-off of turns 7–8).
     stands: [
       { name: 'Main Grandstand', at: 80, length: 200, depth: 18, side: 'left' },
-      { name: 'Turn 1 Grandstand', at: 380, length: 120, depth: 16, side: 'left' },
+      { name: 'Turn 1 Grandstand', at: 385, length: 120, depth: 16, side: 'left' },
       { name: 'Marina Grandstands', at: 1620, length: 150, depth: 14, side: 'right' },
       { name: 'Turn 11 Grandstand', at: 3120, length: 100, depth: 14, side: 'right' },
       { name: 'Turn 17 Grandstand', at: 4890, length: 120, depth: 16, side: 'right' },
     ],
   },
+  ...CIRCUITS_2026,
 ];
 
 export function circuitById(id: string): CircuitConfig {

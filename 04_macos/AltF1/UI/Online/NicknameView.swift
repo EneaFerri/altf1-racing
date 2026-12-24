@@ -18,10 +18,10 @@ struct NicknameView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            MenuHeader(label: "MULTIPLAYER · NICKNAME")
+            MenuHeader(label: "MULTIPLAYER · NICKNAME", back: back)
 
             VStack(alignment: .leading, spacing: 10) {
-                field("Server: this Mac — or the host's Tailscale IP", text: $address, focus: .address)
+                field(serverPrompt, text: $address, focus: .address)
                 field("Your nickname", text: $nickname, focus: .nickname)
                 Text(hint.text)
                     .font(.system(size: 12, weight: .semibold))
@@ -29,10 +29,18 @@ struct NicknameView: View {
                     .padding(.horizontal, 6)
             }
 
-            Text("Enter: join — Esc: back")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
+            #if os(macOS)
+                Text("Enter: join — Esc: back")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+            #else
+                Button(action: join) { Text("Join").frame(maxWidth: .infinity) }
+                    .buttonStyle(.glassProminent)
+                    .tint(.altF1Red)
+                    .controlSize(.large)
+                    .disabled(connecting)
+            #endif
         }
         .frame(width: 440)
         .padding(28)
@@ -60,6 +68,22 @@ struct NicknameView: View {
             .focused($focus, equals: field)
             .disabled(connecting)
             .onSubmit(join)
+            #if os(iOS)
+                // An address or a nickname: typed as it is.
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(field == .address ? .URL : .asciiCapable)
+                .submitLabel(.join)
+            #endif
+    }
+
+    /// The address field's prompt: empty means this computer, which an iPhone is not (I.1).
+    private var serverPrompt: String {
+        #if os(iOS)
+            "Server: the host's Tailscale or local IP"
+        #else
+            "Server: this Mac — or the host's Tailscale IP"
+        #endif
     }
 
     /// The line under the fields: the server's answer, connecting, else the nickname's rules.

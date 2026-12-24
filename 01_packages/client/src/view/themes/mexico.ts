@@ -1,6 +1,7 @@
 import type { Vec2 } from '@altf1/shared';
 import * as THREE from 'three';
 import { grassSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createMountains, createTrees, createVolcanoes } from '../scenery/nature';
 import {
   MEXICO_OVAL,
@@ -12,6 +13,7 @@ import {
   MEXICO_SURROUNDINGS,
   MEXICO_WOODS,
 } from './mexicoLayout';
+import { MEXICO_LAND } from './mexicoLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /** Compass bearings from the circuit (degrees from north, clockwise) of the two volcanoes. */
@@ -80,6 +82,8 @@ export const MEXICO_THEME = realCircuitTheme(
     edgeLineInset: 0,
     trees: createTrees,
     parkTrees: 1500,
+    groundHeight: landGroundHeight(MEXICO_LAND, []),
+    groundUnderRoutes: true,
     backdrop: valleyOfMexico,
   },
 );

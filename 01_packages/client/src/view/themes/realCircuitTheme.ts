@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
-import { dot, locateOnTrack, type Track, type TrackSide, type Vec2 } from '@altf1/shared';
+import { dot, locateOnTrack, runoffAt, type Track, type TrackSide, type Vec2 } from '@altf1/shared';
 import { createGrandstand, createPitBuilding, face, GRANDSTAND_REACH } from '../scenery/buildings';
+import { createBrakeBoards } from '../scenery/brakeBoards';
 import { createCityWalls, type CityWall } from '../scenery/cityWalls';
 import {
   createCarpetMuseum,
@@ -52,10 +53,15 @@ import {
   type TownBuilding,
 } from '../scenery/town';
 import { BOWL_PIECE, BOWL_REACH, createStadium } from '../scenery/stadium';
-import { lakeLevel, withLakes } from '../scenery/ground';
+import { distanceToRing, lakeLevel, withLakes } from '../scenery/ground';
 import { boxCorners, drape, liftInstances, lowestGround, type Ground } from '../scenery/onGround';
 import { createTunnel, type TunnelSpan } from '../scenery/tunnel';
 import { createYachts } from '../scenery/yachts';
+import { propsOf } from '../scenery/props';
+import type { CircuitProps } from '../scenery/props/solids';
+import { tonedGrassSurface } from '../textures/grounds';
+import { bandsSurface, crowdSurface } from '../textures/props';
+import type { Surface } from '../textures/surface';
 import type { TrackTheme, WallStyle } from './theme';
 
 /** Night races: floodlight poles this far behind the wall (m); stars, and their dome's least radius. */
@@ -65,6 +71,8 @@ const STARS_MIN_RADIUS = 600;
 
 /** Concrete walls reach this far past a grandstand or the pit lane, either end (m). */
 const CONCRETE_MARGIN = 15;
+/** Beyond a real run-off wider than this the barrier is tyres (m): a car may arrive fast there. */
+const TYRES_BEYOND = 12;
 /** A stand that doesn't fit beside a bend in one piece is drawn in pieces this long (m). */
 export const STAND_PIECE = 15;
 /** Trees: spacing in the woods and in the open park, and how many at most. */
@@ -113,7 +121,11 @@ export interface RealCircuitScenery {
     readonly piers: readonly { readonly points: readonly Vec2[]; readonly area: boolean }[];
     readonly pools: readonly (readonly Vec2[])[];
     readonly palms: readonly Vec2[];
+    /** The town's own trees that aren't palms (Melbourne's): the look's `trees`. */
+    readonly trees?: readonly Vec2[];
     readonly tunnel: TunnelSpan | null;
+    /** More than one tunnel (Madrid's): then `tunnel` is null. */
+    readonly tunnels?: readonly TunnelSpan[];
     /** Old town walls beside the track, placed by hand (Baku's Icherisheher). */
     readonly cityWalls?: readonly CityWall[];
   };
@@ -123,6 +135,8 @@ export interface RealCircuitScenery {
 export interface CircuitExtra {
   readonly objects: readonly THREE.Object3D[];
   readonly covers: readonly (readonly Vec2[])[];
+  /** Areas whose plain buildings, stands and pit buildings give way to the props. */
+  readonly clears?: readonly (readonly Vec2[])[];
 }
 
 /**
@@ -159,7 +173,16 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
    * The circuit's own props, placed by the track (Miami's marina inside turns 7–8), and the areas
    * they cover: no tree grows there.
    */
-  readonly extra?: (track: Track) => CircuitExtra;
+  readonly extra?: (track: Track, ground: Ground) => CircuitExtra;
+  /**
+   * On the real land, the town's `sea` is inland water, each piece at its own level (Melbourne's
+   * lake, Montréal's river, the Bellagio's), not the sea at 0.
+   */
+  readonly inlandWater?: boolean;
+  /** The grandstands' spectators, when not the usual ones (Zandvoort's orange). */
+  readonly crowd?: Surface;
+  /** Distance boards before the bends braked for (Monza's). */
+  readonly brakeBoards?: boolean;
   /**
    * A night race (Singapore, Las Vegas): floodlight poles behind the walls, one every
    * `floodlightSpacing` m per side, and stars. The dark sky and bright light are the look's own.
@@ -183,12 +206,19 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     backdrop,
     stadium,
     extra,
+    inlandWater = false,
+    crowd,
+    brakeBoards = false,
     night,
     ...theme
   } = look;
-  // On the real land (São Paulo), the park's lakes sunk into it; the water drawn at their levels.
+  // On the real land (São Paulo), the park's lakes sunk into it, and a town's inland water; the
+  // water drawn at their levels.
   const dry = theme.groundHeight;
-  const lakes = scenery.surroundings?.lakes ?? [];
+  const lakes = [
+    ...(scenery.surroundings?.lakes ?? []),
+    ...(inlandWater ? (scenery.town?.sea ?? []) : []),
+  ];
   const wet = dry && lakes.length > 0 ? dry : undefined;
   return {
     ...theme,
@@ -205,14 +235,57 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         steppedStands,
         pitBuilding,
         backdrop,
-        { stadium, extra },
+        { stadium, extra, crowd },
         ground,
         night !== undefined,
-        { levels: wet ? lakes.map((ring) => lakeLevel(wet(track), ring)) : [] },
+        wet ? lakes.map((ring) => ({ ring, level: lakeLevel(wet(track), ring) })) : [],
         farDome(track, theme.viewDistance),
       ),
+      ...(brakeBoards ? [createBrakeBoards(track)] : []),
       ...(night ? nightScenery(track, night.floodlightSpacing, theme.viewDistance, ground) : []),
     ],
+  };
+}
+
+/** Metres per repeat of the grass. */
+const GRASS_TILE = 16;
+
+/**
+ * A look with a circuit's own props (`props/<id>.ts`): its kerbs, painted run-off, grass and
+ * spectators, its landmarks standing on the ground. `id` names its textures.
+ */
+export function withProps(
+  id: string,
+  props: CircuitProps,
+  look: Omit<
+    RealCircuitLook,
+    'kerb' | 'runoff' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset'
+  > & {
+    readonly ground: Pick<TrackTheme['ground'], 'margin' | 'tint'> &
+      Partial<Pick<TrackTheme['ground'], 'surface' | 'tile'>>;
+  },
+): RealCircuitLook {
+  const { paint, grass, crowd } = props;
+  const { ground, ...rest } = look;
+  const surface = ground.surface ?? (() => tonedGrassSurface(grass!.dark, grass!.light));
+  return {
+    ...rest,
+    ground: { tile: GRASS_TILE, ...ground, surface },
+    kerb: { colors: props.kerbs, block: props.kerbBlock ?? 1.5 },
+    edgeLineInset: 0,
+    ...(paint && {
+      runoff: {
+        surface: () => bandsSurface(id, paint),
+        painted: paint.repeat,
+        across: paint.bands[paint.bands.length - 1]!.to,
+        ...(paint.atKerbs !== undefined && { atKerbs: paint.atKerbs }),
+      },
+    }),
+    ...(crowd && { crowd: crowdSurface(crowd.seat, crowd.shirts) }),
+    extra: (track, height) => {
+      const { objects, covers } = propsOf(props, track, height);
+      return { objects, covers, clears: covers };
+    },
   };
 }
 
@@ -237,8 +310,8 @@ function stretchOf(spots: readonly TrackSpot[], margin: number): Stretch[] {
 }
 
 /**
- * Concrete with a fence by the stands and the pit lane, tyres where there's gravel, else `barrier`;
- * a concrete barrier (Jeddah's walls) all round, beside gravel too.
+ * Concrete with a fence by the stands and the pit lane, tyres beyond the wide run-offs, whatever
+ * they are made of, else `barrier`.
  */
 function wallsByPlace(
   track: Track,
@@ -259,9 +332,8 @@ function wallsByPlace(
       dot(wall.normal, track.samples[wall.sample]!.normal) < 0 ? 'right' : 'left';
     const at = wall.progress / track.length;
     if (concrete.some((s) => s.side === side && at >= s.from && at <= s.to)) return 'concrete';
-    if (track.sides[side].runoff[wall.sample] === 'gravel' && barrier !== 'concrete')
-      return 'tyres';
-    return barrier;
+    // Tyres where a car may arrive fast, else the circuit's barrier.
+    return runoffAt(track, side, wall.sample) > TYRES_BEYOND ? 'tyres' : barrier;
   };
 }
 
@@ -310,10 +382,10 @@ function buildScenery(
   steppedStands: boolean,
   pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
-  own: Pick<RealCircuitLook, 'stadium' | 'extra'>,
+  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd'>,
   ground: Ground,
   night: boolean,
-  lakes: { readonly levels: readonly number[] },
+  lakes: readonly { readonly ring: readonly Vec2[]; readonly level: number }[],
   horizon: FarDome,
 ): THREE.Object3D[] {
   const objects: THREE.Object3D[] = [];
@@ -329,7 +401,41 @@ function buildScenery(
   const lifted = (object: THREE.Object3D): THREE.Object3D =>
     elevated ? liftInstances(object, ground) : object;
 
+  const { town: flatTown } = scenery;
+  // On the ground: every building from the lowest ground under it, rising at least a floor above
+  // its uphill side (Monaco's buildings are built into the slopes); those on the tunnel's roof
+  // (base > 0) from the road under them.
+  const town =
+    flatTown && elevated
+      ? {
+          ...flatTown,
+          city: flatTown.city.map((b) =>
+            b.base > 0
+              ? { ...b, base: b.base + roadHeightUnder(track, b.points) }
+              : onSlope(b, ground),
+          ),
+        }
+      : flatTown;
+  /** Something drawn on the water at 0, raised to the level of the inland water it is on. */
+  const onWater = (object: THREE.Object3D): THREE.Object3D => {
+    if (!town || !lakes.some(({ ring }) => town.sea.includes(ring))) return object;
+    const level = (p: Vec2): number =>
+      (
+        lakes.find(({ ring }) => insidePolygon(p, ring)) ??
+        lakes.reduce((a, b) => (distanceToRing(p, a.ring) <= distanceToRing(p, b.ring) ? a : b))
+      ).level;
+    return liftInstances(drape(object, level), level);
+  };
+  const extra = own.extra?.(track, ground);
+  /** Whether the circuit's own props stand where something plain on `points` would. */
+  const replacedOn = (points: readonly Vec2[]): boolean =>
+    (extra?.clears ?? []).some((ring) => insidePolygon(middle(points), ring));
+  const replaced = (b: TownBuilding): boolean => replacedOn(b.points);
+  const replacedBeside = (footprint: readonly TrackSpot[]): boolean =>
+    extra?.clears !== undefined && replacedOn(boxCorners(footprintBox(track, footprint)));
+
   for (const stand of scenery.stands) {
+    if (replacedBeside(stand.footprint)) continue;
     for (const box of standPieces(
       track,
       stand.footprint,
@@ -337,7 +443,7 @@ function buildScenery(
       STAND_PIECE,
       steppedStands,
     )) {
-      objects.push(standOn(placeOn(createGrandstand(box.length), box), box));
+      objects.push(standOn(placeOn(createGrandstand(box.length, own.crowd), box), box));
       keepClear.push(cover(box));
     }
   }
@@ -345,6 +451,7 @@ function buildScenery(
   const drivable = track.routes.some((route) => route.pit);
   const onLane = pitLaneFootprint(track, 1);
   for (const building of scenery.pitBuildings) {
+    if (replacedBeside(building)) continue;
     const box = footprintBox(track, building);
     // Placed beside the scenery's lane: one that would stand on the drivable lane is left out.
     if (boxCorners(box).some((c) => onLane.some((o) => Math.hypot(c.x - o.x, c.z - o.z) < o.r))) {
@@ -368,7 +475,7 @@ function buildScenery(
   }
 
   if (scenery.oval.length > 0) {
-    objects.push(createOldRaceway(track, scenery.oval, scenery.ovalWidth));
+    objects.push(draped(createOldRaceway(track, scenery.oval, scenery.ovalWidth)));
     for (const piece of scenery.oval) {
       keepClear.push(...polylineFootprint(piece.points, scenery.ovalWidth / 2 + 4, 8));
     }
@@ -382,21 +489,24 @@ function buildScenery(
     ) < c.r;
   for (const outline of scenery.stadiums ?? []) {
     if (own.stadium) {
-      objects.push(own.stadium(outline));
+      const stadium = own.stadium(outline);
+      if (elevated) stadium.position.y = lowestGround(ground, outline);
+      objects.push(stadium);
       continue;
     }
     const pieces = bowlPieces(outline, BOWL_PIECE, BOWL_REACH.back).filter(
       (box) => fitsBeside(track, box, BOWL_REACH) && !keepClear.some((c) => inside(c, box)),
     );
-    objects.push(createStadium(pieces));
+    objects.push(
+      createStadium(pieces, (box) => (elevated ? lowestGround(ground, boxCorners(box)) : 0)),
+    );
     keepClear.push(...pieces.map(cover));
   }
 
   const { surroundings } = scenery;
   if (surroundings) {
-    const buildings = elevated
-      ? surroundings.buildings.map((b) => onSlope(b, ground))
-      : surroundings.buildings;
+    const standing = surroundings.buildings.filter((b) => !replaced(b));
+    const buildings = elevated ? standing.map((b) => onSlope(b, ground)) : standing;
     objects.push(
       createCity(
         buildings.filter((b) => !b.dome),
@@ -405,12 +515,12 @@ function buildScenery(
       ),
       ...buildings.filter((b) => b.dome).map(createDome),
     );
-    if (lakes.levels.length > 0) {
-      surroundings.lakes.forEach((ring, i) => {
+    if (lakes.length > 0) {
+      for (const { ring, level } of lakes) {
         const water = createSea([ring], [], night);
-        water.position.y = lakes.levels[i]!;
+        water.position.y = level;
         objects.push(water);
-      });
+      }
     } else objects.push(createSea(surroundings.lakes, [], night));
     if (backdrop) {
       const bounds = trackBounds(track);
@@ -419,21 +529,6 @@ function buildScenery(
     }
   }
 
-  const { town: flatTown } = scenery;
-  // On the ground: every building from the lowest ground under it, rising at least a floor above
-  // its uphill side (Monaco's buildings are built into the slopes); those on the tunnel's roof
-  // (base > 0) from the road under them.
-  const town =
-    flatTown && elevated
-      ? {
-          ...flatTown,
-          city: flatTown.city.map((b) =>
-            b.base > 0
-              ? { ...b, base: b.base + roadHeightUnder(track, b.points) }
-              : onSlope(b, ground),
-          ),
-        }
-      : flatTown;
   /** A landmark beyond the far plane, drawn on the horizon in its direction (Jeddah's). */
   const far = (object: THREE.Object3D, b: TownBuilding): THREE.Object3D =>
     onHorizon(object, b.points, horizon.centre, horizon.radius);
@@ -448,7 +543,7 @@ function buildScenery(
       sphere: (_track: Track, b: TownBuilding) => createSphere(b),
       eiffel: (_track: Track, b: TownBuilding) => createEiffel(b),
       strat: (_track: Track, b: TownBuilding) => createStrat(b),
-      fountains: (_track: Track, b: TownBuilding) => createFountains(b, town.sea),
+      fountains: (_track: Track, b: TownBuilding) => onWater(createFountains(b, town.sea)),
       flame: (_track: Track, b: TownBuilding) => createFlame(b),
       maiden: createMaidenTower,
       government: createGovernmentHouse,
@@ -470,23 +565,25 @@ function buildScenery(
     );
     objects.push(
       createCity(
-        town.city.filter((b) => !(b.landmark in landmarks)),
+        town.city.filter((b) => !(b.landmark in landmarks) && !replaced(b)),
         11,
         night,
       ),
-      createYachts(boats, 19),
-      createSea(town.sea, town.islands, night),
-      createPiers(town.piers),
+      onWater(createYachts(boats, 19)),
+      onWater(createSea(town.sea, town.islands, night)),
+      onWater(createPiers(town.piers)),
       draped(createPools(town.pools)),
       lifted(createPalms(town.palms, 13)),
+      ...(town.trees ? [lifted(trees(town.trees, 13))] : []),
     );
     if (town.hills) objects.push(createHills(track, town.sea));
-    if (town.tunnel) objects.push(createTunnel(track, town.tunnel));
+    for (const span of town.tunnels ?? (town.tunnel ? [town.tunnel] : [])) {
+      objects.push(createTunnel(track, span));
+    }
     if (town.cityWalls) {
       objects.push(createCityWalls(track, town.cityWalls, elevated ? ground : undefined));
     }
   }
-  const extra = own.extra?.(track);
   if (extra) objects.push(...extra.objects);
   // Trees grow in the gardens and the park, never inside a building, the water or a stadium.
   const blocked = [
@@ -561,11 +658,15 @@ function onSlope<B extends TownBuilding>(b: B, ground: Ground): B {
   return { ...b, base, height: Math.max(b.height, Math.max(...under) - base + UPHILL_FLOOR) };
 }
 
-/** The road's height under a footprint's middle (a building on the tunnel's roof). */
-function roadHeightUnder(track: Track, points: readonly Vec2[]): number {
-  const c = {
+/** The mean of a footprint's points. */
+function middle(points: readonly Vec2[]): Vec2 {
+  return {
     x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
     z: points.reduce((sum, p) => sum + p.z, 0) / points.length,
   };
-  return locateOnTrack(track, c).height;
+}
+
+/** The road's height under a footprint's middle (a building on the tunnel's roof). */
+function roadHeightUnder(track: Track, points: readonly Vec2[]): number {
+  return locateOnTrack(track, middle(points)).height;
 }

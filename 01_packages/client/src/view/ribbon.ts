@@ -1,14 +1,24 @@
 import * as THREE from 'three';
-import type { Track, TrackSample, Vec2 } from '@altf1/shared';
+import { surfaceHeight, type Track, type TrackSample, type Vec2 } from '@altf1/shared';
 
-/** Lateral band of a strip at one sample: [from, to] signed offsets (positive = right). */
-/** Offsets across the strip at a sample (and its index: a band can vary per sample). */
-export type Band = (sample: TrackSample, index: number) => readonly [number, number];
+/**
+ * Lateral band of a strip at a sample: [from, to] signed offsets (positive = right). By the sample's
+ * index too (a band can vary along the lap) and the segment's, whose start or end the sample is.
+ */
+export type Band = (
+  sample: TrackSample,
+  index: number,
+  segment: number,
+) => readonly [number, number];
+
+/** Pieces a strip is cut into across a banked road, whose tilt grows across it (Zandvoort's). */
+const BANKED_PIECES = 8;
 
 /**
  * Strip along the track within `band`, `y` above the road (each sample at its own height: 0 on a
- * flat track). V runs along the track (`metresPerRepeat` per repeat);
- * U spans the strip 0..1, or world metres / `metresAcross` when given. `include(i)` picks segments.
+ * flat track; tilted with it in a banked corner). V runs along the track (`metresPerRepeat` per repeat);
+ * U spans the strip 0..1, or world metres / `metresAcross` when given (from the road's edge with
+ * `fromEdge`). `include(i)` picks segments.
  */
 export function ribbon(
   track: Track,
@@ -19,7 +29,12 @@ export function ribbon(
   {
     include = () => true,
     metresAcross,
-  }: { include?: (segment: number) => boolean; metresAcross?: number } = {},
+    fromEdge = false,
+  }: {
+    include?: (segment: number) => boolean;
+    metresAcross?: number;
+    fromEdge?: boolean;
+  } = {},
 ): THREE.Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -33,22 +48,31 @@ export function ribbon(
     const vB = (i + 1 === n ? track.length : b.distance) / metresPerRepeat;
     const corner = (s: TrackSample, offset: number): [number, number, number] => [
       s.position.x + s.normal.x * offset,
-      y + s.height,
+      y + surfaceHeight(s, offset),
       s.position.z + s.normal.z * offset,
     ];
-    const [a0, a1] = band(a, i);
-    const [b0, b1] = band(b, (i + 1) % n);
-    const u = (offset: number, edge: 0 | 1): number =>
-      metresAcross ? offset / metresAcross : edge;
-    positions.push(
-      ...corner(a, a0),
-      ...corner(b, b0),
-      ...corner(a, a1),
-      ...corner(a, a1),
-      ...corner(b, b0),
-      ...corner(b, b1),
-    );
-    uvs.push(u(a0, 0), vA, u(b0, 0), vB, u(a1, 1), vA, u(a1, 1), vA, u(b0, 0), vB, u(b1, 1), vB);
+    const [aFrom, aTo] = band(a, i, i);
+    const [bFrom, bTo] = band(b, (i + 1) % n, i);
+    const pieces = a.bank === 0 && b.bank === 0 ? 1 : BANKED_PIECES;
+    for (let piece = 0; piece < pieces; piece++) {
+      const [f0, f1] = [piece / pieces, (piece + 1) / pieces];
+      const [a0, a1] = [aFrom + (aTo - aFrom) * f0, aFrom + (aTo - aFrom) * f1];
+      const [b0, b1] = [bFrom + (bTo - bFrom) * f0, bFrom + (bTo - bFrom) * f1];
+      const u = (s: TrackSample, offset: number, edge: number): number =>
+        metresAcross ? (fromEdge ? Math.abs(offset) - s.halfWidth : offset) / metresAcross : edge;
+      positions.push(
+        ...corner(a, a0),
+        ...corner(b, b0),
+        ...corner(a, a1),
+        ...corner(a, a1),
+        ...corner(b, b0),
+        ...corner(b, b1),
+      );
+      uvs.push(
+        ...[u(a, a0, f0), vA, u(b, b0, f0), vB, u(a, a1, f1), vA],
+        ...[u(a, a1, f1), vA, u(b, b0, f0), vB, u(b, b1, f1), vB],
+      );
+    }
   }
   return flatMesh(positions, uvs, material);
 }

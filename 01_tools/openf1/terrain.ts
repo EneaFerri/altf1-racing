@@ -217,7 +217,7 @@ function writeLand(): void {
     `// edit by hand: re-run the tool (see 01_docs/elevation.md).`,
     ``,
     `/**`,
-    ` * ${circuit.name}'s land around the track (m above sea level, real; ${SEA_FLOOR} under the sea; roofs taken`,
+    ` * ${circuit.name}'s land around the track (m above ${circuit.datum ? `${circuit.datum} m` : 'sea level'}, real; ${SEA_FLOOR} under the sea; roofs taken`,
     ` * away by an opening of ${BARE_RADIUS} m, the DEM being a surface model), on a`,
     ` * grid in game coordinates: \`heights[row * cols + col]\` at (minX + col · cell, minZ + row · cell).`,
     ` */`,

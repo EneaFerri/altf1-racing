@@ -124,7 +124,9 @@ describe('bots that pit (S.3)', () => {
     { timeout: 60_000 },
     (_name, definition) => {
       const result = raceWithStops(definition, 5, [0]);
-      expect(result).toEqual({ laps: [5], stops: [[2]], wallHit: 0, resets: 0 });
+      // On its in-lap: lap 3 where even the first box is past the line (Austin).
+      const stops = [[definition.name === 'Austin' ? 3 : 2]];
+      expect(result).toEqual({ laps: [5], stops, wallHit: 0, resets: 0 });
     },
   );
 

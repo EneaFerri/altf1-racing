@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrack, locateOnTrack, MONACO } from '@altf1/shared';
+import { buildTrack, locateOnTrack, MONACO, runoffAt } from '@altf1/shared';
 import { elevatedGround, gridHeightAt, SEA_FLOOR } from '../scenery/ground';
 import { clearance, insidePolygon } from '../scenery/placement';
 import { MONACO_CITY, MONACO_SEA, MONACO_TUNNEL } from './monacoLayout';
@@ -18,9 +18,9 @@ describe('Monaco on the real land', () => {
   });
 
   it('keeps the ground under the road and its run-off everywhere', () => {
-    for (const s of track.samples) {
+    for (const [i, s] of track.samples.entries()) {
       for (const o of [-1, -0.5, 0, 0.5, 1]) {
-        const reach = o * (s.halfWidth + track.runoffWidth);
+        const reach = o * (s.halfWidth + runoffAt(track, o < 0 ? 'left' : 'right', i));
         const h = gridHeightAt(
           grid,
           s.position.x + s.normal.x * reach,

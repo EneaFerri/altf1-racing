@@ -11,7 +11,7 @@ struct OnlineScreen: View {
     let exit: () -> Void
 
     @State private var session: OnlineSession?
-    @State private var assets: RaceAssets?
+    @State private var skies: RaceSkies?
     @State private var cameraRig = CameraRig()
     @State private var hud = TimingHud()
     @State private var debug = DebugOverlay(visible: false)
@@ -20,10 +20,13 @@ struct OnlineScreen: View {
 
     var body: some View {
         ZStack {
-            if let session, let assets {
-                RaceViewport(session: session, assets: assets, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
+            if let session, let skies, let scenery {
+                RaceViewport(session: session, skies: skies, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
                     .ignoresSafeArea()
                 overlay(session)
+                #if os(iOS)
+                    if !session.onResults { touchControls(session) }
+                #endif
                 if session.onResults {
                     Color.black.opacity(0.35).ignoresSafeArea()
                     OnlineResultsView(session: session, exit: exit)
@@ -55,6 +58,7 @@ struct OnlineScreen: View {
                     if session.lights > 0 { StartLights(lit: session.lights).transition(.scale.combined(with: .opacity)) }
                     Spacer()
                 }
+                .besideGrandPrixPanel()
                 VStack(alignment: .leading, spacing: 12) {
                     if let panel = session.panel, !session.onResults {
                         GrandPrixPanel(content: panel)
@@ -93,14 +97,16 @@ struct OnlineScreen: View {
                     }
                     HStack(alignment: .bottom) {
                         Spacer()
-                        Text(keys)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .glassEffect(.regular, in: .capsule)
-                        SoundBadge(audio: session.audio)
-                        Spacer()
+                        #if os(macOS)
+                            Text(keys)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .glassEffect(.regular, in: .capsule)
+                            SoundBadge(audio: session.audio)
+                            Spacer()
+                        #endif
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(session.speedKmh)")
                                 .font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
@@ -111,17 +117,44 @@ struct OnlineScreen: View {
                         .glassEffect(.regular.tint(session.livery(session.playerId).color.opacity(0.3)), in: .rect(cornerRadius: 22))
                     }
                 }
+                #if os(iOS)
+                    // Clear of the touch controls' buttons down the right edge (I.1).
+                    .padding(.trailing, 40)
+                #endif
             }
             .animation(.smooth(duration: 0.2), value: session.lights)
             .padding(20)
         }
     }
 
-    private var keys: String {
-        mode == .grandPrix
-            ? "WASD drive · Space brake · R reset · V camera · Z look back · Enter / 1–4: the GP · in the box 1 soft, 2 medium · Esc leave"
-            : "WASD drive · Space brake · R reset · V camera · Z look back · F3 telemetry · Esc leave"
-    }
+    #if os(macOS)
+        private var keys: String {
+            mode == .grandPrix
+                ? "WASD drive · Space brake · R reset · V camera · Z look back · Enter / 1–4: the GP · in the box 1 soft, 2 medium · Esc leave"
+                : "WASD drive · Space brake · R reset · V camera · Z look back · F3 telemetry · Esc leave"
+        }
+    #else
+        /// The touch controls (I.1): the race goes on behind the menu; the GP's buttons for the manager.
+        private func touchControls(_ session: OnlineSession) -> some View {
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                let send = { (action: RaceAction) in session.controls.onAction(action) }
+                let inBox = session.current.car(session.playerId).flatMap {
+                    pitStatus(session.track, $0, session.current.tick)?.stopLeft
+                } != nil
+                let phase = session.info?.phase
+                TouchControls(
+                    controls: session.controls, audio: session.audio, pauses: false,
+                    actions: phase.map {
+                        GrandPrixTouch.actions(
+                            phase: $0, customLaps: session.customLaps, manager: session.isManager,
+                            canRain: session.canRain, inBox: inBox, send: send)
+                    } ?? [],
+                    menu: phase.map { GrandPrixTouch.menu(phase: $0, manager: session.isManager, send: send) }
+                        ?? [TouchAction(title: "Telemetry") { send(.toggleDebug) }],
+                    leaveTitle: "Leave the server")
+            }
+        }
+    #endif
 
     /// F3's network lines: round trip, how far ahead the prediction runs.
     private func network(_ session: OnlineSession) -> some View {
@@ -137,11 +170,10 @@ struct OnlineScreen: View {
             let definition = try CircuitCatalog.definition(circuit.id)
             guard let playerId = lobby.playerId else { return exit() }
             let session = try OnlineSession(lobby: lobby, playerId: playerId, mode: mode, definition: definition)
-            let assets = try await RaceAssets.load(
-                night: CircuitLook.of(circuit.id)?.night ?? false, rain: Weather.offersRain(circuit.name))
-            scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
+            let scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
+            let skies = try await RaceSkies.load(scenery.look, rain: Weather.offersRain(circuit.name))
             session.hud = hud
-            session.keyboard.onAction = { [cameraRig, debug] action in
+            session.controls.onAction = { [cameraRig, debug] action in
                 switch action {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
@@ -151,7 +183,7 @@ struct OnlineScreen: View {
                 default: session.handle(action)
                 }
             }
-            session.keyboard.start()
+            session.controls.start()
             #if DEBUG
                 DevOptions.overlay = { size in
                     let content = ZStack {
@@ -164,7 +196,8 @@ struct OnlineScreen: View {
                 }
             #endif
             self.session = session
-            self.assets = assets
+            self.scenery = scenery
+            self.skies = skies
         } catch {
             failure = "Could not load \(circuit.name): \(error)"
         }
@@ -201,7 +234,9 @@ struct OnlineResultsView: View {
                     .buttonStyle(.glass)
             }
             .controlSize(.large)
-            Text("Enter: play again · Esc: leave").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            #if os(macOS)
+                Text("Enter: play again · Esc: leave").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            #endif
         }
         .padding(28)
         .glassEffect(.regular, in: .rect(cornerRadius: 32))

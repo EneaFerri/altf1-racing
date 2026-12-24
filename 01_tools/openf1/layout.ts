@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildTrack } from '../../01_packages/shared/src/index.ts';
-import { circuitById, widthFactorOf } from './circuits.ts';
+import { circuitById } from './circuits.ts';
 import { demOf, elevationOf } from './elevation.ts';
 import { generate } from './generate.ts';
 import {
@@ -69,7 +69,8 @@ const lines = [
   ` * - Target: the ${circuit.year ?? 2025} pole, ${time(pole.time)} (car #${source.driver}, lap ${source.lap}, OpenF1 session ${source.session}),`,
   ` *   sectors ${pole.sectors.map(time).join(' / ')}; the sectors start where they really do.`,
   ` * - Scale ${circuit.scale} (real ${Math.round(profile.length)} m), calibrated so the Hard bot laps in the pole time.`,
-  ` * - Widths: the real ones (${circuit.widthRange.join('–')} m) × ${widthFactorOf(circuit)}.`,
+  ` * - Widths: the real ones (${circuit.widthRange.join('–')} m).`,
+  ` * - Run-offs and walls: the real ones, off aerial photographs (01_tools/openf1/runoffs*.ts).`,
   ` * - Normal kerbs only (no high kerbs), wider than on the imaginary tracks.`,
   ...(pit
     ? [
@@ -77,16 +78,26 @@ const lines = [
         ` *   the track (Phase 4, Grand Prix only: 01_docs/pitlane.md).`,
       ]
     : []),
-  ...(circuit.crest
-    ? [
-        ` * - Heights (m): flat but ${circuit.crest.place}:`,
-        ` *   the pole lap's (OpenF1 z) there, up to ${circuit.crest.rise} m (${circuit.crest.source}).`,
-      ]
-    : []),
   ...(circuit.elevation
     ? [
         ` * - Heights (m): the pole lap's (OpenF1 z) on the land (${demOf(circuit).label}), in real metres.`,
         ` *   Phase 3 (01_docs/elevation.md).`,
+      ]
+    : []),
+  ...(circuit.datum ? [` *   Measured from ${circuit.datum} m above sea level.`] : []),
+  ...(circuit.crest
+    ? [
+        ` *   A bridge ${circuit.crest.rise} m up at ${circuit.crest.place}`,
+        ` *   (${circuit.crest.source}).`,
+      ]
+    : []),
+  ...(circuit.banking ?? []).map(
+    (b) => ` * - Banked: ${b.place}, ${b.bottom}° to ${b.top}° (${b.source}).`,
+  ),
+  ...(circuit.crossing
+    ? [
+        ` * - It crosses over itself on a bridge ${circuit.crossing.rise} m above the road under it`,
+        ` *   (01_docs/track.md#crossings).`,
       ]
     : []),
   ` */`,
@@ -98,13 +109,25 @@ const lines = [
   `  kerbBand: { inset: ${definition.kerbBand!.inset}, outset: ${definition.kerbBand!.outset} },`,
   `  sectorPoints: [${definition.sectorPoints!.join(', ')}],`,
   `  highKerbs: [],`,
-  ...(definition.narrowInsideRunoff ? [`  narrowInsideRunoff: true,`] : []),
-  ...(definition.runoffAreas
+  ...(definition.crossing
+    ? [`  crossing: vec2(${definition.crossing.x}, ${definition.crossing.z}),`]
+    : []),
+  `  runoffs: {`,
+  ...(['left', 'right'] as const).flatMap((side) => [
+    `    ${side}: [`,
+    ...definition.runoffs![side].map(
+      (s) =>
+        `      { fromPoint: ${s.fromPoint}, bands: [${s.bands.map((b) => `{ kind: '${b.kind}', width: ${b.width} }`).join(', ')}] },`,
+    ),
+    `    ],`,
+  ]),
+  `  },`,
+  ...(definition.banking
     ? [
-        `  runoffAreas: [`,
-        ...definition.runoffAreas.map(
-          (a) =>
-            `    { fromPoint: ${a.fromPoint}, toPoint: ${a.toPoint}, side: '${a.side}', width: ${a.width} },`,
+        `  banking: [`,
+        ...definition.banking.map(
+          (b) =>
+            `    { fromPoint: ${b.fromPoint}, toPoint: ${b.toPoint}, inside: '${b.inside}', bottom: ${b.bottom}, top: ${b.top} },`,
         ),
         `  ],`,
       ]

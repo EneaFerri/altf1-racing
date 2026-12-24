@@ -1,6 +1,9 @@
+import * as THREE from 'three';
 import type { Track, Vec2 } from '@altf1/shared';
 import { grassSurface, miamiRunoffSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createHardRockStadium } from '../scenery/landmarks';
+import type { Ground } from '../scenery/onGround';
 import { clearance, type Mooring } from '../scenery/placement';
 import { createPalms, createPiers, createSea } from '../scenery/town';
 import { createYachts } from '../scenery/yachts';
@@ -14,6 +17,7 @@ import {
   MIAMI_SURROUNDINGS,
   MIAMI_WOODS,
 } from './miamiLayout';
+import { MIAMI_LAND } from './miamiLand';
 import { realCircuitTheme, type CircuitExtra } from './realCircuitTheme';
 
 /**
@@ -39,7 +43,7 @@ const MARINA = {
  * Along the hairpin's axis (from the apex to the middle of its legs), where it is widest, as large
  * as the walls round it allow.
  */
-function marina(track: Track): CircuitExtra {
+function marina(track: Track, ground: Ground): CircuitExtra {
   const n = track.samples.length;
   const i = Math.round(MARINA.apex * n) % n;
   const k = Math.round(MARINA.legs / (track.length / n));
@@ -108,8 +112,16 @@ function marina(track: Track): CircuitExtra {
     });
     u += beam + MARINA.boatGap;
   }
+  // Laid on the ground, level, as the real one is: at the highest point under it.
+  const marina = new THREE.Group();
+  marina.add(createSea([rect(-w, w, -d, d)], []), createPiers(decks), createYachts(boats, 29));
+  const under: number[] = [];
+  for (let s = -1; s <= 1; s += 0.25) {
+    for (let t = -1; t <= 1; t += 0.25) under.push(ground(point(centre, s * (w + e), t * (d + e))));
+  }
+  marina.position.y = Math.max(...under);
   return {
-    objects: [createSea([rect(-w, w, -d, d)], []), createPiers(decks), createYachts(boats, 29)],
+    objects: [marina],
     covers: [rect(-w - e, w + e, -d - e, d + e)],
   };
 }
@@ -140,13 +152,15 @@ export const MIAMI_THEME = realCircuitTheme(
     light: { sky: '#fff8ea', ground: '#5d6b4a', intensity: 2.4, sun: 1.4 },
     ground: { surface: () => grassSurface('park'), tile: 16, margin: 1200 },
     // Painted turquoise all round, out to the wall.
-    runoff: { surface: miamiRunoffSurface, painted: 20 },
+    runoff: { surface: miamiRunoffSurface, painted: 20, across: 20, toBarrier: true },
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createPalms,
     parkTrees: 700,
     // A temporary circuit in the stadium's car parks: concrete walls all round.
     barrier: 'concrete',
+    groundHeight: landGroundHeight(MIAMI_LAND, []),
+    groundUnderRoutes: true,
     stadium: createHardRockStadium,
     extra: marina,
   },

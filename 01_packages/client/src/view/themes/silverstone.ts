@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { locateOnTrack, roadOf, type Track } from '@altf1/shared';
 import { mownGrassSurface, silverstoneRunoffSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createPitBuilding } from '../scenery/buildings';
 import { createSilverstoneWing } from '../scenery/landmarks';
 import { createTrees } from '../scenery/nature';
@@ -14,6 +15,7 @@ import {
   SILVERSTONE_STANDS,
   SILVERSTONE_WOODS,
 } from './silverstoneLayout';
+import { SILVERSTONE_LAND } from './silverstoneLand';
 
 /** A pit building at least this long is the Wing (m); the others are plain garages. */
 const WING_LENGTH = 150;
@@ -36,8 +38,8 @@ function pitBuilding(track: Track, box: Footprint): THREE.Object3D {
  * Silverstone, on the old airfield in the English countryside: a pale overcast sky, a soft light,
  * lawns mown in stripes, broadleaf trees in OSM's woods and hedgerows, the white and dark kerbs
  * and, at the corners, a strip painted by the kerb in striped teal and blue (after the owner's
- * photos); an open circuit: wide run-offs, gravel outside the slow corners, a low tyre barrier
- * far out; OSM's 22 grandstands and the Wing on the Hamilton Straight (positions in the generated
+ * photos); its real run-offs, a guard rail behind them (tyres beyond the wide ones); OSM's
+ * grandstands and the Wing on the Hamilton Straight (positions in the generated
  * silverstoneLayout.ts). See 01_docs/themes.md.
  */
 export const SILVERSTONE_THEME = realCircuitTheme(
@@ -56,14 +58,18 @@ export const SILVERSTONE_THEME = realCircuitTheme(
     // Overcast: a bright, even light from the clouds, a weak sun.
     light: { sky: '#f1f3f5', ground: '#55663f', intensity: 2.4, sun: 0.6 },
     ground: { surface: mownGrassSurface, tile: 16, margin: 900 },
-    runoff: { surface: silverstoneRunoffSurface, painted: 10, atKerbs: 25, across: 8 },
+    runoff: {
+      surface: silverstoneRunoffSurface,
+      painted: 10,
+      atKerbs: 25,
+      across: 8,
+    },
     kerb: { colors: ['#f2f2f2', '#262b38'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,
     parkTrees: 900,
-    // An open circuit (owner, 2026-12-01: "no walls where there are none"): a low tyre barrier far
-    // out beyond the run-off (concrete by the stands and the pits), as Lusail's.
-    barrier: 'tyres',
+    groundHeight: landGroundHeight(SILVERSTONE_LAND, []),
+    groundUnderRoutes: true,
     pitBuilding,
   },
 );

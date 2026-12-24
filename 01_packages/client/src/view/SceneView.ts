@@ -1,23 +1,26 @@
 import * as THREE from 'three';
 import {
+  type CarId,
+  type CarState,
   DAMAGE_PARAMS,
   dot,
   forward,
+  type GameState,
+  headingOf,
   isPunctured,
   lerp,
   lerpAngle,
   locateOnTrack,
   placePuddles,
   puncturedTyres,
-  SAFETY_CAR_ID,
-  slipAngle,
-  type CarId,
-  type CarState,
-  type GameState,
   type Punctures,
+  right,
+  roadOn,
+  SAFETY_CAR_ID,
   type SafetyCarInfo,
-  type Track,
+  slipAngle,
   steadyWeatherStage,
+  type Track,
   type Weather,
   type WeatherStage,
   type YellowFlag,
@@ -415,6 +418,7 @@ function interpolateCar(prev: CarState, curr: CarState, alpha: number): CarPose 
     steer: prev.steer + (curr.steer - prev.steer) * alpha,
     forwardSpeed: dot(curr.velocity, forward(curr.heading)),
     slip: slipAngle(prev) + (slipAngle(curr) - slipAngle(prev)) * alpha,
+    ...(curr.level && { level: curr.level }),
     ...(curr.damage && { damage: curr.damage }),
     ...(curr.damage && punctured(curr)),
     ...(curr.tyres && { compound: curr.tyres.compound }),
@@ -428,14 +432,24 @@ function punctured(car: CarState): { punctures: Punctures } | null {
 }
 
 /**
- * A pose lifted onto the road on an elevated track (Monaco): the road's height under the car and
- * its pitch from the slope along the heading. Unchanged on a flat track.
+ * A pose lifted onto the road on an elevated track (Monaco): the road's height under the car, its
+ * pitch from the slope along the heading and, in a banked corner, its roll from the tilt across it.
+ * Unchanged on a flat track.
  */
 function onRoad(track: Track, pose: CarPose): CarPose {
   if (!track.elevated) return pose;
-  const loc = locateOnTrack(track, { x: pose.x, z: pose.z });
-  const along = dot(forward(pose.heading), loc.tangent);
-  return { ...pose, y: loc.height, pitch: Math.atan(loc.grade * along) };
+  const loc = locateOnTrack(roadOn(track, pose.level), { x: pose.x, z: pose.z });
+  const facing = forward(pose.heading);
+  const along = dot(facing, loc.tangent);
+  if (loc.bank === 0) return { ...pose, y: loc.height, pitch: Math.atan(loc.grade * along) };
+  const across = dot(facing, right(headingOf(loc.tangent)));
+  return {
+    ...pose,
+    y: loc.height,
+    pitch: Math.atan(loc.grade * along + loc.bank * across),
+    // The road's right is the car's right as far as it faces along it.
+    roll: Math.atan(loc.bank * along - loc.grade * across),
+  };
 }
 
 /** Every Lambert material in `object` (the ground's), once each. */

@@ -1,4 +1,5 @@
 import { pavingSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
 import {
   JEDDAH_CITY,
@@ -15,6 +16,7 @@ import {
   JEDDAH_TUNNEL,
   JEDDAH_WOODS,
 } from './jeddahLayout';
+import { JEDDAH_LAND } from './jeddahLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /**
@@ -58,6 +60,8 @@ export const JEDDAH_THEME = realCircuitTheme(
     edgeLineInset: 0,
     trees: createTrees,
     parkTrees: 0,
+    groundHeight: landGroundHeight(JEDDAH_LAND, JEDDAH_SEA),
+    groundUnderRoutes: true,
     barrier: 'concrete',
     night: { floodlightSpacing: 30 },
   },

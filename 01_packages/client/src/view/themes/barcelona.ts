@@ -1,4 +1,5 @@
 import { grassSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createPines } from '../scenery/nature';
 import {
   BARCELONA_OVAL,
@@ -8,6 +9,7 @@ import {
   BARCELONA_STANDS,
   BARCELONA_WOODS,
 } from './barcelonaLayout';
+import { BARCELONA_LAND } from './barcelonaLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /**
@@ -33,5 +35,7 @@ export const BARCELONA_THEME = realCircuitTheme(
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createPines,
+    groundHeight: landGroundHeight(BARCELONA_LAND, []),
+    groundUnderRoutes: true,
   },
 );

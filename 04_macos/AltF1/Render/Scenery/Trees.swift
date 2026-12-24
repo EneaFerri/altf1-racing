@@ -2,8 +2,8 @@ import AltF1Core
 import Foundation
 import simd
 
-/// Lifelike trees (`CircuitLook.Trees.real`, Baku first): plane trees with a forked trunk and a
-/// crown of leaf clumps, Eldar pines in tiers of needle sprays, date palms with arching fronds.
+/// The trees (`CircuitLook.trees`): plane trees with a forked trunk and a
+/// crown of leaf clumps, pines, conifers, cypresses, eucalyptus, palms with arching fronds.
 /// Leaves are alpha-cut cards (`SceneryTextures.leaves`…) round a solid core, lit as one rounded
 /// volume (normals from the crown's centre). And a line of them behind the walls wherever the
 /// ground beside the track is free (01_docs/macos.md#scenery-x5).
@@ -53,7 +53,7 @@ nonisolated extension SceneryGeometry {
                     guard random.next() < row.share else { continue }
                     let gap = row.near + (row.far - row.near) * jitter
                     var p = s.position + s.normal * (side * (s.halfWidth + track.runoffWidth + gap)) + s.tangent * along
-                    // A run-off area or another road nearby: step out until the clearance fits.
+                    // A wider run-off or another road nearby: step out until the clearance fits.
                     for _ in 0..<2 {
                         let c = clearance(track, p)
                         if c >= gap - 0.5 { break }
@@ -108,79 +108,115 @@ nonisolated extension SceneryGeometry {
 
     // MARK: The trees
 
-    /// One lifelike tree at `base`: a plane tree, or (one in three) an Eldar pine.
-    static func addRealTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
-        let size = Float(0.85 + random.next() * 0.4)
-        if random.next() < 0.34 {
-            addEldarPine(&parts, base, size, &random)
-        } else {
-            addPlaneTree(&parts, base, size, &random)
-        }
-    }
+    /// A tree this near the walls has every branch drawn (m).
+    static let closeTrees: Double = 70
 
-    /// One of Silverstone's English broadleaf trees at `base`: a plane tree (standing for its oaks and
-    /// sycamores, broad and dense) or, one in three, an ash.
-    static func addEnglishTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
-        let size = Float(0.9 + random.next() * 0.4)
-        if random.next() < 0.34 {
-            addAsh(&parts, base, size, &random)
-        } else {
-            addPlaneTree(&parts, base, size, &random)
-        }
-    }
-
-    /// One of Spa's Ardennes trees at `base`: a Norway spruce, or (one in six) a broadleaf tree.
-    /// `close`: by the walls, seen from near: the spruce's branches drawn too (needle sprays round
-    /// its tiers); in the woods beyond, its tiers only (thousands of them: few triangles, no cut-outs).
-    static func addArdennesTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, close: Bool) {
-        let size = Float(0.85 + random.next() * 0.45)
-        if close && random.next() < 1.0 / 6 {
-            addPlaneTree(&parts, base, size, &random)
-        } else {
-            addSpruce(&parts, base, size, &random, branches: close)
-        }
-    }
-
-    /// A Norway spruce (the Ardennes' own): a straight trunk 18–25 m tall under a narrow dark cone
-    /// in five overlapping tiers, wide at the foot, a spire on top; with `branches`, needle sprays
-    /// drooping round each tier's skirt.
-    private static func addSpruce(
-        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, branches: Bool
+    /// A tree at `base`, its kind drawn from `kinds` by their shares (`CircuitLook.trees`).
+    /// `close`: by the walls, seen from near (a spruce's branches drawn too).
+    static func addTree(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, from kinds: [CircuitLook.TreeShare],
+        close: Bool
     ) {
-        let height = Float(18 + random.next() * 7) * size
-        let turn = Float(random.next()) * 2 * .pi
-        parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), base + SIMD3(0, height * 0.35, 0), 0.32 * size, 0.2 * size, sides: 6) }
-        let tiers = 5
-        let foot = Float(2.6 + random.next() * 0.6) * size
-        var skirts: [(y: Float, reach: Float)] = []
-        parts.edit(.spruceCore) { core in
-            for k in 0..<tiers {
-                let t = Float(k) / Float(tiers)
-                let y = height * (0.1 + 0.62 * t)
-                let reach = foot * (1 - 0.78 * t)
-                let tall = height - y
-                core.prism(placed(base + SIMD3(0, y, 0), yaw: turn + Float(k) * 0.7), sides: 8, bottom: reach, top: 0, height: min(tall, height * 0.34))
-                skirts.append((y, reach))
+        let size = Float(0.85 + random.next() * 0.4)
+        var pick = random.next() * kinds.reduce(0) { $0 + $1.share }
+        let kind = kinds.first { share in
+            pick -= share.share
+            return pick < 0
+        }?.kind ?? kinds[0].kind
+        switch kind {
+        case .plane: addPlaneTree(&parts, base, size, &random, close: close)
+        case .ash: addAsh(&parts, base, size, &random, close: close)
+        case .eucalyptus: addEucalyptus(&parts, base, size, &random)
+        case .pine: addStonePine(&parts, base, size, &random)
+        case .eldarPine: addEldarPine(&parts, base, size, &random, close: close)
+        case .cypress: addCypress(&parts, base, size, &random, slim: false, close: close)
+        case .italianCypress: addCypress(&parts, base, size, &random, slim: true, close: close)
+        case .spruce: addConifer(&parts, base, size, &random, close: close)
+        case .datePalm: addDatePalm(&parts, base, &random, close: close)
+        case .royalPalm: addRoyalPalm(&parts, base, &random, close: close)
+        case .fanPalm: addFanPalm(&parts, base, size, &random)
+        case .shrub: addShrub(&parts, base, size, &random)
+        }
+    }
+
+    /// A spruce, a cedar: whole trees drawn branch by branch (`TreeTextures.conifers`).
+    private static func addConifer(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, close: Bool
+    ) {
+        let height = Float(15 + random.next() * 8) * size
+        addWholeTree(
+            &parts, base, .conifers, height: height, half: height * Float(0.17 + random.next() * 0.06), trunk: 0.24 * size,
+            variants: [0, 0.5], &random, close: close)
+    }
+
+    /// A tree drawn whole on cards crossing at its trunk, one of the texture's halves (`variants`: where
+    /// each starts); `close`: more cards, a round trunk.
+    private static func addWholeTree(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ part: SceneryParts.Part, height: Float, half: Float, trunk: Float,
+        variants: [Float], _ random: inout SceneryRandom, close: Bool
+    ) {
+        let turn = Float(random.next()) * .pi
+        let cards = close ? 4 : 2
+        if close {
+            parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), base + SIMD3(0, height * 0.12, 0), trunk, trunk * 0.83, sides: 6) }
+        }
+        parts.edit(part) { mesh in
+            for k in 0..<cards {
+                let a = turn + Float(k) / Float(cards) * .pi
+                mesh.standing(
+                    base, side: SIMD3(cos(a), 0, sin(a)) * half * Float(0.92 + random.next() * 0.16), height: height,
+                    u: variants[Int(random.next() * Double(variants.count))])
             }
         }
-        guard branches else { return }
-        let axis = base + SIMD3(0, height * 0.5, 0)
-        parts.edit(.spruceNeedles) { needles in
-            for (k, skirt) in skirts.enumerated() {
-                let sprays = 6 - k
-                for j in 0..<sprays {
-                    let a = turn + Float(k) * 0.9 + Float(j) / Float(sprays) * 2 * .pi
-                    let root = base + SIMD3(0, skirt.y + skirt.reach * 0.5, 0)
-                    let tip = root + SIMD3(cos(a), 0, sin(a)) * skirt.reach * 1.15 - SIMD3(0, skirt.reach * 0.55, 0)
-                    needles.spray(root, tip, width: skirt.reach * 0.9, around: axis)
+    }
+
+    /// A stone pine: a bare leaning trunk forking half way up into limbs under a wide domed crown of
+    /// needle clumps (Madrid's plateau; small and bent, the pines behind Zandvoort's dunes).
+    private static func addStonePine(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        let height = Float(7.5 + random.next() * 3.5) * size
+        let lean = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 0.16 * height
+        let fork = base + SIMD3(0, height * 0.5, 0) + lean * 0.5
+        let crown = base + SIMD3(0, height * 0.86, 0) + lean
+        let reach = Float(3.0 + random.next() * 1.2) * size
+        let under = crown - SIMD3(0, reach, 0)
+        parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), fork, 0.27 * size, 0.19 * size, sides: 7) }
+        // Its clumps in a dome: a ring low and wide, one higher and closer in, the top.
+        let turn = Float(random.next()) * 2 * .pi
+        for (count, out, up) in [(7, 0.78, -0.12), (5, 0.45, 0.22), (1, 0, 0.42)] as [(Int, Float, Float)] {
+            for k in 0..<count {
+                let a = turn + out + Float(k) / Float(count) * 2 * .pi + Float(random.next() - 0.5) * 0.5
+                let at = crown + SIMD3(cos(a) * out, up + Float(random.next() - 0.5) * 0.16, sin(a) * out) * reach
+                let r = reach * Float(0.36 + random.next() * 0.1)
+                if up < 0 { parts.edit(.barkPine) { $0.limb(fork, at - SIMD3(0, r * 0.2, 0), 0.11 * size, 0.04 * size, sides: 5) } }
+                parts.edit(.needleCore) { $0.lump(at, SIMD3(r, r * 0.6, r) * 0.6, around: under, &random) }
+                parts.edit(.needles) { needles in
+                    for _ in 0..<5 {
+                        needles.card(at, side: r * 2.3, facing: randomUnit(&random), around: under, cell: 0, cells: 1)
+                    }
                 }
             }
         }
     }
 
+    /// A low wind-bent bush (Zandvoort's sea buckthorn, the desert's scrub): two leaf clumps.
+    private static func addShrub(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+        for k in 0..<2 {
+            let r = Float(0.9 + random.next() * 0.8) * size
+            let at = base + SIMD3(Float(random.next() - 0.5) * 2 * Float(k), r * 0.5, Float(random.next() - 0.5) * 2 * Float(k))
+            parts.edit(.leafCore) { $0.lump(at, SIMD3(r, r * 0.6, r) * 0.6, around: at - SIMD3(0, r, 0), &random) }
+            for _ in 0..<3 {
+                let facing = randomUnit(&random)
+                let cell = Int(random.next() * 4)
+                parts.edit(.leaves) { $0.card(at + SIMD3(0, r * 0.15, 0), side: r * 1.9, facing: facing, around: at - SIMD3(0, r, 0), cell: cell, cells: 2) }
+            }
+        }
+    }
+
     /// A plane tree: a mottled trunk forking at 3 m into four limbs, a rounded crown of nine leaf
-    /// clumps (each a lumpy core and three crossed cards) round one big core.
-    private static func addPlaneTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+    /// clumps (crossed cards, fewer far off) round one big core.
+    private static func addPlaneTree(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, close: Bool
+    ) {
         let lean = SIMD3(Float(random.next() - 0.5) * 0.5, 0, Float(random.next() - 0.5) * 0.5) * size
         let fork = base + SIMD3(0, 3.2 * size, 0) + lean
         let centre = base + SIMD3(0, 6.6 * size, 0) + lean * 1.4
@@ -203,48 +239,27 @@ nonisolated extension SceneryGeometry {
             let at = centre + SIMD3(cos(a) * ring, y, sin(a) * ring) * radius * 0.72
                 + SIMD3(Float(random.next() - 0.5), Float(random.next() - 0.5), Float(random.next() - 0.5)) * size
             let r = Float(1.7 + random.next() * 0.6) * size
-            parts[.leafCore].lump(at, SIMD3(repeating: r * 0.45), around: centre, &random)
-            for _ in 0..<3 {
-                parts[.leaves].card(at, side: r * 2.5, facing: randomUnit(&random), around: centre, cell: Int(random.next() * 4), cells: 2)
+            for _ in 0..<(close ? 6 : 3) {
+                parts[.leaves].card(at, side: r * (close ? 2.5 : 2.9), facing: randomUnit(&random), around: centre, cell: Int(random.next() * 4), cells: 2)
             }
         }
     }
 
-    /// An Eldar pine (Baku's own): a straight reddish trunk, tiers of needle sprays fanning out and
-    /// drooping, wide at the foot, pointed on top, round a dark cone.
-    private static func addEldarPine(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
-        let height = Float(10 + random.next() * 3) * size
-        let top = base + SIMD3(0, height, 0)
-        let axis = base + SIMD3(0, height * 0.55, 0)
-        parts[.barkPine].limb(base - SIMD3(0, 0.3, 0), top, 0.3 * size, 0.05 * size, sides: 7)
-        parts[.needleCore].prism(placed(base + SIMD3(0, height * 0.25, 0)), sides: 7, bottom: 0.9 * size, top: 0, height: height * 0.72)
-        let tiers = 10
-        var turn = Float(random.next()) * 2 * .pi
-        for k in 0..<tiers {
-            let t = Float(k) / Float(tiers - 1)
-            let y = height * (0.2 + 0.74 * t)
-            let reach = (2.9 - 2.3 * t) * size
-            let sprays = k < tiers - 2 ? 7 : 4
-            turn += 0.9
-            for j in 0..<sprays {
-                let a = turn + Float(j) / Float(sprays) * 2 * .pi + Float(random.next() - 0.5) * 0.4
-                let out = SIMD3(cos(a), 0, sin(a))
-                let root = base + SIMD3(0, y, 0)
-                let tip = root + out * reach + SIMD3(0, reach * Float(random.next() * 0.3 - 0.2), 0)
-                parts[.needles].spray(root, tip, width: reach * 0.85, around: axis)
-            }
-            // Crossed sprays in the tier's middle fill the volume seen from any side.
-            if k % 2 == 0 {
-                let at = base + SIMD3(0, y + 0.4 * size, 0)
-                parts[.needles].card(at, side: reach * 1.6, facing: randomUnit(&random), around: axis, cell: 0, cells: 1)
-            }
-        }
-        parts[.needles].card(top - SIMD3(0, 0.9 * size, 0), side: 1.8 * size, facing: SIMD3(1, 0, 0), around: axis, cell: 0, cells: 1)
+    /// An Eldar pine (Baku's own): a straight reddish trunk, an open cone of rising limbs.
+    private static func addEldarPine(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, close: Bool
+    ) {
+        let height = Float(10 + random.next() * 4) * size
+        addWholeTree(
+            &parts, base, .eldarPines, height: height, half: height * Float(0.27 + random.next() * 0.05), trunk: 0.24 * size,
+            variants: [0, 0.5], &random, close: close)
     }
 
-    /// A date palm: a ringed trunk curving slightly, a crown of fourteen pinnate fronds arching out
+    /// A date palm: a ringed trunk curving slightly, a crown of pinnate fronds arching out
     /// and down from its head, a few dry ones hanging under them.
-    static func addRealPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
+    private static func addDatePalm(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, close: Bool
+    ) {
         let size = Float(0.8 + random.next() * 0.4)
         let height = 9 * size
         let bend = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 1.4 * size
@@ -259,29 +274,31 @@ nonisolated extension SceneryGeometry {
             head = b
         }
         let turn = Float(random.next()) * 2 * .pi
-        let fronds = 14
-        for k in 0..<fronds {
-            let a = turn + Float(k) * 2.39996
-            let rise = Float(0.15 + random.next() * 0.75)
-            let length = Float(4.2 + random.next() * 1.2) * size
-            parts[.palmLeaf].frond(head, yaw: a, rise: rise, length: length, width: 1.5 * size)
+        // The stiff young fronds up in the middle, the older ones lower, the last hanging.
+        let fronds = close ? 30 : 16
+        parts.edit(.palmLeaf) { leaves in
+            for k in 0..<fronds {
+                let a = turn + Float(k) * 2.39996
+                let rise = 1.25 - 1.55 * Float(k) / Float(fronds) + Float(random.next() - 0.5) * 0.25
+                let length = Float(3.9 + random.next() * 1.2) * size
+                leaves.frond(head, yaw: a, rise: rise, length: length, width: 1.15 * size, fold: 0.45, close: close)
+            }
         }
-        for k in 0..<4 {
-            let a = turn + Float(k) / 4 * 2 * .pi + 0.4
-            parts[.palmDry].frond(head - SIMD3(0, 0.2, 0), yaw: a, rise: -1.1, length: 2.6 * size, width: 0.9 * size)
+        parts.edit(.palmDry) { leaves in
+            for k in 0..<(close ? 9 : 4) {
+                let a = turn + Float(k) * 2.39996 + 0.4
+                leaves.frond(
+                    head - SIMD3(0, 0.25, 0), yaw: a, rise: -0.75 - Float(random.next()) * 0.4, length: 2.6 * size, width: 0.8 * size,
+                    fold: -0.2, close: false)
+            }
         }
-    }
-
-    // MARK: Miami's palms
-
-    /// One of Miami's palms at `base`: a royal palm (three in five), else a date palm.
-    static func addMiamiPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
-        if random.next() < 0.6 { addRoyalPalm(&parts, base, &random) } else { addRealPalm(&parts, base, &random) }
     }
 
     /// A royal palm (Roystonea regia, Florida's): a tall smooth pale grey trunk swelling a little
     /// above its base, a glossy green crownshaft at its top, long arching fronds.
-    static func addRoyalPalm(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom) {
+    private static func addRoyalPalm(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, close: Bool
+    ) {
         let size = Float(0.85 + random.next() * 0.35)
         let height = 15 * size
         let lean = SIMD3(Float(random.next() - 0.5), 0, Float(random.next() - 0.5)) * 0.6 * size
@@ -300,35 +317,23 @@ nonisolated extension SceneryGeometry {
         let shaft = top + SIMD3(0, 2.6 * size, 0) + lean * 0.15
         parts[.crownshaft].limb(top, shaft, 0.3 * size, 0.26 * size, sides: 10)
         let turn = Float(random.next()) * 2 * .pi
-        for k in 0..<15 {
-            let a = turn + Float(k) * 2.39996
-            let rise = Float(-0.35 + random.next() * 0.9)
-            let length = Float(5 + random.next() * 1.5) * size
-            parts[.palmLeaf].frond(shaft, yaw: a, rise: rise, length: length, width: 1.6 * size)
-        }
-    }
-
-    // MARK: Mexico City's park
-
-    /// One of the Magdalena Mixiuhca park's trees at `base`: an ash (the commonest), a eucalyptus,
-    /// a Mexican cypress or, where `palms` (in the open), now and then a fan palm.
-    static func addMexicoTree(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ random: inout SceneryRandom, palms: Bool) {
-        let size = Float(0.85 + random.next() * 0.35)
-        let pick = random.next()
-        if pick < 0.5 {
-            addAsh(&parts, base, size, &random)
-        } else if pick < 0.75 {
-            addEucalyptus(&parts, base, size, &random)
-        } else if pick < 0.9 || !palms {
-            addCypress(&parts, base, size, &random)
-        } else {
-            addFanPalm(&parts, base, size, &random)
+        let fronds = close ? 18 : 12
+        parts.edit(.palmLeaf) { leaves in
+            for k in 0..<fronds {
+                let a = turn + Float(k) * 2.39996
+                let rise = 1.15 - 1.5 * Float(k) / Float(fronds) + Float(random.next() - 0.5) * 0.25
+                let length = Float(4.4 + random.next() * 1.2) * size
+                // Its leaflets hang from the midrib.
+                leaves.frond(shaft, yaw: a, rise: rise, length: length, width: 1.5 * size, fold: -0.45, close: close)
+            }
         }
     }
 
     /// A Mexican ash (fresno): a straight trunk forking at 2.8 m into three limbs, a dense oval
     /// crown of eleven leaf clumps, a shade darker than a plane tree's.
-    private static func addAsh(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
+    private static func addAsh(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, close: Bool
+    ) {
         let lean = SIMD3(Float(random.next() - 0.5) * 0.4, 0, Float(random.next() - 0.5) * 0.4) * size
         let fork = base + SIMD3(0, 2.8 * size, 0) + lean
         let centre = base + SIMD3(0, 7.4 * size, 0) + lean * 1.5
@@ -351,10 +356,9 @@ nonisolated extension SceneryGeometry {
             let at = centre + SIMD3(cos(a) * ring, y, sin(a) * ring) * radius * 0.74
                 + SIMD3(Float(random.next() - 0.5), Float(random.next() - 0.5), Float(random.next() - 0.5)) * size
             let r = Float(1.6 + random.next() * 0.6) * size
-            parts.edit(.ashCore) { $0.lump(at, SIMD3(repeating: r * 0.45), around: centre, &random) }
             parts.edit(.ashLeaves) { leaves in
-                for _ in 0..<3 {
-                    leaves.card(at, side: r * 2.5, facing: randomUnit(&random), around: centre, cell: Int(random.next() * 4), cells: 2)
+                for _ in 0..<(close ? 6 : 3) {
+                    leaves.card(at, side: r * (close ? 2.5 : 2.9), facing: randomUnit(&random), around: centre, cell: Int(random.next() * 4), cells: 2)
                 }
             }
         }
@@ -385,9 +389,9 @@ nonisolated extension SceneryGeometry {
             for _ in 0..<3 {
                 let at = tip + SIMD3(Float(random.next() - 0.5) * 2.6, Float(random.next() - 0.7) * 2.2, Float(random.next() - 0.5) * 2.6) * size
                 let r = Float(2.1 + random.next() * 0.8) * size
-                parts.edit(.eucalyptusCore) { $0.lump(at, SIMD3(r * 0.3, r * 0.24, r * 0.3), around: centre, &random) }
+                parts.edit(.eucalyptusCore) { $0.lump(at, SIMD3(r * 0.22, r * 0.17, r * 0.22), around: centre, &random) }
                 parts.edit(.eucalyptusLeaves) { leaves in
-                    for _ in 0..<3 {
+                    for _ in 0..<5 {
                         // Hanging leaves: cards that stand upright, facing round the crown.
                         var facing = randomUnit(&random)
                         facing.y *= 0.3
@@ -398,33 +402,15 @@ nonisolated extension SceneryGeometry {
         }
     }
 
-    /// A Mexican cypress (cedro blanco): a dark blue-green cone 12–16 m tall, dense to the ground,
-    /// sprays of scale leaves standing out of a solid core, a short trunk under it.
-    private static func addCypress(_ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom) {
-        let height = Float(12 + random.next() * 4) * size
-        let foot = Float(2.6 + random.next() * 0.6) * size
-        let axis = base + SIMD3(0, height * 0.45, 0)
-        parts.edit(.barkPine) { $0.limb(base - SIMD3(0, 0.3, 0), base + SIMD3(0, height * 0.3, 0), 0.32 * size, 0.2 * size, sides: 7) }
-        parts.edit(.cypressCore) { $0.prism(placed(base + SIMD3(0, 1.4 * size, 0)), sides: 8, bottom: foot * 0.78, top: 0, height: height - 1.4 * size) }
-        let tiers = 9
-        var turn = Float(random.next()) * 2 * .pi
-        parts.edit(.cypressLeaves) { leaves in
-            for k in 0..<tiers {
-                let t = (Float(k) + 0.5) / Float(tiers)
-                let y = 1.4 * size + (height - 1.4 * size) * t * 0.95
-                let reach = foot * (1 - t) + 0.4 * size
-                let count = max(3, Int(7 * (1 - t)) + 2)
-                turn += 0.7
-                for j in 0..<count {
-                    let a = turn + Float(j) / Float(count) * 2 * .pi
-                    let at = base + SIMD3(cos(a) * reach * 0.75, y, sin(a) * reach * 0.75)
-                    var facing = SIMD3(cos(a), 0.35, sin(a)) + randomUnit(&random) * 0.4
-                    facing = simd_normalize(facing)
-                    leaves.card(at, side: (reach * 1.1 + 1.2 * size), facing: facing, around: axis, cell: Int(random.next() * 4), cells: 2)
-                }
-            }
-            leaves.card(base + SIMD3(0, height - 0.6 * size, 0), side: 1.6 * size, facing: SIMD3(1, 0, 0), around: axis, cell: 0, cells: 2)
-        }
+    /// A cypress, dense to the ground: a Mexican one's dark cone (cedro blanco), 12–16 m tall; `slim`: an
+    /// Italian one's flame, the Riviera's.
+    private static func addCypress(
+        _ parts: inout SceneryParts, _ base: SIMD3<Float>, _ size: Float, _ random: inout SceneryRandom, slim: Bool, close: Bool
+    ) {
+        let height = Float(12 + random.next() * (slim ? 5 : 4)) * size
+        let half = height * Float((slim ? 0.085 : 0.21) + random.next() * (slim ? 0.025 : 0.05))
+        addWholeTree(
+            &parts, base, .cypresses, height: height, half: half, trunk: 0.2 * size, variants: [slim ? 0 : 0.5], &random, close: close)
     }
 
     /// A Mexican fan palm (Washingtonia): a slender trunk 13–19 m tall, flared at the foot, the
@@ -441,19 +427,28 @@ nonisolated extension SceneryGeometry {
             }
         }
         let head = at(1)
-        parts.edit(.palmSkirt) { $0.limb(head - SIMD3(0, 3.2 * size, 0), head + SIMD3(0, 0.2, 0), 0.62 * size, 0.95 * size, sides: 9) }
+        parts.edit(.palmSkirt) { $0.limb(head - SIMD3(0, 1.7 * size, 0), head + SIMD3(0, 0.1, 0), 0.3 * size, 0.42 * size, sides: 8) }
         let turn = Float(random.next()) * 2 * .pi
-        let leaves = 20
+        parts.edit(.palmDry) { skirt in
+            for k in 0..<18 {
+                let a = turn + Float(k) * 2.39996
+                skirt.frond(
+                    head - SIMD3(0, Float(k) / 18 * 1.1 * size, 0), yaw: a, rise: -0.9 - Float(random.next()) * 0.25,
+                    length: 1.7 * size, width: 0.8 * size, fold: -0.2, close: false)
+            }
+        }
+        let leaves = 30
         for k in 0..<leaves {
             let a = turn + Float(k) * 2.39996
-            let rise = Float(-0.5 + random.next() * 1.4)
+            let rise = 1.3 - 1.9 * Float(k) / Float(leaves) + Float(random.next() - 0.5) * 0.3
             let out = SIMD3(cos(a) * cos(rise), sin(rise), sin(a) * cos(rise))
             let stalk = Float(1.3 + random.next() * 0.5) * size
             let end = head + out * stalk
             parts.edit(.barkFanPalm) { $0.limb(head, end, 0.06 * size, 0.04 * size, sides: 4) }
             // The fan stands across its stalk, its face tilted up.
             let facing = simd_normalize(out + SIMD3(0, 0.9, 0))
-            parts.edit(.fanLeaf) { $0.card(end + out * 0.7 * size, side: 2.1 * size, facing: facing, around: head, cell: Int(random.next() * 2), cells: 2) }
+            let cell = k > leaves - 6 ? 3 : Int(random.next() * 3)
+            parts.edit(.fanLeaf) { $0.fan(end, along: out, facing: facing, side: 1.9 * size, around: head, cell: cell) }
         }
     }
 
@@ -528,8 +523,9 @@ nonisolated extension MeshBuilder {
         let v = simd_cross(facing, u)
         let corners = [centre - u - v, centre + u - v, centre + u + v, centre - u + v]
         let size = 1 / Float(cells)
-        let (c0, r0) = (Float(cell % cells) * size, Float(cell / cells % cells) * size)
-        let uv: [SIMD2<Float>] = [SIMD2(c0, r0 + size), SIMD2(c0 + size, r0 + size), SIMD2(c0 + size, r0), SIMD2(c0, r0)]
+        // The cell's picture upright: a texture's first row is at v = 1.
+        let (c0, top) = (Float(cell % cells) * size, 1 - Float(cell / cells % cells) * size)
+        let uv: [SIMD2<Float>] = [SIMD2(c0, top - size), SIMD2(c0 + size, top - size), SIMD2(c0 + size, top), SIMD2(c0, top)]
         let base = UInt32(positions.count)
         for (p, t) in zip(corners, uv) {
             positions.append(p)
@@ -555,34 +551,67 @@ nonisolated extension MeshBuilder {
         indices += [base, base + 1, base + 2, base, base + 2, base + 3]
     }
 
+    /// A tree's upright card on `foot`, `side` to either side: half of the texture from `u`, lit as
+    /// a round crown.
+    mutating func standing(_ foot: SIMD3<Float>, side: SIMD3<Float>, height: Float, u: Float) {
+        let base = UInt32(positions.count)
+        for (k, up) in [(-1, 0), (1, 0), (1, 1), (-1, 1)] as [(Float, Float)] {
+            positions.append(foot + side * k + SIMD3(0, height * up, 0))
+            normals.append(simd_normalize(simd_normalize(side) * k * 0.6 + SIMD3(0, 1, 0)))
+            uvs.append(SIMD2(u + (k + 1) / 4, up))
+        }
+        indices += [base, base + 1, base + 2, base, base + 2, base + 3]
+    }
+
+    /// A fan palm's leaf at its stalk's end `foot`, spreading `along` it, square to `facing`: one cell of
+    /// `TreeTextures.fanLeaves`, the fan's sides drooping.
+    mutating func fan(_ foot: SIMD3<Float>, along: SIMD3<Float>, facing: SIMD3<Float>, side: Float, around: SIMD3<Float>, cell: Int) {
+        let u = simd_normalize(simd_cross(along, facing)) * side / 2
+        let base = UInt32(positions.count)
+        let (c0, top) = (Float(cell % 2) / 2, 1 - Float(cell / 2) / 2)
+        for up: Float in [0, 1] {
+            for (k, across) in [Float(-1), 0, 1].enumerated() {
+                let droop = SIMD3<Float>(0, -abs(across) * side * 0.16 - up * side * 0.1, 0)
+                let p = foot + u * across + along * (side * (up - 0.42)) + droop
+                positions.append(p)
+                normals.append(simd_normalize(simd_normalize(p - around) + SIMD3(0, 0.6, 0)))
+                uvs.append(SIMD2(c0 + Float(k) / 4, top - 0.5 + up / 2))
+            }
+        }
+        for k: UInt32 in [0, 1] {
+            indices += [base + k, base + k + 1, base + k + 4, base + k, base + k + 4, base + k + 3]
+        }
+    }
+
     /// A palm frond from `head`: its midrib rising at `rise` (radians) then arching down under its
-    /// own weight, `length` long, `width` across at its widest; the texture's leaflets along it.
-    mutating func frond(_ head: SIMD3<Float>, yaw: Float, rise: Float, length: Float, width: Float) {
+    /// own weight, `length` long, `width` across at its widest; the texture's leaflets along it, their
+    /// tips `fold` of their reach above the midrib (below: they hang).
+    mutating func frond(_ head: SIMD3<Float>, yaw: Float, rise: Float, length: Float, width: Float, fold: Float, close: Bool) {
         let out = SIMD3(cos(yaw), 0, sin(yaw))
         let across = SIMD3(-sin(yaw), 0, cos(yaw))
-        let steps = 5
-        var points: [SIMD3<Float>] = []
+        let steps = close ? 6 : 4
+        let bend = Float(1.6) / Float(steps)
+        let base = UInt32(positions.count)
         var p = head
         var pitch = rise
-        for _ in 0...steps {
-            points.append(p)
-            p += (out * cos(pitch) + SIMD3(0, sin(pitch), 0)) * (length / Float(steps))
-            pitch -= 0.32
-        }
-        let base = UInt32(positions.count)
-        for (k, q) in points.enumerated() {
+        for k in 0...steps {
             let t = Float(k) / Float(steps)
-            let half = width / 2 * (0.35 + 0.65 * sin(min(1, t * 1.15) * .pi))
-            // The leaflets fold up a little along the midrib, a V seen end on.
-            let fold = SIMD3<Float>(0, half * 0.25, 0)
-            let n = simd_normalize(SIMD3(0, 1, 0) + out * 0.3)
-            positions += [q - across * half + fold, q + across * half + fold]
-            normals += [n, n]
-            uvs += [SIMD2(0, t), SIMD2(1, t)]
+            let half = width / 2 * (0.4 + 0.6 * sin(min(1, t * 1.1 + 0.08) * .pi))
+            let up = simd_normalize(simd_cross(across, out * cos(pitch) + SIMD3(0, sin(pitch), 0)))
+            for side: Float in [-1, 0, 1] {
+                positions.append(p + across * (side * half) + (up.y < 0 ? -up : up) * (abs(side) * half * fold))
+                normals.append(simd_normalize(SIMD3(0, 1, 0) + out * 0.3 - across * (side * fold * 0.8)))
+                uvs.append(SIMD2((side + 1) / 2, 1 - t))
+            }
+            p += (out * cos(pitch) + SIMD3(0, sin(pitch), 0)) * (length / Float(steps))
+            // Heavier towards the tip; never past straight down.
+            pitch = max(-1.5, pitch - bend * (0.6 + 0.8 * t))
         }
         for k in 0..<UInt32(steps) {
-            let (i, j) = (base + 2 * k, base + 2 * k + 2)
-            indices += [i, j, i + 1, i + 1, j, j + 1]
+            for side: UInt32 in [0, 1] {
+                let (i, j) = (base + 3 * k + side, base + 3 * k + 3 + side)
+                indices += [i, j, i + 1, i + 1, j, j + 1]
+            }
         }
     }
 }

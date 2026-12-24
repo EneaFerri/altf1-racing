@@ -24,7 +24,7 @@ import Testing
         let steps: [Step]
     }
 
-    @Test(arguments: ["monza", "monaco", "saoPaulo"])
+    @Test(arguments: ["monza", "monaco", "saoPaulo", "suzuka", "zandvoort"])
     func stepsLikeTheWeb(_ name: String) throws {
         let scenario = try JSONDecoder().decode(Scenario.self, from: Fixture.data("sim-\(name)"))
         let raw = try #require(try Fixture.json("sim-\(name)") as? [String: Any])
@@ -57,7 +57,7 @@ import Testing
         var softs = 0
         var rainTyres = 0
         var worn = 0
-        for name in ["monza", "monaco", "saoPaulo"] {
+        for name in ["monza", "monaco", "saoPaulo", "suzuka", "zandvoort"] {
             let scenario = try JSONDecoder().decode(Scenario.self, from: Fixture.data("sim-\(name)"))
             for step in scenario.steps {
                 impacts += step.next.impacts.count

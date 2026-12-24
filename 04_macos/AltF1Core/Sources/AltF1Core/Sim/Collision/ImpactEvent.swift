@@ -10,4 +10,12 @@ public struct ImpactEvent: Codable, Hashable, Sendable {
     public var normal: Vec2
     /// Closing speed along `normal` at the moment of contact (m/s): how hard the hit was.
     public var strength: Double
+
+    public init(carId: CarId, other: String, point: Vec2, normal: Vec2, strength: Double) {
+        self.carId = carId
+        self.other = other
+        self.point = point
+        self.normal = normal
+        self.strength = strength
+    }
 }

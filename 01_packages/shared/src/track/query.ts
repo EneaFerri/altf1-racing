@@ -1,7 +1,15 @@
 import { TRACK_RULES } from '../config/track';
 import { closestPointOnSegment } from '../math/geometry';
 import { add, distance, dot, lerp, normalize, scale, sub, type Vec2 } from '../math/vec2';
-import type { BranchSpan, Surface, Track, TrackSide } from './types';
+import type {
+  BranchSpan,
+  CrossingLevel,
+  RunoffKind,
+  Surface,
+  Track,
+  TrackSample,
+  TrackSide,
+} from './types';
 
 export interface TrackLocation {
   /** The road the point is on: -1 = main loop, else the index in `Track.routes`. */
@@ -18,10 +26,39 @@ export interface TrackLocation {
   readonly distance: number;
   /** Half of the asphalt width at this point (m). */
   readonly halfWidth: number;
-  /** Height of the road at this point (m; 0 on a flat track). */
+  /** Height of the road's surface under the point (m; 0 on a flat track), its banking included. */
   readonly height: number;
   /** Slope along the driving direction here (+ = uphill; 0 on a flat track). */
   readonly grade: number;
+  /** Slope across the road under the point (+ = rising to the right; 0 where it isn't banked). */
+  readonly bank: number;
+}
+
+/**
+ * How far the road's surface `lateral` m right of the centreline at `s` is above it (m): 0 where it
+ * isn't banked. The tilt grows across the road (`bankCurve`) and fades to level past its edges.
+ */
+export function bankRise(s: TrackSample, lateral: number): number {
+  if (s.bank === 0 && s.bankCurve === 0) return 0;
+  const o = Math.max(-s.halfWidth, Math.min(s.halfWidth, lateral));
+  const rise = s.bank * o + (s.bankCurve * o * o) / 2;
+  const past = Math.min(TRACK_RULES.bankFade, Math.abs(lateral) - s.halfWidth);
+  if (past <= 0) return rise;
+  const edge = (s.bank + s.bankCurve * o) * Math.sign(lateral);
+  return rise + edge * (past - (past * past) / (2 * TRACK_RULES.bankFade));
+}
+
+/** The slope across the road there (rise / run, + = rising to the right): `bankRise`'s own. */
+export function bankSlope(s: TrackSample, lateral: number): number {
+  if (s.bank === 0 && s.bankCurve === 0) return 0;
+  const o = Math.max(-s.halfWidth, Math.min(s.halfWidth, lateral));
+  const past = Math.max(0, Math.abs(lateral) - s.halfWidth);
+  return (s.bank + s.bankCurve * o) * Math.max(0, 1 - past / TRACK_RULES.bankFade);
+}
+
+/** Height of the road's surface at sample `s`, `lateral` m right of the centreline (m). */
+export function surfaceHeight(s: TrackSample, lateral: number): number {
+  return s.height + bankRise(s, lateral);
 }
 
 /**
@@ -62,6 +99,42 @@ export function roadOf(track: Track, route: number): Track {
   return route < 0 ? track : track.routes[route]!;
 }
 
+/** `track` as a car on `level` of its crossing meets it (`CarState.level`); itself anywhere else. */
+export function roadOn(track: Track, level: CrossingLevel | undefined): Track {
+  return track.crossing && level ? track.crossing[level] : track;
+}
+
+/**
+ * Which road of the track's crossing something at `p`, `progress` m from the line, is on;
+ * undefined away from it (always, on a track without one).
+ */
+export function levelAt(track: Track, p: Vec2, progress: number): CrossingLevel | undefined {
+  const { crossing } = track;
+  if (!crossing || distance(p, crossing.center) > crossing.radius) return undefined;
+  /** How far along the lap `progress` is from the middle of a road's stretch (m). */
+  const away = (level: CrossingLevel): number => {
+    const [first, last] = crossing.spans[level];
+    const middle = (track.samples[first]!.distance + track.samples[last]!.distance) / 2;
+    const gap = Math.abs(progress - middle) % track.length;
+    return Math.min(gap, track.length - gap);
+  };
+  return away('over') < away('under') ? 'over' : 'under';
+}
+
+/**
+ * The road of the crossing a car at `p` is on after a tick, `before` its last (`CarState.level`):
+ * the same while it is near the crossing, the one it comes in on when it gets there.
+ */
+export function levelOf(
+  track: Track,
+  p: Vec2,
+  before: CrossingLevel | undefined,
+): CrossingLevel | undefined {
+  const { crossing } = track;
+  if (!crossing || distance(p, crossing.center) > crossing.radius) return undefined;
+  return before ?? levelAt(track, p, locateOnLoop(track, p).distance);
+}
+
 /**
  * Closest point of one closed road's centreline to `p`, ignoring branches (distance along that
  * road). Uses the grid near the road, a full scan far away.
@@ -86,16 +159,19 @@ export function locateOnLoop(track: Track, p: Vec2): TrackLocation {
   const tangent = normalize(lerp(a.tangent, b.tangent, best.t));
   const normal = normalize(lerp(a.normal, b.normal, best.t));
   const segmentLength = distance(a.position, b.position);
+  const lateral = dot(sub(p, best.point), normal);
+  const mix = (x: number, y: number): number => x + (y - x) * best.t;
   return {
     route: -1,
     index: best.index,
     point: best.point,
     tangent,
-    lateral: dot(sub(p, best.point), normal),
+    lateral,
     distance: (a.distance + segmentLength * best.t) % track.length,
     halfWidth: a.halfWidth + (b.halfWidth - a.halfWidth) * best.t,
-    height: a.height + (b.height - a.height) * best.t,
+    height: mix(a.height, b.height) + mix(bankRise(a, lateral), bankRise(b, lateral)),
     grade: a.grade + (b.grade - a.grade) * best.t,
+    bank: mix(bankSlope(a, lateral), bankSlope(b, lateral)),
   };
 }
 
@@ -124,9 +200,54 @@ function closestSegment(
   return best;
 }
 
-/** The run-off (m) beside sample `index` of `road` on `side`: wider in a run-off area. */
+/** The run-off (m) beside sample `index` of `road` on `side`: its width changes along the lap. */
 export function runoffAt(road: Track, side: TrackSide, index: number): number {
   return road.runoffWidth + (road.sides[side].extraRunoff?.[index] ?? 0);
+}
+
+/** How far the walls stand from the road's edge at `index`: the wider side's real run-off (m). */
+export function widestRunoffAt(road: Track, index: number): number {
+  if (!road.sides.left.bands) return road.runoffWidth;
+  return Math.max(runoffAt(road, 'left', index), runoffAt(road, 'right', index));
+}
+
+/**
+ * Where band `band` of the real run-off of the stretch round sample `index` lies beside sample `at`
+ * (`index` or the next: a strip's two ends): from and to, m beyond the road's edge. Cut at the wall,
+ * and the last band reaches it.
+ */
+export function runoffBandSpan(
+  road: Track,
+  side: TrackSide,
+  index: number,
+  band: number,
+  at: number,
+): readonly [number, number] {
+  const bands = road.sides[side].bands![index]!;
+  const wall = runoffAt(road, side, at);
+  const from = bands.slice(0, band).reduce((sum, b) => sum + b.width, 0);
+  const to = band === bands.length - 1 ? wall : from + bands[band]!.width;
+  return [Math.min(from, wall), Math.min(to, wall)];
+}
+
+/** What the run-off beside sample `index` of `road` is made of, `past` m beyond the road's edge. */
+export function runoffKindAt(
+  road: Track,
+  side: TrackSide,
+  index: number,
+  past: number,
+): RunoffKind {
+  const info = road.sides[side];
+  const bands = info.bands?.[index];
+  if (bands) {
+    let end = 0;
+    for (const band of bands) {
+      end += band.width;
+      if (past <= end) return band.kind;
+    }
+    return bands[bands.length - 1]!.kind;
+  }
+  return info.runoff[index]!;
 }
 
 /** Surface under point `p`, from its lateral distance to the centreline. See 01_docs/track.md. */
@@ -134,8 +255,8 @@ export function surfaceAt(track: Track, p: Vec2): Surface {
   const loc = locateOnTrack(track, p);
   const side: TrackSide = loc.lateral >= 0 ? 'right' : 'left';
   const offset = Math.abs(loc.lateral);
-  const info = roadOf(track, loc.route).sides[side];
-  const kerb = info.kerb[loc.index]!;
+  const road = roadOf(track, loc.route);
+  const kerb = road.sides[side].kerb[loc.index]!;
 
   const edge = loc.halfWidth;
 
@@ -144,7 +265,7 @@ export function surfaceAt(track: Track, p: Vec2): Surface {
     return kerb === 'high' ? 'highKerb' : 'kerb';
   }
   if (offset <= edge) return 'asphalt';
-  return info.runoff[loc.index]!;
+  return runoffKindAt(road, side, loc.index, offset - edge);
 }
 
 /**

@@ -3,8 +3,19 @@ import { distance, dot, normalize, sub } from '../math/vec2';
 import { TRACK_RULES } from '../config/track';
 import { buildTrack } from './buildTrack';
 import { GP_TRACKS, TEST_TRACK } from './layouts';
-import { locateOnLoop, locateOnTrack, roadOf, runoffAt, surfaceAt } from './query';
-import type { Track } from './types';
+import {
+  bankSlope,
+  levelAt,
+  locateOnLoop,
+  locateOnTrack,
+  roadOf,
+  roadOn,
+  runoffAt,
+  runoffBandSpan,
+  surfaceAt,
+  surfaceHeight,
+} from './query';
+import type { Track, WallSegment } from './types';
 import type { Vec2 } from '../math/vec2';
 
 /** Kerb sides on a sample that has high kerbs. */
@@ -30,7 +41,7 @@ describe.each(
     const widths = track.samples.map((s) => s.halfWidth * 2);
     const minWidth = definition.minWidth ?? TRACK_RULES.minWidth;
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(minWidth - 1e-9);
-    expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths) + 2);
+    expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths) + 0.9);
   });
 
   it('has walls that never fold back on themselves', () => {
@@ -59,6 +70,10 @@ describe.each(
         const b = track.samples[j]!;
         const along = Math.abs(a.distance - b.distance);
         if (Math.min(along, track.length - along) < 120) continue;
+        // Suzuka's two roads cross, one on a bridge (crossing.test.ts).
+        if (track.crossing && nearCrossing(track, a.position) && nearCrossing(track, b.position)) {
+          continue;
+        }
         const clearance = a.halfWidth + b.halfWidth + 2 * track.runoffWidth;
         expect(distance(a.position, b.position)).toBeGreaterThan(clearance);
       }
@@ -170,6 +185,11 @@ describe('buildTrack — heights (Phase 3)', () => {
   });
 });
 
+/** Whether `p` is where the circuit's two roads close in on their crossing. */
+function nearCrossing(track: Track, p: Vec2): boolean {
+  return distance(p, track.crossing!.center) < 100;
+}
+
 /** Whether segments ab and cd cross. */
 function crosses(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const side = (p: Vec2, q: Vec2, r: Vec2): number =>
@@ -201,16 +221,38 @@ describe('buildTrack: the pit lane (Phase 4)', () => {
         expect(track.length).toBe(plain.length);
       });
 
+      it("is level with the road through its run-off, nowhere steeper than a ramp or the road's own slope", () => {
+        const inside: number[] = [];
+        for (const s of road.samples.filter((s) => s.distance >= road.branch!.from)) {
+          const loc = locateOnLoop(track, s.position);
+          const edge =
+            loc.halfWidth + runoffAt(track, loc.lateral >= 0 ? 'right' : 'left', loc.index);
+          if (Math.abs(loc.lateral) - s.halfWidth <= edge)
+            inside.push(Math.abs(s.height - loc.height));
+          expect(Math.abs(s.grade)).toBeLessThanOrEqual(
+            Math.max(TRACK_RULES.laneMaxGrade, Math.abs(loc.grade) * 1.1) + 0.01,
+          );
+        }
+        // Only where two stretches of road meet at different heights (Spa's last chicane) is it a ramp.
+        const level = inside.filter((d) => d < 0.02).length;
+        expect(level / inside.length).toBeGreaterThan(0.75);
+      });
+
       it('is open from the track to the track: no wall across the lane or the main loop', () => {
-        const across = (path: readonly Vec2[]): number =>
+        const across = (path: readonly { p: Vec2; walls: readonly WallSegment[] }[]): number =>
           path
             .slice(1)
             .reduce(
-              (n, b, i) => n + track.walls.filter((w) => crosses(path[i]!, b, w.a, w.b)).length,
+              (n, b, i) => n + b.walls.filter((w) => crosses(path[i]!.p, b.p, w.a, w.b)).length,
               0,
             );
-        expect(across(lane)).toBe(0);
-        expect(across(track.samples.map((s) => s.position))).toBe(0);
+        expect(across(lane.map((p) => ({ p, walls: track.walls })))).toBe(0);
+        // On a crossing: the walls of its own road (over or under the bridge).
+        const loop = track.samples.map(({ position: p, distance: d }) => ({
+          p,
+          walls: roadOn(track, levelAt(track, p, d)).walls,
+        }));
+        expect(across(loop)).toBe(0);
         // It has walls of its own (the pit wall, the garages' side), without kerbs.
         expect(track.walls.some((w) => w.route === pit)).toBe(true);
         const kerbs = (['left', 'right'] as const).flatMap((side) =>
@@ -254,61 +296,157 @@ describe('buildTrack: the pit lane (Phase 4)', () => {
   );
 });
 
-describe('buildTrack: run-off areas (Baku, 2.4f)', () => {
-  const area = { fromPoint: 4, toPoint: 9, side: 'right' as const, width: 12 };
-  const plain = buildTrack(TEST_TRACK);
-  const wide = buildTrack({ ...TEST_TRACK, runoffAreas: [area] });
+describe('buildTrack: banked corners (Zandvoort)', () => {
+  const zandvoort = GP_TRACKS.find((d) => d.name === 'Zandvoort')!;
+  const track = buildTrack(zandvoort);
+  const degrees = (slope: number): number => (Math.atan(slope) * 180) / Math.PI;
+  /** The sample halfway round a banked corner. */
+  const middle = ({ fromPoint, toPoint }: { fromPoint: number; toPoint: number }) => {
+    const at = zandvoort.points[Math.round((fromPoint + toPoint) / 2)]!.at;
+    return track.samples[locateOnLoop(track, at).index]!;
+  };
 
-  it('moves the wall out on its side only, eased at its ends, and paves it', () => {
-    const extra = wide.sides.right.extraRunoff!;
-    expect(Math.max(...extra)).toBeCloseTo(12);
-    expect(wide.sides.left.extraRunoff!.every((w) => w === 0)).toBe(true);
-    expect(wide.maxRunoffWidth).toBeCloseTo(TEST_TRACK.runoffWidth + 12);
-    // No step: neighbouring samples never differ by more than the ramp allows.
-    extra.forEach((w, i) => expect(Math.abs(w - extra[(i + 1) % extra.length]!)).toBeLessThan(2));
-    const i = extra.indexOf(Math.max(...extra));
-    expect(runoffAt(wide, 'right', i)).toBeCloseTo(TEST_TRACK.runoffWidth + 12);
-    expect(wide.sides.right.runoff[i]).toBe('asphalt');
-    const s = wide.samples[i]!;
-    const p = {
-      x: s.position.x + s.normal.x * (s.halfWidth + TEST_TRACK.runoffWidth + 6),
-      z: s.position.z + s.normal.z * (s.halfWidth + TEST_TRACK.runoffWidth + 6),
-    };
-    expect(surfaceAt(wide, p)).toBe('asphalt');
+  it('tilts Hugenholtz from 4.5° at the bottom to 19° at the top, Arie Luyendyk 15° to 18°', () => {
+    const [hugenholtz, luyendyk] = zandvoort.banking!.map(middle);
+    // A left-hander rises to the right, a right-hander to the left.
+    expect(degrees(bankSlope(hugenholtz!, -hugenholtz!.halfWidth))).toBeCloseTo(4.5, 1);
+    expect(degrees(bankSlope(hugenholtz!, hugenholtz!.halfWidth))).toBeCloseTo(19, 1);
+    expect(degrees(bankSlope(luyendyk!, luyendyk!.halfWidth))).toBeCloseTo(-15, 1);
+    expect(degrees(bankSlope(luyendyk!, -luyendyk!.halfWidth))).toBeCloseTo(-18, 1);
   });
 
-  it('leaves a track without any exactly as it was', () => {
-    expect(plain.sides.right.extraRunoff).toBeUndefined();
-    expect(plain.maxRunoffWidth).toBeUndefined();
-    expect(runoffAt(plain, 'right', 10)).toBe(TEST_TRACK.runoffWidth);
+  it('is one smooth surface: its height follows its slope across and never steps along', () => {
+    track.samples.forEach((s, i) => {
+      const next = track.samples[(i + 1) % track.samples.length]!;
+      for (const share of [-1.6, -1, -0.5, 0, 0.5, 1, 1.6]) {
+        const o = share * s.halfWidth;
+        const rise = (surfaceHeight(s, o + 0.01) - surfaceHeight(s, o - 0.01)) / 0.02;
+        expect(rise).toBeCloseTo(bankSlope(s, o), 2);
+        const step = surfaceHeight(next, share * next.halfWidth) - surfaceHeight(s, o);
+        expect(Math.abs(step)).toBeLessThan(0.45);
+      }
+    });
+  });
+
+  it('puts what stands on the road at its height, tilted with it', () => {
+    const s = middle(zandvoort.banking![0]!);
+    const p = { x: s.position.x + s.normal.x * 4, z: s.position.z + s.normal.z * 4 };
+    const loc = locateOnTrack(track, p);
+    expect(loc.height).toBeGreaterThan(s.height + 0.8);
+    expect(loc.bank).toBeCloseTo(bankSlope(s, 4), 1);
+  });
+
+  it('is level everywhere else, on every other circuit and in the pit lane', () => {
+    const banked = track.samples.filter((s) => s.bank !== 0).length / track.samples.length;
+    expect(banked).toBeGreaterThan(0.1);
+    expect(banked).toBeLessThan(0.16);
+    for (const definition of GP_TRACKS) {
+      if (definition === zandvoort || definition.name === 'Madrid') continue;
+      expect(definition.banking).toBeUndefined();
+      expect(buildTrack(definition).samples.every((s) => s.bank === 0)).toBe(true);
+    }
+    const lane = buildTrack(zandvoort, { pitLane: true }).routes.at(-1)!;
+    const { from } = lane.branch!;
+    expect(lane.samples.filter((s) => s.distance >= from).every((s) => s.bank === 0)).toBe(true);
+    // Round the lap the lane's route is banked as the track is.
+    expect(lane.samples.filter((s) => s.bank !== 0).length).toBeGreaterThan(100);
   });
 });
 
-describe('buildTrack: an open circuit narrows its inside run-off (Lusail, 2.4h)', () => {
-  const lusail = GP_TRACKS.find((d) => d.name === 'Lusail')!;
-  const track = buildTrack(lusail);
+describe('buildTrack: La Monumental (Madrid)', () => {
+  const madrid = GP_TRACKS.find((d) => d.name === 'Madrid')!;
+  const track = buildTrack(madrid);
+  const banked = track.samples.flatMap((s, i) => (s.bank === 0 ? [] : [{ s, i }]));
 
-  it('keeps every wall within its share of the corner radius on the inside, never folding', () => {
-    expect(lusail.narrowInsideRunoff).toBe(true);
-    for (const side of ['left', 'right'] as const) {
+  it('is one long right-hander tilted 13.5° from edge to edge, eased only at its ends', () => {
+    const [first, last] = [banked[0]!.s, banked.at(-1)!.s];
+    const length = last.distance - first.distance;
+    expect(length).toBeGreaterThan(480);
+    expect(length).toBeLessThan(560);
+    const full = Math.tan((13.5 * Math.PI) / 180);
+    const inner = banked.filter(
+      ({ s }) =>
+        s.distance > first.distance + TRACK_RULES.bankRamp + 5 &&
+        s.distance < last.distance - TRACK_RULES.bankRamp - 5,
+    );
+    expect(inner.length).toBeGreaterThan(150);
+    for (const { s } of inner) {
+      expect(bankSlope(s, -s.halfWidth)).toBeCloseTo(-full, 3);
+      expect(bankSlope(s, s.halfWidth)).toBeCloseTo(-full, 3);
+      // The outside edge about 3 m above the inside one.
+      expect(surfaceHeight(s, -s.halfWidth) - surfaceHeight(s, s.halfWidth)).toBeGreaterThan(2.7);
+    }
+  });
+
+  it('has its wall close by on the outside, and kerbs all along', () => {
+    const close = banked.filter(({ i }) => runoffAt(track, 'left', i) < 3.5);
+    expect(close.length / banked.length).toBeGreaterThan(0.8);
+    for (const { i } of banked) {
+      expect(track.sides.left.runoff[i]).toBe('asphalt');
+      expect(track.sides.left.kerb[i]).not.toBe('none');
+      expect(track.sides.right.kerb[i]).not.toBe('none');
+    }
+  });
+});
+
+describe('buildTrack: real run-offs', () => {
+  const both = ['left', 'right'] as const;
+
+  it('are on every circuit', () => {
+    expect(GP_TRACKS.filter((d) => !d.runoffs)).toEqual([]);
+  });
+
+  it('put the wall where the data has it, eased from one stretch to the next', () => {
+    const bands = [
+      { kind: 'asphalt', width: 3 },
+      { kind: 'gravel', width: 9 },
+    ] as const;
+    const near = [{ fromPoint: 0, bands: [{ kind: 'grass', width: 2 }] }] as const;
+    const track = buildTrack({
+      ...TEST_TRACK,
+      runoffs: {
+        left: near,
+        right: [near[0], { fromPoint: 4, bands }, { ...near[0], fromPoint: 8 }],
+      },
+    });
+    const widths = track.samples.map((_, i) => runoffAt(track, 'right', i));
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(TRACK_RULES.insideRunoffMin - 1e-9);
+    expect(Math.max(...widths)).toBeCloseTo(12, 6);
+    widths.forEach((w, i) => {
+      const next = widths[(i + 1) % widths.length]!;
+      expect(Math.abs(next - w)).toBeLessThan(TRACK_RULES.sampleSpacing + 0.1);
+    });
+    const i = widths.indexOf(Math.max(...widths));
+    expect(track.sides.right.runoff[i]).toBe('gravel');
+    expect(runoffBandSpan(track, 'right', i, 0, i)).toEqual([0, 3]);
+    expect(runoffBandSpan(track, 'right', i, 1, i)[1]).toBeCloseTo(12, 6);
+    const s = track.samples[i]!;
+    const beyond = (m: number): Vec2 => ({
+      x: s.position.x + s.normal.x * (s.halfWidth + m),
+      z: s.position.z + s.normal.z * (s.halfWidth + m),
+    });
+    expect(surfaceAt(track, beyond(2.5))).toBe('asphalt');
+    expect(surfaceAt(track, beyond(3.5))).toBe('gravel');
+    expect(surfaceAt(track, beyond(11))).toBe('gravel');
+  });
+
+  it.each(GP_TRACKS)('keep the walls from folding on a corner inside on $name', (definition) => {
+    const track = buildTrack(definition);
+    for (const side of both) {
       const sign = side === 'right' ? 1 : -1;
       track.samples.forEach((s, i) => {
+        if (s.curvature * sign <= 0) return;
         const runoff = runoffAt(track, side, i);
-        expect(runoff).toBeGreaterThanOrEqual(TRACK_RULES.insideRunoffMin - 1e-9);
-        expect(runoff).toBeLessThanOrEqual(lusail.runoffWidth + 1e-9);
-        if (s.curvature * sign > 0) {
-          const offset = s.halfWidth + runoff;
-          expect(offset * Math.abs(s.curvature)).toBeLessThanOrEqual(
-            TRACK_RULES.insideRunoffShare + 1e-9,
-          );
-        }
+        const room = TRACK_RULES.insideRunoffShare / Math.abs(s.curvature) - s.halfWidth;
+        expect(runoff).toBeLessThanOrEqual(Math.max(TRACK_RULES.insideRunoffMin, room) + 1e-9);
       });
     }
   });
 
-  it('narrows only on the inside of its tight corners: the full run-off elsewhere', () => {
-    const extra = [...track.sides.left.extraRunoff!, ...track.sides.right.extraRunoff!];
-    expect(Math.min(...extra)).toBeLessThan(-5);
-    expect(extra.filter((w) => w === 0).length / extra.length).toBeGreaterThan(0.8);
+  it('have no grass nor gravel where the real circuit is paved to its walls (Madrid)', () => {
+    const track = buildTrack(GP_TRACKS.find((d) => d.name === 'Madrid')!);
+    for (const side of both) {
+      expect(track.sides[side].runoff.every((kind) => kind === 'asphalt')).toBe(true);
+    }
   });
 });

@@ -166,7 +166,9 @@ public final class BotSquad {
             let weatherStop = tyres != nil && raceLaps != nil && wrongTyres(compound, wetness)
             let due = pitDue(racers[i].schedule, lapsDone: laps, stopsMade: racers[i].stops)
             let want: Using = flat || due || weatherStop ? .pit : .race
-            if want != racers[i].using && canSwitchPlan(track, locateOnTrack(track, car.position).distance) {
+            if want != racers[i].using
+                && canSwitchPlan(track, locateOnTrack(roadOn(track, car.level), car.position).distance)
+            {
                 racers[i].using = want
             }
             let (key, wet) = planWet(compound, wetness, weather, tyres)

@@ -1,4 +1,5 @@
 import { grassSurface } from '../textures/grounds';
+import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
 import {
   SINGAPORE_CITY,
@@ -15,12 +16,13 @@ import {
   SINGAPORE_TUNNEL,
   SINGAPORE_WOODS,
 } from './singaporeLayout';
+import { SINGAPORE_LAND } from './singaporeLand';
 import { realCircuitTheme } from './realCircuitTheme';
 
 /**
  * Singapore (Marina Bay Street Circuit), a night race: a deep navy sky with stars, the track bright
- * under floodlights on poles behind the walls (2.4c.2), the distance fading into the dark; guard
- * rails with catch fences (a street circuit); the real pit lane, pit buildings and parks from
+ * under floodlights on poles behind the walls (2.4c.2), the distance fading into the dark; concrete
+ * walls with catch fences (a street circuit); the real pit lane, pit buildings and parks from
  * OpenStreetMap (positions in the generated singaporeLayout.ts). The town around the bay comes
  * next (2.4c.3). See 01_docs/themes.md.
  */
@@ -52,7 +54,9 @@ export const SINGAPORE_THEME = realCircuitTheme(
     kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
     edgeLineInset: 0,
     trees: createTrees,
-    barrier: 'armcoFence',
+    groundHeight: landGroundHeight(SINGAPORE_LAND, SINGAPORE_SEA),
+    groundUnderRoutes: true,
+    barrier: 'concrete',
     night: { floodlightSpacing: 30 },
   },
 );

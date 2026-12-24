@@ -103,7 +103,7 @@ public func stepGame(_ state: GameState, _ inputs: InputMap, _ ctx: SimContext) 
         let given = inputs[car.id] ?? .neutral
         if given.reset { return resetOnTrack(car, ctx.track) }
 
-        let surface = carSurface(ctx.track, car, ctx.surfaceParams)
+        let surface = carSurface(roadOn(ctx.track, car.level), car, ctx.surfaceParams)
         // A wet track, as wet as its forecast says: by each car's compound (with tyres, T.2).
         let wetness = trackWetness(ctx.weather, state.tick)
         var effect = surface.effect
@@ -142,8 +142,10 @@ public func stepGame(_ state: GameState, _ inputs: InputMap, _ ctx: SimContext) 
         }
         let slipstream = slipstreamFactor(car, state.cars, ctx.slipstreamParams)
         let slip = slipstreamEffect(slipstream, ctx.slipstreamParams)
+        let slope = slopeUnder(car, ctx)
         var next = stepCar(
-            car, input, params, fixedDt, surface: effect, slip: slip, slopeAccel: slopeAccel(car, ctx))
+            car, input, params, fixedDt, surface: effect, slip: slip, slopeAccel: slope.along,
+            bankTurn: slope.turn)
         if let damage = ctx.damage { next = limpSpeed(next, flat, fixedDt, damage) }
         next.wheelSurfaces = surface.surfaces
         next.slipstream = slipstream
@@ -170,21 +172,34 @@ public func stepGame(_ state: GameState, _ inputs: InputMap, _ ctx: SimContext) 
         let damaged = cars
         cars = damaged.map { pitStep($0, ctx.track, tick, pit, damaged) }
     }
+    // Which road of the track's crossing each car is on now, if near it.
+    if ctx.track.crossing != nil {
+        for i in cars.indices { cars[i].level = levelOf(ctx.track, cars[i].position, cars[i].level) }
+    }
     let laps = state.laps.enumerated().map { i, lap in
         stepLap(
-            lap, locateOnTrack(ctx.track, cars[i].position).distance, inputs[lap.carId]?.reset ?? false,
+            lap, locateOnTrack(roadOn(ctx.track, cars[i].level), cars[i].position).distance, inputs[lap.carId]?.reset ?? false,
             tick, ctx.track)
     }
     return GameState(tick: tick, cars: cars, impacts: impacts, laps: laps)
 }
 
-/// Gravity along the slope under `car`, along its heading (m/s², + = forward). 0 on a flat track,
-/// which is never even located.
-private func slopeAccel(_ car: CarState, _ ctx: SimContext) -> Double {
-    if !ctx.track.elevated { return 0 }
+/// What the slope under `car` does to it: gravity along its heading (m/s², + = forward), and in a
+/// banked corner the tilt's own pull and what it adds to turning left (a share of the turn rate).
+/// Nothing on a flat track, which is never even located.
+private func slopeUnder(_ car: CarState, _ ctx: SimContext) -> (along: Double, turn: Double) {
+    if !ctx.track.elevated { return (0, 0) }
     let slope = ctx.slopeParams ?? .baseline
-    let loc = locateOnTrack(ctx.track, car.position)
-    return -slope.gravity * slope.factor * loc.grade * Vec2.forward(car.heading).dot(loc.tangent)
+    let loc = locateOnTrack(roadOn(ctx.track, car.level), car.position)
+    let facing = Vec2.forward(car.heading)
+    let along = -slope.gravity * slope.factor * loc.grade * facing.dot(loc.tangent)
+    if loc.bank == 0 { return (along, 0) }
+    // The road's right, seen from the car: ahead of it and to its own right.
+    let across = Vec2.right(loc.tangent.heading)
+    return (
+        along - slope.gravity * slope.factor * loc.bank * facing.dot(across),
+        slope.bankTurn * loc.bank * Vec2.right(car.heading).dot(across)
+    )
 }
 
 /// Puts car `id` at rest on the centreline `metres` along the track from car `targetId` (negative =
@@ -197,7 +212,7 @@ public func placeCar(_ state: GameState, _ track: Track, _ id: CarId, _ targetId
     let samples = track.samples
     let n = samples.count
     // Start from the main-loop sample at the target's progress (the target may be on a branch).
-    let progress = locateOnTrack(track, target.position).distance
+    let progress = locateOnTrack(roadOn(track, target.level), target.position).distance
     var start = 0
     for i in 0..<n where abs(samples[i].distance - progress) < abs(samples[start].distance - progress) {
         start = i
@@ -213,7 +228,8 @@ public func placeCar(_ state: GameState, _ track: Track, _ id: CarId, _ targetId
         if index == start { break }
     }
     let sample = samples[index]
-    let placed = CarState(id: id, position: sample.position, heading: sample.tangent.heading)
+    var placed = CarState(id: id, position: sample.position, heading: sample.tangent.heading)
+    placed.level = levelAt(track, sample.position, sample.distance)
     // A teleport must not count as crossing a sector: the moved car starts a fresh out-lap.
     let timing = LapState(carId: id, distance: sample.distance)
     let cars = sortById(state.cars.filter { $0.id != id } + [placed])
@@ -269,10 +285,11 @@ public func removeCar(_ state: GameState, _ id: CarId) -> GameState {
 /// Puts a car back on the centreline at its nearest point, facing the driving direction, at rest.
 /// Its damage stays: only the pits repair a car.
 private func resetOnTrack(_ car: CarState, _ track: Track) -> CarState {
-    let location = locateOnTrack(track, car.position)
+    let location = locateOnTrack(roadOn(track, car.level), car.position)
     var reset = CarState(id: car.id, position: location.point, heading: location.tangent.heading)
     reset.damage = car.damage
     reset.tyres = car.tyres
+    reset.level = car.level
     return reset
 }
 

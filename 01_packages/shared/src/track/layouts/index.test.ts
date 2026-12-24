@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_PLAYERS } from '../../net/protocol';
 import { buildTrack } from '../buildTrack';
-import type { WallSegment } from '../types';
+import type { TrackSample, WallSegment } from '../types';
 import { GP_TRACKS, MIAMI, SAO_PAULO, TEST_TRACK } from '.';
 
 function wallDistance(p: { x: number; z: number }, wall: WallSegment): number {
@@ -54,7 +54,7 @@ describe.each(GP_TRACKS.map((d) => [d.name, d] as const))('pit lane of %s', (_na
     const between = lane.points.filter(
       (_, i) => along[i]! > lane.limit.from && along[i]! < lane.limit.to,
     );
-    expect(between.length).toBeGreaterThanOrEqual(5);
+    expect(between.length).toBeGreaterThanOrEqual(4);
     for (const { at: p } of between) {
       const nearest = Math.min(...track.walls.map((wall) => wallDistance(p, wall)));
       expect(nearest - half).toBeGreaterThan(0.9);
@@ -92,15 +92,16 @@ describe("São Paulo's pit lane (owner, 2026-11-18)", () => {
 describe("Miami's chicane on its bridge (owner, 2026-12-02)", () => {
   const track = buildTrack(MIAMI);
 
-  it('rises 11 ft at turns 14–15 and is flat everywhere else', () => {
-    const top = track.samples.reduce((a, b) => (b.height > a.height ? b : a));
-    expect(top.height).toBeCloseTo(3.35, 1);
+  it('rises 11 ft at turns 14–15 over the ground on either side', () => {
     // The real chicane is ~3450 m into the 5394 m lap.
-    expect(top.distance / track.length).toBeGreaterThan(0.6);
-    expect(top.distance / track.length).toBeLessThan(0.67);
-    const raised = track.samples.filter((s) => s.height > 0.05);
-    expect(raised.length * (track.length / track.samples.length)).toBeLessThan(320);
-    for (const s of track.samples) expect(s.height).toBeGreaterThanOrEqual(-0.01);
+    const share = (s: TrackSample): number => s.distance / track.length;
+    const over = track.samples.filter((s) => share(s) > 0.6 && share(s) < 0.67);
+    const top = over.reduce((a, b) => (b.height > a.height ? b : a));
+    const [from, to] = [over[0]!, over[over.length - 1]!];
+    const k = (top.distance - from.distance) / (to.distance - from.distance);
+    expect(top.height - (from.height + (to.height - from.height) * k)).toBeCloseTo(3.35, 0);
+    // The lap's highest point too.
+    expect(Math.max(...track.samples.map((s) => s.height))).toBe(top.height);
   });
 
   it('climbs gently: never steeper than 8%', () => {

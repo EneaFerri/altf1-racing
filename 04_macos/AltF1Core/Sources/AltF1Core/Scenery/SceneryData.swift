@@ -90,14 +90,29 @@ public struct CircuitScenery: Codable, Sendable {
     public var pools: [[Vec2]]?
     public var palms: [Vec2]?
     public var tunnel: TunnelSpan?
+    /// More than one tunnel (Madrid's two under the motorway); then `tunnel` is nil.
+    public var tunnels: [TunnelSpan]?
     /// A park circuit's surroundings (São Paulo, Mexico City): the town's buildings round the park
     /// (some domed), its lakes, and north (for far scenery placed by compass).
     public var surroundings: Surroundings?
+    /// Towards north in the layout's own frame (the circuits with their own props).
+    public var north: Vec2?
     /// Old town walls beside the track, placed by hand (Baku's Icherisheher).
     public var cityWalls: [CityWall]?
     /// Stadiums beside or around the track, their outlines (Mexico City's Foro Sol and the Alfredo
     /// Harp Helú ballpark): bowls of stands facing their fields (`bowlPieces`).
     public var stadiums: [[Vec2]]?
+    /// An old raceway beside the track, view only (Monza's high-speed oval), and its width (m).
+    public var oval: [Raceway]?
+    public var ovalWidth: Double?
+
+    /// A piece of an old raceway: its centreline, its deck's height above the ground (m) and its bank
+    /// (radians) at each point.
+    public struct Raceway: Codable, Sendable {
+        public var points: [Vec2]
+        public var height: [Double]
+        public var bank: [Double]
+    }
 
     /// An old town wall: its centreline behind the barrier, height and thickness (m).
     public struct CityWall: Codable, Sendable {
@@ -129,5 +144,11 @@ extension CircuitCatalog {
         }
         let file = try JSONDecoder().decode(File.self, from: data(named: id))
         return (file.scenery, file.land)
+    }
+
+    /// Circuit `id`'s own props; nil for a circuit whose landmarks are the app's own models.
+    public static func props(_ id: String) throws -> CircuitProps? {
+        struct File: Decodable { let props: CircuitProps? }
+        return try JSONDecoder().decode(File.self, from: data(named: id)).props
     }
 }

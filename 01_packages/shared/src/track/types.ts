@@ -3,8 +3,10 @@ import type { Vec2 } from '../math/vec2';
 
 export type TrackSide = 'left' | 'right';
 export type KerbKind = 'none' | 'low' | 'high';
-/** What lies between the asphalt and the wall: a run-off area is paved (`runoffAreas`). */
+/** What lies between the asphalt and the wall. */
 export type RunoffKind = 'grass' | 'gravel' | 'asphalt';
+/** The two roads where a circuit crosses over itself: its bridge, and the road under it. */
+export type CrossingLevel = 'over' | 'under';
 /** What a wheel can be on. Effects per surface live in config/surfaces.ts. */
 export type Surface = 'asphalt' | 'kerb' | 'highKerb' | 'grass' | 'gravel';
 
@@ -58,7 +60,7 @@ export interface TrackDefinition {
   readonly name: string;
   /** Control points of a closed spline, in driving order. */
   readonly points: readonly TrackPoint[];
-  /** Distance from the asphalt edge to the wall (m). */
+  /** Distance from the asphalt edge to the wall (m), without `runoffs`. */
   readonly runoffWidth: number;
   /** Low kerbs only in corners (default), or along both edges of the whole track. */
   readonly kerbs?: 'corners' | 'everywhere';
@@ -84,27 +86,49 @@ export interface TrackDefinition {
   /** Real circuits: the pit lane (only the Grand Prix drives it; elsewhere it is scenery). */
   readonly pitLane?: PitLaneDefinition;
   /**
-   * Run-off wider than `runoffWidth` on one side: an escape area outside a corner (Baku's turn
-   * 16). Left out: the same run-off all round. See 01_docs/track.md.
+   * The real circuit's own run-offs, side by side with it: what they are made of and where the
+   * barrier stands, stretch by stretch. Every real circuit has them; without, `runoffWidth` m of
+   * grass all round, with gravel traps outside the tight corners. See 01_docs/track.md#real-run-offs.
    */
-  readonly runoffAreas?: readonly RunoffArea[];
+  readonly runoffs?: Readonly<Record<TrackSide, readonly RunoffStretch[]>>;
+  /** Banked corners (Zandvoort's, Madrid's); see 01_docs/track.md#banking. Left out: the road is level across. */
+  readonly banking?: readonly BankedCorner[];
   /**
-   * An open circuit with wide run-offs (Lusail's): on the inside of a corner too tight for them, the
-   * run-off narrows (`TRACK_RULES.insideRunoffShare`) instead of the corner being opened for it.
-   * Left out: the same run-off on both sides of every corner. See 01_docs/track.md.
+   * Where the circuit crosses over itself on a bridge (Suzuka's figure of eight): the point where
+   * its two roads cross; the higher one is the bridge. See 01_docs/track.md#crossings.
    */
-  readonly narrowInsideRunoff?: boolean;
+  readonly crossing?: Vec2;
+}
+
+/** A band of the run-off along the track: what it is made of, and how wide it is (m). */
+export interface RunoffBand {
+  readonly kind: RunoffKind;
+  readonly width: number;
 }
 
 /**
- * `width` m more run-off on `side` from control point `fromPoint` to `toPoint` (in driving order,
- * over the line if it must), eased in and out over TRACK_RULES.runoffAreaRamp at its ends.
+ * One side's run-off from control point `fromPoint` to the side's next stretch (the last one runs
+ * over the line to the first): its bands from the road's edge out to the barrier, which stands where
+ * they end, eased from one stretch to the next over TRACK_RULES.runoffEase.
  */
-export interface RunoffArea {
+export interface RunoffStretch {
+  readonly fromPoint: number;
+  readonly bands: readonly RunoffBand[];
+}
+
+/**
+ * A corner whose road is tilted towards its inside, from control point `fromPoint` to `toPoint` (in
+ * driving order), eased in and out over TRACK_RULES.bankRamp inside its ends. The tilt grows steadily
+ * across the road, from `bottom` at the inside edge to `top` at the outside one (degrees); the
+ * centreline keeps its height. Beyond the outside edge the run-off is paved, up to the barrier.
+ */
+export interface BankedCorner {
   readonly fromPoint: number;
   readonly toPoint: number;
-  readonly side: TrackSide;
-  readonly width: number;
+  /** The corner's inside: the low side. */
+  readonly inside: TrackSide;
+  readonly bottom: number;
+  readonly top: number;
 }
 
 export interface TrackSample {
@@ -123,15 +147,22 @@ export interface TrackSample {
   readonly height: number;
   /** Slope along the driving direction (rise / run: + = uphill; 0 on a flat track). */
   readonly grade: number;
+  /** Slope across the road on the centreline (rise / run: + = rising to the right; 0: not banked). */
+  readonly bank: number;
+  /** How much that slope grows per metre to the right (1/m; 0: not banked). See `bankRise`. */
+  readonly bankCurve: number;
 }
 
 /** What lies on one side of the track, per sample. */
 export interface TrackSideInfo {
   readonly kerb: readonly KerbKind[];
+  /** The run-off's surface; with `bands`, the widest one's. */
   readonly runoff: readonly RunoffKind[];
+  /** The run-off's bands per sample, from the edge out: only with `TrackDefinition.runoffs`. */
+  readonly bands?: readonly (readonly RunoffBand[])[];
   /**
-   * Run-off beyond `Track.runoffWidth` per sample (m; negative where it narrows on a corner's inside,
-   * `narrowInsideRunoff`): only with `runoffAreas` or `narrowInsideRunoff`. See `runoffAt`.
+   * Run-off beyond `Track.runoffWidth` per sample (m; negative where it is narrower): only with
+   * `TrackDefinition.runoffs` or at a crossing. See `runoffAt`.
    */
   readonly extraRunoff?: readonly number[];
 }
@@ -177,6 +208,18 @@ export interface PitLaneRules {
   readonly garageSide: 1 | -1;
 }
 
+/**
+ * A crossing (`TrackDefinition.crossing`): the track as a car on each of the two roads meets it,
+ * without the other one's asphalt and walls near `center`. Which of the two a car is on is its
+ * `CarState.level`, kept while it is within `radius` m of it (`roadOn`, `levelOf`).
+ */
+export interface Crossing extends Readonly<Record<CrossingLevel, Track>> {
+  readonly center: Vec2;
+  readonly radius: number;
+  /** Main-loop samples of each road near the crossing, first to last in driving order. */
+  readonly spans: Readonly<Record<CrossingLevel, readonly [first: number, last: number]>>;
+}
+
 /** Compiled, immutable track used by both Model and View. Static: never part of GameState. */
 export interface Track {
   readonly name: string;
@@ -184,9 +227,9 @@ export interface Track {
   readonly maxHalfWidth: number;
   /** True when its points have heights (Monaco): only then does the slope act. */
   readonly elevated: boolean;
-  /** Run-off all round (m); wider on one side in a run-off area (`runoffAt`). */
+  /** Run-off all round (m), where the circuit has not its real ones (`runoffAt`). */
   readonly runoffWidth: number;
-  /** Widest run-off anywhere (m), for search radii: only with `runoffAreas`. */
+  /** Widest run-off anywhere (m), for search radii: only where it isn't `runoffWidth` all round. */
   readonly maxRunoffWidth?: number;
   /** Kerb band across the edge (m): from `kerbInset` inside it to `kerbOutset` outside it. */
   readonly kerbInset: number;
@@ -209,6 +252,8 @@ export interface Track {
    * used to locate cars on the branch and to plan a bot's line through it. Empty without branches.
    */
   readonly routes: readonly Track[];
+  /** Where it crosses over itself; absent on every track but Suzuka. */
+  readonly crossing?: Crossing;
   /** On a route: where its branch runs. Absent on the main loop. */
   readonly branch?: BranchSpan;
   /** On a route: true for the pit lane's (Phase 4, `buildTrack(…, { pitLane: true })`). */

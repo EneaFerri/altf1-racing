@@ -68,8 +68,9 @@ private final class PenaltyRoom: GrandPrixRoom {
     @Test func threeTrackLimitsAreFreeThenFiveSecondsEach() {
         let (gp, room) = race()
         for _ in 0..<5 {
-            drive(gp, room, halfWidth + 10)
-            drive(gp, room, halfWidth + 10)  // still out: the same time
+            // To the left: the pit lane is on the right.
+            drive(gp, room, -halfWidth - 10)
+            drive(gp, room, -halfWidth - 10)  // still out: the same time
             drive(gp, room, 0)
         }
         #expect(standing(gp, "player").trackLimits == 5)

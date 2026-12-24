@@ -7,7 +7,7 @@ protocol RaceSession: AnyObject {
     var track: Track { get }
     var previous: GameState { get }
     var current: GameState { get }
-    var keyboard: Keyboard { get }
+    var controls: RaceControls { get }
     /// The player's input of the last tick (the telemetry).
     var lastInput: InputCommand { get }
     /// The player's speed for the HUD (km/h).
@@ -16,6 +16,8 @@ protocol RaceSession: AnyObject {
     var followed: CarId { get }
     /// Feeds one frame of real time; how far between the last two ticks it is, the clamped time.
     func advance(_ frameSeconds: Double) -> (alpha: Double, seconds: Double)
+    /// The impacts since the last frame, for the view: the sparks, the wounds.
+    var impacts: [ImpactEvent] { get }
     /// How each car is painted.
     func livery(_ id: CarId) -> Livery
     /// Time trial's ghost; nil elsewhere.

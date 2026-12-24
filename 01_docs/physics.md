@@ -132,15 +132,20 @@ Measured (full throttle from rest, constant tow, baseline v3 car):
 
 From 250 km/h, 3 s of full throttle: 268 km/h alone, 285 km/h at full tow.
 
-## Slope (Phase 3: only Monaco)
+## Slope
 
-Only a track with heights (`Track.elevated`: Monaco) has slopes; on every other
-track nothing is computed or added, so their simulation is bit-identical (tested). Each tick,
+Only a track with heights (`Track.elevated`: every circuit since 2.4m) has slopes; on a flat
+track nothing is computed or added (tested). Each tick,
 `stepGame` locates the car and `stepCar` gets `slopeAccel` = −g · `SLOPE_PARAMS.factor` · grade ·
 cos(heading vs. driving direction): + pushes forward (downhill). It is applied after the engine
 (which reads where the car was rolling, so a car at rest on a climb still pulls away) and before
 the brakes (which can hold it on a hill). `factor` 0.5 (owner: "real, but not too strong"),
 editable in F2 → Slope. Measured on Monaco (then "Monaco v2") and design: [elevation.md](elevation.md).
+
+**In a banked corner** (Zandvoort: [track.md](track.md#banking)) the slope across the road does two things:
+its own pull towards the low side, felt along the car as it points up or down the tilt (same `factor`), and
+a yaw rate up to `SLOPE_PARAMS.bankTurn` (0.6) × slope higher turning towards the low side (+21% at 19°),
+as much lower turning away from it. The bots' plans count it too. So the banking rewards the high line.
 
 ## Parameters
 

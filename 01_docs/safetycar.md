@@ -63,6 +63,8 @@ the meantime, nothing). The same class counts the server's penalties and each pl
 | Las Vegas                       | 71.5 s     | 119.2 s | 112.6 s          |
 | São Paulo                       | 52.8 s     | 88.0 s  | 84.3 s           |
 
+Monza's row is its layout's before 2026-12-24.
+
 **Overtakes**: every pair of cars on the track, the safety car too, is watched from the call to the
 end of the restart; two cars within `passWindow` (30 m) whose order swaps between two ticks is an
 overtake. Allowed: past a car slower than `slowCar` (15 m/s: crashed, crawling) or punctured,

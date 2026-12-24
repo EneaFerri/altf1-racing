@@ -3,7 +3,7 @@ import { TICK_RATE } from '../config/sim';
 import { wrapAngle } from '../math/angle';
 import { add, dot, forward, headingOf, length, scale, sub, type Vec2 } from '../math/vec2';
 import type { CarState } from '../sim/car';
-import { locateOnLoop, locateOnTrack } from '../track/query';
+import { locateOnLoop, locateOnTrack, roadOn } from '../track/query';
 import type { Track } from '../track/types';
 import { NEUTRAL_INPUT, type InputCommand } from '../types/input';
 import type { BotPlan } from './plan';
@@ -49,14 +49,17 @@ export function botInput(
   others: readonly CarState[] = [],
 ): { input: InputCommand; memory: BotMemory } {
   const speed = dot(car.velocity, forward(car.heading));
-  // Held in its pit box (or just leaving it) is not stuck.
-  const stuckTicks = speed < BOT_DRIVER.stuckSpeed && !car.pitStop ? memory.stuckTicks + 1 : 0;
+  // Held in its pit box (or just leaving it), or waiting behind a car that is, is not stuck.
+  const waiting = [car, ...others].some(
+    (c) => c.pitStop && length(sub(c.position, car.position)) < BOT_DRIVER.alongside,
+  );
+  const stuckTicks = speed < BOT_DRIVER.stuckSpeed && !waiting ? memory.stuckTicks + 1 : 0;
   if (stuckTicks >= BOT_DRIVER.stuckSeconds * TICK_RATE) {
     return { input: { ...NEUTRAL_INPUT, reset: true }, memory: NEW_BOT_MEMORY };
   }
 
   // The plan's own road (a route through a branch, for a bot taking shortcuts).
-  const track = plan.road;
+  const track = roadOn(plan.road, car.level);
   const self = locateOnTrack(track, car.position);
   const here = self.index;
   const travel = Math.max(0, speed);
@@ -101,7 +104,9 @@ function trafficAround(
   const { trafficRange } = BOT_DRIVER;
   return others.flatMap((other) => {
     if (other.id === car.id) return [];
-    const loc = locateOnLoop(track, other.position);
+    // Near the crossing, a car on its other road is never on this one's.
+    if (car.level && other.level && other.level !== car.level) return [];
+    const loc = locateOnLoop(roadOn(track, other.level), other.position);
     let gap = loc.distance - distance;
     if (gap > track.length / 2) gap -= track.length;
     if (gap < -track.length / 2) gap += track.length;

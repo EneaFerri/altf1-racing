@@ -3,7 +3,7 @@ import { TICK_RATE } from '../config/sim';
 import type { Vec2 } from '../math/vec2';
 import type { CarId } from '../sim/car';
 import type { GameState } from '../sim/game';
-import { locateOnLoop } from '../track/query';
+import { levelAt, locateOnLoop, roadOn, surfaceHeight } from '../track/query';
 import type { Track } from '../track/types';
 
 /**
@@ -42,7 +42,8 @@ export function stepYellowFlags(
       (flag) => flag.carId === impact.carId && tick - flag.since < p.sameCrash * TICK_RATE,
     );
     if (sameCrash) continue;
-    const progress = locateOnLoop(track, impact.point).distance;
+    const level = state.cars.find((car) => car.id === impact.carId)?.level;
+    const progress = locateOnLoop(roadOn(track, level), impact.point).distance;
     next = [
       ...next,
       {
@@ -106,7 +107,8 @@ export function debrisLayout(track: Track, flag: YellowFlag): DebrisPiece[] {
 
 /** The side of the track `flag`'s crash was on: 1 right of the driving direction, −1 left. */
 export function crashSide(track: Track, flag: YellowFlag): 1 | -1 {
-  return locateOnLoop(track, flag.point).lateral >= 0 ? 1 : -1;
+  const road = roadOn(track, levelAt(track, flag.point, flag.progress));
+  return locateOnLoop(road, flag.point).lateral >= 0 ? 1 : -1;
 }
 
 function debrisOf(track: Track, flag: YellowFlag): DebrisPiece[] {
@@ -127,7 +129,7 @@ function debrisOf(track: Track, flag: YellowFlag): DebrisPiece[] {
     const size = chunk ? 0.5 + random() * 0.5 : 0.18 + random() * 0.35;
     return {
       x: sample.position.x + sample.normal.x * across,
-      y: sample.height,
+      y: surfaceHeight(sample, across),
       z: sample.position.z + sample.normal.z * across,
       width: size,
       height: chunk ? 0.08 + random() * 0.12 : 0.03 + random() * 0.05,

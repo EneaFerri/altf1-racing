@@ -11,7 +11,7 @@ struct GrandPrixScreen: View {
     let exit: () -> Void
 
     @State private var session: GrandPrixSession?
-    @State private var assets: RaceAssets?
+    @State private var skies: RaceSkies?
     @State private var cameraRig = CameraRig()
     @State private var hud = TimingHud()
     @State private var debug = DebugOverlay(visible: false)
@@ -20,10 +20,13 @@ struct GrandPrixScreen: View {
 
     var body: some View {
         ZStack {
-            if let session, let assets {
-                RaceViewport(session: session, assets: assets, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
+            if let session, let skies, let scenery {
+                RaceViewport(session: session, skies: skies, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
                     .ignoresSafeArea()
                 overlay(session)
+                #if os(iOS)
+                    if !session.onResults { touchControls(session) }
+                #endif
                 if session.onResults {
                     Color.black.opacity(0.35).ignoresSafeArea()
                     ResultsView(session: session, exit: exit)
@@ -47,7 +50,7 @@ struct GrandPrixScreen: View {
         .animation(.smooth(duration: 0.35), value: session?.onResults)
         .task { await load() }
         .onDisappear {
-            session?.keyboard.stop()
+            session?.controls.stop()
             session?.audio.stop()
         }
     }
@@ -61,6 +64,7 @@ struct GrandPrixScreen: View {
                     if session.lights > 0 { StartLights(lit: session.lights).transition(.scale.combined(with: .opacity)) }
                     Spacer()
                 }
+                .besideGrandPrixPanel()
                 VStack(alignment: .leading, spacing: 12) {
                     if !session.onResults { GrandPrixPanel(content: GrandPrixText.content(session)) }
                     DebugOverlayView(overlay: debug)
@@ -92,14 +96,16 @@ struct GrandPrixScreen: View {
                     }
                     HStack(alignment: .bottom) {
                         Spacer()
-                        Text("WASD drive · Space brake · R reset · V camera · Z look back · Enter / 1–4: the GP · in the box 1 soft, 2 medium · Esc menu")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .glassEffect(.regular, in: .capsule)
-                        SoundBadge(audio: session.audio)
-                        Spacer()
+                        #if os(macOS)
+                            Text("WASD drive · Space brake · R reset · V camera · Z look back · Enter / 1–4: the GP · in the box 1 soft, 2 medium · Esc menu")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .glassEffect(.regular, in: .capsule)
+                            SoundBadge(audio: session.audio)
+                            Spacer()
+                        #endif
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("\(session.speedKmh)")
                                 .font(.system(size: 44, weight: .heavy, design: .rounded).monospacedDigit())
@@ -110,21 +116,42 @@ struct GrandPrixScreen: View {
                         .glassEffect(.regular.tint(session.livery(GrandPrixSession.playerId).color.opacity(0.3)), in: .rect(cornerRadius: 22))
                     }
                 }
+                #if os(iOS)
+                    // Clear of the touch controls' buttons down the right edge (I.1).
+                    .padding(.trailing, 40)
+                #endif
             }
             .animation(.smooth(duration: 0.2), value: session.lights)
             .padding(20)
         }
     }
 
+    #if os(iOS)
+        /// The touch controls with the GP's buttons of the moment (I.1); the player always manages it.
+        private func touchControls(_ session: GrandPrixSession) -> some View {
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                let send = { (action: RaceAction) in session.controls.onAction(action) }
+                let inBox = session.current.car(GrandPrixSession.playerId).flatMap {
+                    pitStatus(session.track, $0, session.current.tick)?.stopLeft
+                } != nil
+                TouchControls(
+                    controls: session.controls, audio: session.audio, pauses: true,
+                    actions: GrandPrixTouch.actions(
+                        phase: session.info.phase, customLaps: session.customLaps, manager: true, canRain: false,
+                        inBox: inBox, send: send),
+                    menu: GrandPrixTouch.menu(phase: session.info.phase, manager: true, send: send))
+            }
+        }
+    #endif
+
     private func load() async {
         do {
             async let made = GrandPrixSession.prepare(circuit: circuit, team: team, weather: weather)
-            let assets = try await RaceAssets.load(
-                night: CircuitLook.of(circuit.id)?.night ?? false, rain: Weather.offersRain(circuit.name))
             let session = try await made
-            scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
+            let scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
+            let skies = try await RaceSkies.load(scenery.look, rain: Weather.offersRain(circuit.name))
             session.hud = hud
-            session.keyboard.onAction = { [cameraRig, debug] action in
+            session.controls.onAction = { [cameraRig, debug] action in
                 switch action {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
@@ -134,7 +161,7 @@ struct GrandPrixScreen: View {
                 default: session.handle(action)
                 }
             }
-            session.keyboard.start()
+            session.controls.start()
             #if DEBUG
                 if DevOptions.firstPerson { cameraRig.toggle() }
                 if DevOptions.telemetry { debug.toggle() }
@@ -150,7 +177,8 @@ struct GrandPrixScreen: View {
                 DevOptions.grandPrix = session
             #endif
             self.session = session
-            self.assets = assets
+            self.scenery = scenery
+            self.skies = skies
         } catch {
             failure = "Could not load \(circuit.name): \(error)"
             #if DEBUG

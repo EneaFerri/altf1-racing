@@ -28,6 +28,17 @@ export function drawGrass(kind: GrassKind, size: number): SurfaceImage {
   return { size, albedo, normal: normalMap(size, (4 * size) / 1024, blades) };
 }
 
+/** Grass in a circuit's own two tones (its props' `grass`). */
+export function drawTonedGrass(dark: string, light: string, size: number): SurfaceImage {
+  const [a, b] = [rgb(dark), rgb(light)];
+  const blades = field(size, (s, t) => fbm(s, t, 128, 3, 21));
+  const albedo = paint(size, (x, y, s, t) => {
+    const patches = fbm(s, t, 6, 4, 22);
+    return mix(a, b, patches * 1.2 - 0.1 + (blades[y * size + x]! - 0.5) * 0.6);
+  });
+  return { size, albedo, normal: normalMap(size, (4 * size) / 1024, blades) };
+}
+
 /** An English lawn mown in stripes (Silverstone): two greens, half the texture each (u). */
 export function drawMownGrass(size: number): SurfaceImage {
   const blades = field(size, (s, t) => fbm(s, t, 64, 3, 161));
@@ -85,7 +96,7 @@ export function drawPaving(size: number): SurfaceImage {
  * `colour(s, t)`, the asphalt's grain under it and the paint worn through by the tyres, most by
  * the kerb.
  */
-function drawPaint(
+export function drawPaint(
   size: number,
   seed: number,
   colour: (s: number, t: number) => readonly number[],
@@ -112,9 +123,9 @@ const band = (
 ): readonly number[] => (bands.find(([to]) => s < to) ?? bands[bands.length - 1]!)[1];
 
 /**
- * Lusail's painted run-off (after the owner's photo), out to the barrier: Qatar's maroon by the
+ * Lusail's painted run-off (after the owner's photo), across its width: Qatar's maroon by the
  * kerb, an orange line, a band of Sadu diamonds (a smaller one inside each, pale rims) on pale
- * sand-coloured paint, that paint out to the barrier. No lettering, no sponsor. One repeat: 20 m.
+ * sand-coloured paint, that paint out to its edge. No lettering, no sponsor. One repeat: 20 m.
  */
 export function drawLusailRunoff(size: number): SurfaceImage {
   const colors = ['#2f5fb0', '#3aa655', '#6a3fa0', '#c0392b', '#39b6c8'].map(rgb);
@@ -136,7 +147,7 @@ export function drawLusailRunoff(size: number): SurfaceImage {
 }
 
 /**
- * Spa's painted run-off (after the owner's photo of Eau Rouge), out to the barrier: Belgium's
+ * Spa's painted run-off (after the owner's photo of Eau Rouge), across its width: Belgium's
  * colours in bands, red, yellow and red again, thin white lines between them, then the run-off's
  * dark asphalt. One repeat: 10 m.
  */
@@ -172,20 +183,20 @@ export function drawSilverstoneRunoff(size: number): SurfaceImage {
   );
 }
 
-/** Miami's run-off: its metres across (the circuit's run-off) and along one repeat. */
-const MIAMI_RUNOFF = { across: 6, along: 20 } as const;
+/** Miami's run-off: the metres across and along one repeat. */
+const MIAMI_RUNOFF = { across: 20, along: 20 } as const;
 
 /**
  * Miami's painted run-off (after the owner's photos), out to the barrier: the bright turquoise of
- * the corners, palm fronds painted on it in a deeper teal as the shadows of palms beyond the wall,
- * one palm a repeat, its fronds reaching in from the barrier. No lettering. One repeat: 20 m.
+ * the corners, palm fronds painted on it in a deeper teal as the shadows of palms, one palm a
+ * repeat. No lettering. One repeat: 20 m, along and across.
  */
 export function drawMiamiRunoff(size: number): SurfaceImage {
   const turquoise = rgb('#27c3c9');
   const shadow = rgb('#138e9e');
   const { across, along } = MIAMI_RUNOFF;
-  // The palm's crown beyond the barrier (m: across from the road's edge, along the repeat).
-  const crown = { x: across + 1.5, y: along / 2, radius: 9 };
+  // The palm's crown (m: across from the road's edge, along the repeat).
+  const crown = { x: across / 2 + 0.5, y: along / 2, radius: 9 };
   const fronds = 11;
   return drawPaint(size, 199, (s, t) => {
     const x = s * across - crown.x;
@@ -208,6 +219,8 @@ export function drawMiamiRunoff(size: number): SurfaceImage {
 
 export const grassSurface = (kind: GrassKind): Surface =>
   surface(`grass:${kind}`, 1024, (size) => drawGrass(kind, size));
+export const tonedGrassSurface = (dark: string, light: string): Surface =>
+  surface(`grass:${dark}${light}`, 1024, (size) => drawTonedGrass(dark, light, size));
 export const mownGrassSurface = (): Surface => surface('mownGrass', 512, drawMownGrass);
 export const sandSurface = (): Surface => surface('sand', 512, drawSand);
 export const pavingSurface = (): Surface => surface('paving', 512, drawPaving);

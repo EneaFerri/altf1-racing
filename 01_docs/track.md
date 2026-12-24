@@ -39,10 +39,10 @@ TrackDefinition (hand-written)  ──buildTrack()──►  Track (compiled, im
 | Rule         | Value                         | Effect                                                                                                 |
 | ------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Low kerbs    | curvature > 1/110 m           | Both sides of every real corner (apex + exit), extended 8 m before/after                               |
-| Gravel traps | curvature > 1/45 m            | Outside of tight corners, from 6 m before to 36 m after (where cars run wide)                          |
+| Gravel traps | curvature > 1/45 m            | Outside of tight corners, from 6 m before to 36 m after; not with the real run-offs (`runoffs`)        |
 | High kerbs   | declared in `highKerbs`       | Inside of each curving sample in the range (replaces the low kerb there)                               |
 | Kerb band    | edge − 0.6 m → edge + 1.0 m   | Lateral band where a kerb counts; a track may set its own (`kerbBand`, real circuits: wider)           |
-| Walls        | local halfWidth + runoffWidth | One-sided polylines on both sides, `normal` pointing at the track (see [collisions.md](collisions.md)) |
+| Walls        | local halfWidth + the run-off | One-sided polylines on both sides, `normal` pointing at the track (see [collisions.md](collisions.md)) |
 | Min width    | 24 m (or the track's own)     | `buildTrack` rejects narrower control points                                                           |
 | Sectors      | 3, equal or at `sectorPoints` | Timing sectors and anti-cut checkpoints (see [laps.md](laps.md)); `Track.sectorStarts`                 |
 
@@ -66,7 +66,7 @@ Never place them by hand.
   1. asphalt within the local `halfWidth − 0.6`;
   2. kerb or high kerb in the kerb band, if that side has one there;
   3. asphalt up to the edge;
-  4. beyond the edge, the side's run-off (grass/gravel).
+  4. beyond the edge, the side's run-off (grass, gravel or asphalt: `runoffKindAt`).
 - `gridSlot(track, slot)`: staggered starting grid, 10 m + 8 m per slot behind the line, two columns 4 m either side of the centreline.
   The real circuits paint `GRID_SLOTS` (20) of them ([themes.md](themes.md#theme-system)); a test
   checks that every box lies on asphalt at Monza, Barcelona and Monaco.
@@ -114,32 +114,61 @@ Tests (`track/buildTrack.test.ts`) guard the layout: closed loop of ~2 km, never
 (and the width really varies), walls never fold back, distant sections keep their run-offs apart,
 kerbs only in corners, high kerbs only in the chicane.
 
-## Run-off areas (`TrackDefinition.runoffAreas`, step 2.4f)
+## Real run-offs
 
-An escape area outside a corner (Baku's turn 16, owner 2026-11-25): `width` m more run-off on
-`side` from control point `fromPoint` to `toPoint`, eased in and out (smoothstep) over
-`TRACK_RULES.runoffAreaRamp` (20 m) inside its ends, so the wall never steps. `buildTrack` moves
-that side's wall out by it, keeps it per sample in `sides[side].extraRunoff` and the widest in
-`maxRunoffWidth` (search radii), and paves it (`RunoffKind` `'asphalt'`: the surface there is
-asphalt, the view draws it as such). `runoffAt(road, side, index)` gives the run-off anywhere;
-the view and the scenery tools use it (walls' reach, props beyond the walls). A track without
-`runoffAreas` has neither field and is exactly as before. The real circuits set it in
-`01_tools/openf1/circuits.ts` (`runoffAreas`: real metres round `at`).
+`TrackDefinition.runoffs` (2026-12-24; every circuit of the game): what really lies beside the road, side
+by side. Each `RunoffStretch` runs from its control point to the side's next one (the last over the line)
+and lists its **bands** from the road's edge out: grass, gravel or asphalt, each so many metres wide. The
+barrier stands where they end. Only the Test Ring has none: `runoffWidth` m of grass all round, with the
+automatic gravel traps.
 
-## An open circuit's inside run-off (`TrackDefinition.narrowInsideRunoff`, step 2.4h)
+- `buildTrack` keeps the bands per sample (`sides[side].bands`; `runoff` is the widest one's surface) and
+  eases the wall from one stretch's distance to the next over `TRACK_RULES.runoffEase` (16 m). On a corner's
+  inside it stays within `insideRunoffShare` (75%) of the corner's radius from the centreline, never nearer
+  than `insideRunoffMin` (1 m), opening again at 45°, so it never folds, however tight the corner.
+- `sides[side].extraRunoff` is the run-off beyond `runoffWidth` per sample and `maxRunoffWidth` the widest
+  (search radii). `runoffAt(road, side, index)` gives the run-off anywhere, `runoffKindAt` the surface so far
+  past the edge (`surfaceAt` uses it), `runoffBandSpan` where a band lies, cut at the wall (both apps draw
+  with it), `widestRunoffAt` the wider side.
+- A car online must have the same ones: protocol v23.
+- The data: [circuits.md](circuits.md#real-run-offs) and [circuits2026.md](circuits2026.md#real-run-offs).
+- Tests: `buildTrack.test.ts`; Swift parity: `tracks.json` (`bands`).
 
-Lusail (owner, 2026-11-29): 20 m run-offs and corners as tight as the real ones are slow. Without
-it, every corner's radius must exceed half the width plus the whole run-off (or the inside wall
-folds), so wide run-offs make every corner fast. With it, `buildTrack` narrows the run-off on each
-corner's inside: at every sample the wall stays within `TRACK_RULES.insideRunoffShare` (75%) of
-the corner's radius from the centreline, so it never folds; each narrowing eases out linearly over
-`insideRunoffRamp` (30 m) either side, the run-off never below `insideRunoffMin` (1 m). It is kept
-per sample in `sides[side].extraRunoff` (negative there), so `runoffAt` and everything using it (the
-walls, the run-off's surface, the views, the props beyond the walls) follow. The outside keeps the
-whole run-off (and its gravel trap). The pit lane never narrows. A track without it is exactly as
-before (the macOS model the same, bit for bit: parity tests). The real-circuit tool's limits then
-only keep the road and the least run-off within that share (`minRadius`), and `sharpCorners` can
-set each corner's `radius` (game m) to the real corner's speed.
+## Banking
+
+The banked corners of Zandvoort and Madrid (`TrackDefinition.banking`, 2026-12-24). Each `BankedCorner` tilts the road
+from control point `fromPoint` to `toPoint`: its low side (`inside`), the angle at the inside edge
+(`bottom`) and at the outside one (`top`), in degrees. The slope grows steadily across the road between
+them, as Hugenholtz's does (La Monumental's is even: 13.5° at both), and eases in and out over `TRACK_RULES.bankRamp` (45 m) at its ends. The
+centreline keeps its height.
+
+- **Per sample**: `bank` (slope across on the centreline, + rising to the right) and `bankCurve` (how
+  much it grows per metre). `bankRise` and `bankSlope` (`track/query.ts`) give height and slope anywhere
+  across the road; past its edges the tilt fades to level over `bankFade` (3 m). `surfaceHeight` and a
+  location's `height` and `bank` include it. Both are 0 on every other circuit, whose results are unchanged.
+- **Driving**: [physics.md](physics.md#slope). **Outside**: paved up to the barrier, which stands at the
+  top of the banking (with real run-offs, whatever they say). **Kerbs** all along, both sides.
+- **Drawn** by both apps: road, kerbs and lines tilted, the ground filled in under the high side, the cars,
+  the onboard camera and the safety car rolled with the road.
+- Tests: `buildTrack.test.ts`; Swift parity: `sim-zandvoort.json`, the probes' `bank`.
+
+## Crossings
+
+Suzuka crosses over itself (`TrackDefinition.crossing`, step 2.4l). `crossing` is the point where its two roads cross (the higher one is the
+bridge); on the ground plane they overlap, so "which road is here" needs one more fact, the car's
+**level**:
+
+- `buildTrack` compiles `Track.crossing`: the centre, a radius (`TRACK_RULES.crossingRadius`) and
+  two views of the track, `over` and `under`, each without the other road's asphalt and walls there;
+  the run-off narrows to `crossingRunoff` at the bridge.
+- `CarState.level` (`over` | `under`) is set as a car comes within the radius, from the road it
+  comes in on, and kept until it leaves (`levelOf`); absent everywhere else, so no other circuit's
+  state changed. `roadOn(track, level)` gives the road to query: surfaces, walls, bots, flags, track
+  limits and the safety car use it. Cars on different levels never touch.
+- The tool's `crossing: { under, over, rise }` keeps the two roads from being pushed apart and sets
+  the bridge's height (6.2 m: the pole lap's heights are too coarse for it).
+- Drawn as one of the circuit's props (`crossingBridge` in `scenery/props/kit.ts`: deck, abutments).
+- Tests: `crossing.test.ts`; Swift parity: `sim-suzuka.json`.
 
 ## Branches: forks and shortcuts
 

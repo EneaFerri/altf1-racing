@@ -18,7 +18,7 @@ final class GrandPrixSession: RaceSession {
     let seats: [Seat]
     let weather: Weather
     @ObservationIgnored let room: OfflineRoom
-    @ObservationIgnored let keyboard = Keyboard()
+    @ObservationIgnored let controls = RaceControls()
     /// The player's car's sound; silent on the results.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let squad: BotSquad
@@ -109,7 +109,7 @@ final class GrandPrixSession: RaceSession {
         self.room = room
         self.classLaps = classLaps
         squad = BotSquad(track: room.track, bots: squadBots(seats))
-        liveries = Dictionary(uniqueKeysWithValues: seats.map { ($0.id, Livery.team($0.team)) })
+        liveries = Dictionary(uniqueKeysWithValues: seats.enumerated().map { ($1.id, Livery.team($1.team).seated($0)) })
         previous = room.state
         info = GrandPrix(room: room).info
         newGrandPrix()
@@ -181,15 +181,20 @@ final class GrandPrixSession: RaceSession {
         case (.choice(4), .grid): customLaps = customLaps ?? GrandPrixRules.customLapsStart
         // On track, stopped in the box: 1 softs, 2 mediums, 3 intermediates, 4 full wets.
         case (.choice(let n), .qualifying), (.choice(let n), .race):
-            if (1...4).contains(n) { keyboard.chooseCompound(TyreCompound.allCases[n - 1]) }
+            if (1...4).contains(n) { controls.chooseCompound(TyreCompound.allCases[n - 1]) }
         case (.lapsDown, .grid): customLaps = customLaps.map { max(GrandPrixRules.customLapsMin, $0 - 1) }
         case (.lapsUp, .grid): customLaps = customLaps.map { min(GrandPrixRules.customLapsMax, $0 + 1) }
         default: break
         }
     }
 
+    var impacts: [ImpactEvent] { loop.impacts }
+
     func advance(_ frameSeconds: Double) -> (alpha: Double, seconds: Double) {
-        let result = loop.advance(frameSeconds) { tick() }
+        let result = loop.advance(frameSeconds) {
+            tick()
+            return room.state.impacts
+        }
         let state = room.state
         speedKmh = state.car(Self.playerId).map { Int(($0.velocity.length * 3.6).rounded()) } ?? 0
         let on = lightsOn(state.tick, room.hold)
@@ -205,7 +210,7 @@ final class GrandPrixSession: RaceSession {
     /// One fixed tick: the player's and the bots' inputs move the race, then the GP reads it.
     private func tick() {
         var inputs = squad.inputs(room.state, held: room.held, weather: room.sim.weather, tyres: room.sim.tyres)
-        var input = keyboard.sample()
+        var input = controls.sample(room.state.car(Self.playerId))
         #if DEBUG
             if DevOptions.autopilot, let car = room.state.car(Self.playerId) { input = DevOptions.drive(car, track) }
         #endif

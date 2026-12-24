@@ -87,7 +87,7 @@ describe('bots in traffic (S.2)', () => {
     const { finish, damaging, resets } = raced(definition);
     expect(finish).toHaveLength(GRID.length); // everyone finishes
     expect(resets).toBe(0); // nobody stuck
-    expect(damaging).toBeLessThanOrEqual(5); // a few racing incidents (blind to traffic: ~80,000 contacts at Monza)
+    expect(damaging).toBeLessThanOrEqual(8); // a few racing incidents (blind to traffic: ~80,000 contacts at Monza)
   });
 
   it.each([

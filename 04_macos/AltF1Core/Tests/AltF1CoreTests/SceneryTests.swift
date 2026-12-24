@@ -30,7 +30,7 @@ import Testing
 
     @Test func monacosSceneryLoadsAndStandsBesideTheTrack() throws {
         let (scenery, land) = try CircuitCatalog.scenery("monaco")
-        #expect(scenery.city?.count == 301)
+        #expect(scenery.city?.count == 326)
         #expect(scenery.city?.contains { $0.landmark == "casino" } == true)
         #expect(scenery.tunnel != nil)
         let track = try buildTrack(CircuitCatalog.definition("monaco"))
@@ -65,10 +65,35 @@ extension SceneryTests {
 }
 
 extension SceneryTests {
-    @Test(arguments: ["monza", "barcelona", "monaco", "mexico", "singapore", "lasVegas", "saoPaulo", "baku", "jeddah", "lusail", "spa", "silverstone", "miami"])
-    func everyCircuitsSceneryDecodes(_ id: String) throws {
-        let (scenery, _) = try CircuitCatalog.scenery(id)
-        #expect(!scenery.stands.isEmpty)
+    @Test func everyCircuitsSceneryDecodes() throws {
+        for entry in try CircuitCatalog.entries() {
+            let (scenery, land) = try CircuitCatalog.scenery(entry.id)
+            #expect(!scenery.stands.isEmpty, "\(entry.id)")
+            #expect((land != nil) == entry.elevated, "\(entry.id)")
+        }
+    }
+
+    /// The circuits with props of their own (Monza and the 2026 season's twelve): every solid's finish
+    /// is there, and nothing but the other older ones goes without.
+    @Test func propsDecodeWithTheirFinishes() throws {
+        let entries = try CircuitCatalog.entries()
+        let plain = entries.prefix(13).filter { $0.id != "monza" }
+        #expect(try plain.count == 12 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
+        // Its kerbs' short blocks of green, white and red.
+        #expect(try CircuitCatalog.props("monza")?.kerbBlock == 1.9)
+        for entry in entries where !plain.contains(where: { $0.id == entry.id }) {
+            let props = try #require(try CircuitCatalog.props(entry.id))
+            #expect(!props.props.isEmpty)
+            #expect(props.kerbs.count >= 2)
+            for solid in props.props.flatMap(\.solids) {
+                let used: [String] =
+                    switch solid {
+                    case let .box(finish, _, _, _, _, _), let .tube(finish, _, _, _, _, _), let .sheet(finish, _): [finish]
+                    case let .prism(finish, roof, _, _, _): [finish, roof ?? finish]
+                    }
+                for name in used { #expect(props.finishes[name] != nil, "\(entry.id): \(name)") }
+            }
+        }
     }
 }
 
@@ -99,7 +124,8 @@ extension SceneryTests {
         for outline in stadiums {
             let pieces = bowlPieces(outline, pieceLength: 15, depth: reach.back).filter { fitsBeside(track, $0, reach) }
             #expect(pieces.count > 20)
-            for piece in pieces { #expect(piece.corners.allSatisfy { clearance(track, $0) > 0 }) }
+            // Their very corners may stand where the wall steps out with the run-off.
+            for piece in pieces { #expect(piece.corners.allSatisfy { clearance(track, $0) > -2.5 }) }
         }
     }
 }

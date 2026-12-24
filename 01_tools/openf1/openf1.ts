@@ -59,7 +59,9 @@ export interface SceneryFeature {
     // Circuits with stadiums (`CircuitConfig.stadiums`):
     | 'stadium'
     // Circuits with surroundings (`CircuitConfig.surroundings`): lakes and ponds.
-    | 'water';
+    | 'water'
+    // Circuits with props of their own (`CircuitConfig.places`): where they stand.
+    | 'place';
   readonly name: string;
   /** [lat, lon]; closed polygons repeat their first point; a tree is one point. */
   readonly points: readonly (readonly [number, number])[];

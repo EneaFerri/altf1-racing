@@ -2,7 +2,7 @@ import AltF1Core
 import Observation
 
 /// One single-player session on screen (Time trial and Test; the web's `SinglePlayerGame`): the
-/// model's state, its fixed-step loop, the player's keyboard; in Time trial the ghost and this
+/// model's state, its fixed-step loop, the player's controls; in Time trial the ghost and this
 /// Mac's records, in Test the bot (B cycles its level). The view reads the last two states and
 /// draws between them.
 @MainActor
@@ -20,7 +20,7 @@ final class DriveSession: RaceSession {
     @ObservationIgnored private(set) var context: SimContext
     @ObservationIgnored private(set) var previous: GameState
     @ObservationIgnored private(set) var current: GameState
-    @ObservationIgnored let keyboard = Keyboard()
+    @ObservationIgnored let controls = RaceControls()
     /// The player's car's sound.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private var loop = GameLoop()
@@ -43,7 +43,7 @@ final class DriveSession: RaceSession {
 
     /// How each car is painted and named.
     func livery(_ id: CarId) -> Livery {
-        id == Self.playerId ? .red : id == Self.botId ? .blue : .grey
+        id == Self.playerId ? .red : id == Self.botId ? .blue.seated(1) : .grey
     }
 
     init(circuit: CircuitEntry, mode: SinglePlayerMode, records: LocalRecords = LocalRecords()) throws {
@@ -66,7 +66,10 @@ final class DriveSession: RaceSession {
     /// Feeds one frame of real time: runs the ticks due, returns how far between the last two ticks
     /// the frame is (0..1) and the clamped frame time.
     func advance(_ frameSeconds: Double) -> (alpha: Double, seconds: Double) {
-        let result = loop.advance(frameSeconds) { tick() }
+        let result = loop.advance(frameSeconds) {
+            tick()
+            return current.impacts
+        }
         if let car = current.car(Self.playerId) {
             speedKmh = Int((car.velocity.length * 3.6).rounded())
         }
@@ -74,6 +77,7 @@ final class DriveSession: RaceSession {
     }
 
     var followed: CarId { Self.playerId }
+    var impacts: [ImpactEvent] { loop.impacts }
 
     /// B: Off → Easy → Medium → Hard → Off. A level change keeps the bot where it is.
     func cycleBot() {
@@ -104,7 +108,7 @@ final class DriveSession: RaceSession {
     }
 
     private func tick() {
-        var input = keyboard.sample()
+        var input = controls.sample(current.car(Self.playerId))
         #if DEBUG
             if DevOptions.autopilot, let car = current.car(Self.playerId) { input = DevOptions.drive(car, track) }
         #endif

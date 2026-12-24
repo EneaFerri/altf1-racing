@@ -13,7 +13,7 @@ import {
   ZERO,
   type Vec2,
 } from '../../math/vec2';
-import type { Track, WallSegment } from '../../track/types';
+import type { CrossingLevel, Track, WallSegment } from '../../track/types';
 import type { CarState } from '../car';
 import { applyHit } from './collider';
 import type { ImpactEvent } from './types';
@@ -25,6 +25,8 @@ export type SolidWall = Pick<WallSegment, 'a' | 'b' | 'normal'>;
 export interface WallSet {
   readonly walls: readonly SolidWall[];
   readonly wallGrid: Track['wallGrid'];
+  /** Where the track crosses over itself: the walls a car on each of its roads meets. */
+  readonly crossing?: Readonly<Record<CrossingLevel, WallSet>>;
 }
 
 export interface WallContact {

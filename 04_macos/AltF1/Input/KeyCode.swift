@@ -1,5 +1,7 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+    import AppKit
+#endif
 
 /// Physical key codes (`NSEvent.keyCode`, the Mac's `KeyboardEvent.code`): the same key whatever the
 /// keyboard layout, as on the web (01_packages/client/src/controller/bindings.ts).
@@ -42,7 +44,7 @@ enum KeyCode {
 
 extension View {
     /// Calls `handler` with each key pressed while this view is on screen; a `true` result swallows
-    /// the key (no system beep).
+    /// the key (no system beep). The Mac only.
     func onKeyDown(_ handler: @escaping (UInt16) -> Bool) -> some View {
         modifier(KeyDownModifier(handler: handler))
     }
@@ -53,15 +55,20 @@ private struct KeyDownModifier: ViewModifier {
     @State private var monitor: Any?
 
     func body(content: Content) -> some View {
-        content
-            .onAppear {
-                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                    handler(event.keyCode) ? nil : event
+        #if os(macOS)
+            content
+                .onAppear {
+                    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                        handler(event.keyCode) ? nil : event
+                    }
                 }
-            }
-            .onDisappear {
-                if let monitor { NSEvent.removeMonitor(monitor) }
-                monitor = nil
-            }
+                .onDisappear {
+                    if let monitor { NSEvent.removeMonitor(monitor) }
+                    monitor = nil
+                }
+        #else
+            // iOS (I.1): touch only; the menus show their own buttons.
+            content
+        #endif
     }
 }

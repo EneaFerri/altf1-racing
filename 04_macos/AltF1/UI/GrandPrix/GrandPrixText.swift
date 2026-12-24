@@ -39,7 +39,7 @@ enum GrandPrixText {
         let rain = weatherTitle(info.weather)
         switch info.phase {
         case .lobby:
-            return GrandPrixContent(title: "GRAND PRIX · WAITING\(rain)", rows: [], hint: "Enter: start the GP")
+            return GrandPrixContent(title: "GRAND PRIX · WAITING\(rain)", rows: [], hint: keyHint("Enter: start the GP"))
         case .qualifying:
             let own = info.qualifying.first { $0.id == ownId }
             let done = own?.done == true ? "Your laps are done — watching the others" : ""
@@ -48,14 +48,14 @@ enum GrandPrixText {
                 rows: info.qualifying.enumerated().map { i, entry in
                     row(entry.id, "\(i + 1)  \(session.name(entry.id))", "\(time(entry.best)) · \(entry.done ? "done" : "Q\(entry.laps + 1)")")
                 },
-                hint: [done, "Three timed laps, Q1 to Q3 — Enter: end qualifying now"].filter { !$0.isEmpty }.joined(separator: " — "))
+                hint: [done, keyHint("Three timed laps, Q1 to Q3 — Enter: end qualifying now", touch: "Three timed laps, Q1 to Q3")].filter { !$0.isEmpty }.joined(separator: " — "))
         case .grid:
             let choices = GrandPrixRules.raceLaps.enumerated().map { "\($0.offset + 1): \($0.element) laps" }.joined(separator: " · ")
             let hint =
                 session.customLaps.map { laps in
-                    ["Race over ◀ \(laps) laps ▶ (←/→)", stopsNote(laps)].filter { !$0.isEmpty }.joined(separator: " · ")
-                        + " — Enter: start"
-                } ?? "Start the race — \(choices) · 4: other"
+                    [keyHint("Race over ◀ \(laps) laps ▶ (←/→)", touch: "Race over \(laps) laps"), stopsNote(laps)]
+                        .filter { !$0.isEmpty }.joined(separator: " · ") + keyHint(" — Enter: start")
+                } ?? keyHint("Start the race — \(choices) · 4: other", touch: "Start the race: its distance below")
             return GrandPrixContent(
                 title: "GRAND PRIX · STARTING GRID\(rain)",
                 rows: info.qualifying.enumerated().map { i, entry in
@@ -79,7 +79,7 @@ enum GrandPrixText {
             let done = own?.status == .finished ? "Finished — watching the others" : ""
             return GrandPrixContent(
                 title: "GRAND PRIX · RACE · \(laps) LAPS\(rain)", rows: rows,
-                hint: [done, stopsNote(laps), "Enter: end the race now"].filter { !$0.isEmpty }.joined(separator: " — "))
+                hint: [done, stopsNote(laps), keyHint("Enter: end the race now")].filter { !$0.isEmpty }.joined(separator: " — "))
         }
     }
 
@@ -103,14 +103,16 @@ enum GrandPrixText {
         let leftOut = info.phase != .lobby && info.phase != .results && !info.drivers.contains(ownId)
         if leftOut {
             return GrandPrixContent(
-                title: "GRAND PRIX · IN PROGRESS", rows: [], hint: "The new GP started without you — Esc: back to the start")
+                title: "GRAND PRIX · IN PROGRESS", rows: [], hint: keyHint("The new GP started without you — Esc: back to the start", touch: "The new GP started without you"))
         }
         let weather = info.weather != .dry ? weatherTitle(info.weather) : canRain && info.phase == .lobby ? " · DRY" : ""
         switch info.phase {
         case .lobby:
             let hint =
                 isManager
-                ? "You are the GP manager — \(canRain ? "1: dry · 2: rain · 3: variable · " : "")Enter: start the GP"
+                ? keyHint(
+                    "You are the GP manager — \(canRain ? "1: dry · 2: rain · 3: variable · " : "")Enter: start the GP",
+                    touch: "You are the GP manager")
                 : info.manager == nil
                     ? "Waiting for a driver: the next one in is the manager" : "Waiting for \(manager) to start the GP"
             return GrandPrixContent(
@@ -126,7 +128,7 @@ enum GrandPrixText {
                     row(entry.id, "\(i + 1)  \(names[entry.id] ?? entry.id)", "\(time(entry.best)) · \(entry.done ? "done" : "Q\(entry.laps + 1)")")
                 },
                 hint: isManager
-                    ? [done, "Enter: end qualifying now"].filter { !$0.isEmpty }.joined(separator: " — ")
+                    ? [done, keyHint("Enter: end qualifying now")].filter { !$0.isEmpty }.joined(separator: " — ")
                     : done.isEmpty ? "Three timed laps, Q1 to Q3: the best one counts" : done)
         case .grid:
             let choices = GrandPrixRules.raceLaps.enumerated().map { "\($0.offset + 1): \($0.element) laps" }.joined(separator: " · ")
@@ -134,9 +136,9 @@ enum GrandPrixText {
                 !isManager
                 ? "Waiting for \(manager) to start the race"
                 : customLaps.map { laps in
-                    ["Race over ◀ \(laps) laps ▶ (←/→)", stopsNote(laps)].filter { !$0.isEmpty }.joined(separator: " · ")
-                        + " — Enter: start"
-                } ?? "Start the race — \(choices) · 4: other"
+                    [keyHint("Race over ◀ \(laps) laps ▶ (←/→)", touch: "Race over \(laps) laps"), stopsNote(laps)]
+                        .filter { !$0.isEmpty }.joined(separator: " · ") + keyHint(" — Enter: start")
+                } ?? keyHint("Start the race — \(choices) · 4: other", touch: "Start the race: its distance below")
             return GrandPrixContent(
                 title: "GRAND PRIX · STARTING GRID\(weather)",
                 rows: info.qualifying.enumerated().map { i, entry in
@@ -170,7 +172,7 @@ enum GrandPrixText {
             let safetyCar = info.safetyCar.map { $0.phase != .restart } == true ? " · SAFETY CAR" : ""
             return GrandPrixContent(
                 title: "GRAND PRIX · RACE · \(laps) LAPS\(weather)\(safetyCar)", rows: rows,
-                hint: [done, stopsNote(laps), isManager ? "Enter: end the race now" : ""].filter { !$0.isEmpty }
+                hint: [done, stopsNote(laps), isManager ? keyHint("Enter: end the race now") : ""].filter { !$0.isEmpty }
                     .joined(separator: " — "))
         }
     }

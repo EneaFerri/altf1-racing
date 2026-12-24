@@ -1,7 +1,11 @@
 import AVFoundation
 import AltF1Audio
-import AppKit
 import Synchronization
+#if os(macOS)
+    import AppKit
+#else
+    import UIKit
+#endif
 
 /// The synthesizer on the audio thread: the cues of each tick and the volume, handed over under a
 /// lock and applied at the start of each buffer, so a crash between two buffers is never lost.
@@ -48,7 +52,8 @@ nonisolated final class SynthFeed: @unchecked Sendable {
 /// The app's sound output (A.2, 01_docs/audio.md): one `AVAudioEngine` playing the synthesizer
 /// through an `AVAudioSourceNode`, at the device's own rate. Runs while a race is on screen;
 /// paused in the menus and while the app is hidden or its window in the Dock (the race's ticks
-/// stop, the sound with them instead of droning on).
+/// stop, the sound with them instead of droning on). On iOS (I.1) an ambient session: it mixes
+/// with other apps' sound and the silent switch mutes it; paused in the background.
 final class SoundOutput {
     static let shared = SoundOutput()
 
@@ -73,10 +78,21 @@ final class SoundOutput {
                     }
                 })
         }
-        watch(NSApplication.didHideNotification, true)
-        watch(NSApplication.didUnhideNotification, false)
-        watch(NSWindow.didMiniaturizeNotification, true)
-        watch(NSWindow.didDeminiaturizeNotification, false)
+        #if os(macOS)
+            watch(NSApplication.didHideNotification, true)
+            watch(NSApplication.didUnhideNotification, false)
+            watch(NSWindow.didMiniaturizeNotification, true)
+            watch(NSWindow.didDeminiaturizeNotification, false)
+        #else
+            try? AVAudioSession.sharedInstance().setCategory(.ambient)
+            watch(UIApplication.didEnterBackgroundNotification, true)
+            watch(UIApplication.willEnterForegroundNotification, false)
+            // A call or an alarm stops the engine: start it again once it is over.
+            observers.append(
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { self.update() }
+                })
+        #endif
         // A device switched (headphones in or out) stops the engine: start it again.
         observers.append(
             center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { _ in
@@ -127,6 +143,9 @@ final class SoundOutput {
         guard feed != nil else { return }
         let wanted = users > 0 && !hidden
         if wanted && !engine.isRunning {
+            #if os(iOS)
+                try? AVAudioSession.sharedInstance().setActive(true)
+            #endif
             try? engine.start()
         } else if !wanted && engine.isRunning {
             engine.pause()

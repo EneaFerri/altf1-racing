@@ -110,7 +110,7 @@ nonisolated extension SceneryGeometry {
     /// where they fit beside the track and clear of the grandstands and the pits; nothing else
     /// stands in them.
     static func addStadiums(
-        _ parts: inout SceneryParts, _ track: Track, _ stadiums: [[Vec2]], _ keepClear: inout [Circle]
+        _ parts: inout SceneryParts, _ track: Track, _ stadiums: [[Vec2]], _ ground: Ground.Grid, _ keepClear: inout [Circle]
     ) {
         for outline in stadiums {
             let ring = simplified(open(outline), tolerance: 9)
@@ -151,11 +151,11 @@ nonisolated extension SceneryGeometry {
                 }
                 addFloodlightMasts(&parts, facingField.filter { $0.length != main?.length }, top: profile.top)
                 addScreens(&parts, facingField, top: profile.top)
-                addField(&parts, track, ring)
+                addField(&parts, track, ring, ground)
                 addForoSolGrandPrix(&parts, track, ring, &keepClear)
             } else {
                 addFoldedRoof(&parts, runs, profile)
-                parts[.outfield].polygon(ring, y: 0.012, tile: 16)
+                addTurf(&parts, ring, ground)
             }
             keepClear += pieces.map(\.cover)
         }
@@ -350,31 +350,43 @@ nonisolated extension SceneryGeometry {
         }
     }
 
-    /// The Foro Sol's field round the track: mown turf in stripes wherever it is clear of the road.
-    private static func addField(_ parts: inout SceneryParts, _ track: Track, _ ring: [Vec2]) {
+    /// A field's tile (m): the ground's own cells in four, split along the same diagonal, so that the
+    /// field lies flat on the slopes and nothing of the ground shows through.
+    private static func tiles(_ ring: [Vec2], _ ground: Ground.Grid) -> [(centre: Vec2, corners: [Vec2])] {
         let b = polygonBounds(ring)
-        let cell = 3.0
+        let cell = ground.cell / 4
+        var tiles: [(Vec2, [Vec2])] = []
+        for r in Int((b.minZ - ground.minZ) / cell)...Int((b.maxZ - ground.minZ) / cell) {
+            for c in Int((b.minX - ground.minX) / cell)...Int((b.maxX - ground.minX) / cell) {
+                let (x, z) = (ground.minX + Double(c) * cell, ground.minZ + Double(r) * cell)
+                let centre = Vec2(x + cell / 2, z + cell / 2)
+                guard insidePolygon(centre, ring) else { continue }
+                tiles.append((centre, [Vec2(x, z), Vec2(x + cell, z), Vec2(x + cell, z + cell), Vec2(x, z + cell)]))
+            }
+        }
+        return tiles
+    }
+
+    /// The ballpark's turf, wall to wall.
+    private static func addTurf(_ parts: inout SceneryParts, _ ring: [Vec2], _ ground: Ground.Grid) {
+        var field = MeshBuilder()
+        for (_, corners) in tiles(ring, ground) { field.tile(corners, repeats: 16) }
+        parts.edit(.outfield) { $0.append(field) }
+    }
+
+    /// The Foro Sol's field round the track: mown turf in stripes wherever it is clear of the road.
+    private static func addField(_ parts: inout SceneryParts, _ track: Track, _ ring: [Vec2], _ ground: Ground.Grid) {
         var field = MeshBuilder()
         var green = MeshBuilder()
         var blue = MeshBuilder()
-        var z = b.minZ
-        while z < b.maxZ {
-            var x = b.minX
-            while x < b.maxX {
-                let corners = [Vec2(x, z), Vec2(x + cell, z), Vec2(x + cell, z + cell), Vec2(x, z + cell)]
-                let c = Vec2(x + cell / 2, z + cell / 2)
-                if insidePolygon(c, ring), corners.allSatisfy({ clearance(track, $0) > 0.3 }) {
-                    // Near the road the run-off is painted asphalt: green on one side of the track,
-                    // blue on the other (the S's insides and outsides), turf beyond.
-                    if clearance(track, c) < paintedReach {
-                        if locateOnTrack(track, c).lateral < 0 { green.polygon(corners, y: 0.012, tile: 48) } else { blue.polygon(corners, y: 0.012, tile: 48) }
-                    } else {
-                        field.polygon(corners, y: 0.012, tile: 16)
-                    }
-                }
-                x += cell
+        for (centre, corners) in tiles(ring, ground) where corners.allSatisfy({ clearance(track, $0) > 0.3 }) {
+            // Near the road the run-off is painted asphalt: green on one side of the track, blue on
+            // the other (the S's insides and outsides), turf beyond.
+            if clearance(track, centre) < paintedReach {
+                if locateOnTrack(track, centre).lateral < 0 { green.tile(corners, repeats: 48) } else { blue.tile(corners, repeats: 48) }
+            } else {
+                field.tile(corners, repeats: 16)
             }
-            z += cell
         }
         parts.edit(.outfield) { $0.append(field) }
         parts.edit(.paintGreen) { $0.append(green) }
@@ -769,7 +781,7 @@ nonisolated extension SceneryGeometry {
     }
 }
 
-nonisolated private extension simd_float4x4 {
+nonisolated extension simd_float4x4 {
     /// A point through this transform.
     func point(_ p: SIMD3<Float>) -> SIMD3<Float> {
         let v = self * SIMD4(p, 1)

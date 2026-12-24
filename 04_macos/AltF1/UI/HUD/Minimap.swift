@@ -20,8 +20,9 @@ struct Minimap: View {
     /// Each timing sector's stretch, drawn yellow under a yellow flag (R.2).
     private let sectors: [Path]
 
-    /// Canvas size and the room kept clear round the track (pt).
-    static let size: CGFloat = 190
+    /// Canvas size and the room kept clear round the track (pt): smaller on an iPhone, whose
+    /// landscape screen is ~400 pt tall (I.1).
+    static var size: CGFloat { onPhone ? 110 : 190 }
     private static let padding: CGFloat = 12
 
     init(session: any RaceSession, players: [CarId: MapPlayer]) {
@@ -94,7 +95,7 @@ struct Minimap: View {
             }
             .frame(width: Self.size, height: Self.size)
             // A legend for a few cars; a full grid is listed by the Grand Prix's panel.
-            ForEach(session.current.cars.count <= 4 ? session.current.cars.filter { players[$0.id] != nil } : [], id: \.id) { car in
+            ForEach(session.current.cars.count <= 4 && !onPhone ? session.current.cars.filter { players[$0.id] != nil } : [], id: \.id) { car in
                 HStack(spacing: 6) {
                     Circle().fill(players[car.id]!.color).frame(width: 8, height: 8)
                     Text(players[car.id]!.name)
@@ -102,7 +103,8 @@ struct Minimap: View {
                 }
             }
         }
-        .padding(12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .padding(onPhone ? 8 : 12)
+        .glassEffect(.regular, in: .rect(cornerRadius: onPhone ? 18 : 24))
     }
+
 }

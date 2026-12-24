@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { locateOnTrack, type Track } from '@altf1/shared';
+import { locateOnTrack, runoffAt, type Track } from '@altf1/shared';
 import { paintPixels } from './hud/pixelFigure';
 import { MARSHAL_COLORS, MARSHAL_FRAMES, MARSHAL_HEIGHT, MARSHAL_WIDTH } from './flagMarshalArt';
 
@@ -63,10 +63,12 @@ export class FlagMarshal {
     // At the line, on the side away from the pit lane (its route's garages are on that side).
     const n = track.samples.length;
     const at = spot ? Math.round((spot.progress / track.length) * n) : 0;
-    const line = track.samples[((at % n) + n) % n]!;
+    const index = ((at % n) + n) % n;
+    const line = track.samples[index]!;
     const pitSide = track.routes.find((road) => road.pit)?.pitRules?.garageSide ?? 1;
     const side = spot?.side ?? -pitSide;
-    const offset = side * (line.halfWidth + Math.min(BESIDE, track.runoffWidth / 2));
+    const runoff = runoffAt(track, side > 0 ? 'right' : 'left', index);
+    const offset = side * (line.halfWidth + Math.min(BESIDE, runoff / 2));
     const x = line.position.x + line.normal.x * offset;
     const z = line.position.z + line.normal.z * offset;
     const ground = locateOnTrack(track, { x, z }).height;
