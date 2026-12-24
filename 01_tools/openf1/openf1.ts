@@ -78,6 +78,15 @@ export interface RawScenery {
 }
 
 /**
+ * The middle of a road traced by hand (`data/<id>.trace.json`, committed; `CircuitConfig.traced`):
+ * [lat, lon] all round the lap, in driving order, the last point joined to the first.
+ */
+export interface RoadTrace {
+  readonly source: string;
+  readonly points: readonly (readonly [number, number])[];
+}
+
+/**
  * Where OpenStreetMap coordinates land in the profile's frame: [lat, lon] → metres (equirectangular
  * around `lat0`), then rotated by `angle` and shifted by (tx, ty). Found by registering the OSM
  * centreline onto the OpenF1 lap (profile.ts); used for every other OSM feature (scenery.ts).
@@ -138,6 +147,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const PIT_LANE_ROLES: ReadonlySet<string> = new Set(['pit_lane', 'pitlane']);
 
 export const rawPath = (id: string): string => join(HERE, 'data', `${id}.openf1.json`);
+export const tracePath = (id: string): string => join(HERE, 'data', `${id}.trace.json`);
 export const osmPath = (id: string): string => join(HERE, 'data', `${id}.osm.json`);
 export const sceneryPath = (id: string): string => join(HERE, 'data', `${id}.scenery.json`);
 export const terrainPath = (id: string): string => join(HERE, 'data', `${id}.terrain.json`);

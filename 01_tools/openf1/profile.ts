@@ -1,6 +1,6 @@
 /**
  * Builds a circuit profile (`data/<id>.json`) from the downloaded data, in real metres:
- * the road centreline (OpenStreetMap, ordered and placed by the OpenF1 pole lap), the pole lap's
+ * the road centreline (OpenStreetMap or a trace, ordered and placed by the OpenF1 pole lap), the pole lap's
  * speed and height along it, its corners and where its sectors start.
  * Usage: node 01_tools/openf1/profile.ts <id> (after fetch.ts). Method: README.md.
  */
@@ -12,11 +12,14 @@ import {
   profilePath,
   rawPath,
   readJson,
+  tracePath,
   osmMetres,
+  osmToProfile,
   type CircuitProfile,
   type OsmFrame,
   type RawOsmCircuit,
   type RawPoleLap,
+  type RoadTrace,
 } from './openf1.ts';
 
 /** Station spacing (m). */
@@ -90,15 +93,21 @@ const osmFrame = rigidFit(
   lat0,
 );
 
-// 3. Each lap station moved onto the road centreline (the lap is a racing line: it cuts corners).
+// 3. Each lap station moved onto the road centreline (the lap is a racing line: it cuts corners):
+// OSM's, or the one traced on aerial photographs where OSM's is off.
+const traced = circuit.traced
+  ? readJson<RoadTrace>(tracePath(circuit.id)).points.map(osmToProfile(osmFrame))
+  : undefined;
+const road =
+  traced?.map((p, i): [Point, Point] => [p, traced[(i + 1) % traced.length]!]) ?? segments;
 let kept = 0;
 const snapped = lapStations.map((p) => {
-  const { point, distance } = nearestOnSegments(segments, p);
+  const { point, distance } = nearestOnSegments(road, p);
   if (distance <= SNAP) return point;
   kept++;
   return p;
 });
-const centre = smoothClosed(snapped, 1);
+const centre = traced ? snapped : smoothClosed(snapped, 1);
 const along: number[] = [0];
 centre.forEach((p, i) => {
   if (i > 0)

@@ -221,6 +221,11 @@ export interface CircuitConfig {
   readonly osmRelation?: number;
   readonly osmWays?: OsmWays;
   /**
+   * OSM's centreline is too far off the real road in the corners (up to 4 m at Jeddah): the shape is
+   * the road's middle traced on aerial photographs instead (`data/<id>.trace.json`).
+   */
+  readonly traced?: boolean;
+  /**
    * The pit lane's OSM ways, where the relation gives them no pit lane role: left out of it (Sakhir,
    * Zandvoort) or among the track's own ways (Spielberg, Yas Marina), from which they are taken out.
    */
@@ -383,13 +388,6 @@ const OSM_LANES = 'OSM lanes × 3.3 m (within 10–15 m)';
  */
 const F1_BAKU = 'formula1.com: 7.6 m at turn 8, the narrowest';
 const BAKU_WIDTHS = `${F1_BAKU}; elsewhere estimated from the roads it runs on`;
-/**
- * Jeddah: no width published, no asphalt areas in OSM, no public roads' lanes (purpose-built): the
- * FIA's minimum for a new Grade 1 circuit (12 m) in the esses and along the Corniche, wider on the
- * straights and at the hairpins, within 12–15 m.
- */
-const FIA_MINIMUM = 'FIA Appendix O: 12 m, the minimum of a new Grade 1 circuit';
-const JEDDAH_WIDTHS = `${FIA_MINIMUM}; elsewhere estimated, wider on the straights`;
 /** Lusail: the official figure, the same all round (MotoGP's circuit specs). */
 const MOTOGP_LUSAIL = 'motogp.com circuit specs: 12 m';
 const ILLMAN = 'kymillman.com, "Why overtaking is nearly impossible at the Monaco Grand Prix"';
@@ -914,20 +912,66 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       ],
       pitLane: [1121870473, 1257884704, 1257884703],
     },
-    widthRange: [12, 15],
-    widthSource: JEDDAH_WIDTHS,
+    traced: true,
+    widthRange: [9.1, 16.8],
+    widthSource: PHOTO,
     widths: [
-      { at: 0, width: 15, place: 'start/finish straight' },
-      { at: 300, width: 14, place: 'braking for turns 1–2' },
-      { at: 420, width: 12, place: 'turns 1–2, the chicane', source: FIA_MINIMUM },
-      { at: 2300, width: 13, place: 'turn 13 (banked)' },
-      { at: 2700, width: 12, place: 'turns 14–21 along the Corniche', source: FIA_MINIMUM },
-      { at: 4300, width: 15, place: 'turns 22–23, the fast esses' },
-      { at: 4600, width: 12, place: 'turns 23–27', source: FIA_MINIMUM },
-      { at: 5620, width: 12, place: 'turn 27, the last corner', source: FIA_MINIMUM },
-      { at: 5800, width: 15, place: 'start/finish straight' },
+      { at: 0, width: 13.6, place: 'start/finish straight', source: PHOTO },
+      { at: 180, width: 13.7, place: 'start/finish straight', source: PHOTO },
+      { at: 210, width: 14.5, place: 'start/finish straight', source: PHOTO },
+      { at: 325, width: 13.7, place: 'start/finish straight', source: PHOTO },
+      { at: 480, width: 14.9, place: 'turns 1–2', source: PHOTO },
+      { at: 675, width: 11.1, place: 'the bridge, turn 3', source: PHOTO },
+      { at: 970, width: 11.6, place: 'turns 4–5', source: PHOTO },
+      { at: 1000, width: 10.3, place: 'turns 4–5', source: PHOTO },
+      { at: 1030, width: 11.2, place: 'turns 4–5', source: PHOTO },
+      { at: 1130, width: 9.8, place: 'turns 5–6', source: PHOTO },
+      { at: 1225, width: 10.3, place: 'turns 5–6', source: PHOTO },
+      { at: 1259, width: 12.3, place: 'turns 5–6', source: PHOTO },
+      { at: 1284, width: 10.7, place: 'turns 6–7', source: PHOTO },
+      { at: 1409, width: 9.6, place: 'turns 6–7', source: PHOTO },
+      { at: 1434, width: 11.2, place: 'turns 6–7', source: PHOTO },
+      { at: 1529, width: 12, place: 'turns 6–7', source: PHOTO },
+      { at: 1609, width: 9.9, place: 'turns 8–9', source: PHOTO },
+      { at: 1689, width: 11.4, place: 'turns 8–9', source: PHOTO },
+      { at: 1919, width: 10.9, place: 'turn 11', source: PHOTO },
+      { at: 1979, width: 11.8, place: 'turn 11', source: PHOTO },
+      { at: 2019, width: 10.8, place: 'turn 12, the run to turn 13', source: PHOTO },
+      { at: 2244, width: 10.1, place: 'turn 12, the run to turn 13', source: PHOTO },
+      { at: 2304, width: 10.4, place: 'turn 12, the run to turn 13', source: PHOTO },
+      { at: 2344, width: 11.9, place: 'turn 13 (banked)', source: PHOTO },
+      { at: 2584, width: 10.4, place: 'along the Corniche', source: PHOTO },
+      { at: 2629, width: 11.7, place: 'along the Corniche', source: PHOTO },
+      { at: 2854, width: 12.7, place: 'along the Corniche', source: PHOTO },
+      { at: 2929, width: 11.9, place: 'along the Corniche', source: PHOTO },
+      { at: 2954, width: 10.7, place: 'along the Corniche', source: PHOTO },
+      { at: 3029, width: 11.8, place: 'turns 14–15', source: PHOTO },
+      { at: 3084, width: 10.3, place: 'turns 14–15', source: PHOTO },
+      { at: 3159, width: 11.2, place: 'turn 16', source: PHOTO },
+      { at: 3309, width: 9.8, place: 'turns 17–19 along the Corniche', source: PHOTO },
+      { at: 3544, width: 10.8, place: 'turns 17–19 along the Corniche', source: PHOTO },
+      { at: 3569, width: 12.1, place: 'turns 17–19 along the Corniche', source: PHOTO },
+      { at: 3634, width: 10.8, place: 'turns 17–19 along the Corniche', source: PHOTO },
+      { at: 3883, width: 10, place: 'turns 20–21', source: PHOTO },
+      { at: 4053, width: 10, place: 'turns 20–21', source: PHOTO },
+      { at: 4123, width: 11.5, place: 'turns 20–21', source: PHOTO },
+      { at: 4238, width: 10.6, place: 'turns 22–23', source: PHOTO },
+      { at: 4268, width: 11.8, place: 'turns 22–23', source: PHOTO },
+      { at: 4468, width: 10.2, place: 'turn 24', source: PHOTO },
+      { at: 4553, width: 11.1, place: 'turn 24', source: PHOTO },
+      { at: 4658, width: 11.1, place: 'turns 25–26', source: PHOTO },
+      { at: 4708, width: 10, place: 'turns 25–26', source: PHOTO },
+      { at: 4998, width: 10.7, place: 'turns 25–26', source: PHOTO },
+      { at: 5053, width: 9.6, place: 'the straight to the last corner', source: PHOTO },
+      { at: 5338, width: 9.1, place: 'the straight to the last corner', source: PHOTO },
+      { at: 5513, width: 16.8, place: 'turn 27, the last corner', source: PHOTO },
+      { at: 5608, width: 10, place: 'out of the last corner', source: PHOTO },
+      { at: 5868, width: 11.1, place: 'out of the last corner', source: PHOTO },
+      { at: 5948, width: 9.8, place: 'the pit entry', source: PHOTO },
+      // At least the painted grid's 20 slots wide from its last row, under the bridge.
+      { at: 5985, width: 13.3, place: 'start/finish straight (the grid)', source: PHOTO },
     ],
-    scale: 0.8664,
+    scale: 0.913,
     lineDirection: 215,
     runoffs: RUNOFFS.jeddah,
     // Its real heights (01_docs/elevation.md).
@@ -938,27 +982,14 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     pitLaneAtEdge: true,
     pitLaneOutset: 3,
     // The pit building runs along the start straight, not round the lane's exit into turn 1.
-    pitGarages: { from: 5940, to: 250 },
-    sharpCorners: [
-      { at: 452, span: 20, place: 'turn 1' },
-      { at: 545, span: 35, place: 'turn 2' },
-      { at: 980, span: 40, radius: 23, push: 12, place: 'turn 4' },
-      { at: 1600, span: 60, radius: 36, place: 'turn 8' },
-      { at: 2371, span: 30, radius: 27, push: 6, place: 'turn 13 (entry)' },
-      { at: 2435, span: 30, radius: 27, push: 6, place: 'turn 13 (exit)' },
-      { at: 3064, span: 30, radius: 27, push: 6, place: 'turn 15' },
-      { at: 3150, span: 30, radius: 27, push: 6, place: 'turn 16' },
-      { at: 4253, span: 60, radius: 27, push: 6, place: 'turn 22' },
-      { at: 5483, span: 43, radius: 16, place: 'turn 27, the last corner (entry)' },
-      { at: 5573, span: 43, radius: 16, place: 'turn 27, the last corner (exit)' },
-    ],
+    pitGarages: { from: 5958, to: 250 },
     // The Corniche: the Red Sea, the lagoon and the marina, the towers along the shore.
     town: true,
     townReach: 600,
     // The Corniche's palms, both sides of the lap (OSM maps none).
     palmRows: [
-      { from: 0, to: 6150, side: 'left', gap: 5, spacing: 30 },
-      { from: 15, to: 6150, side: 'right', gap: 5, spacing: 30 },
+      { from: 0, to: 6170, side: 'left', gap: 5, spacing: 30 },
+      { from: 25, to: 6170, side: 'right', gap: 5, spacing: 30 },
     ],
     // Far on the horizon, each fetched by its id (OSM names them in Arabic): the Jeddah Tower, 11
     // km to the north (building=construction, 376 m), and King Fahd's Fountain, 13 km to the
