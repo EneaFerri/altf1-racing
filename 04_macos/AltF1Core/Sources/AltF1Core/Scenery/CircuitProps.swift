@@ -55,6 +55,18 @@ public struct CircuitProps: Decodable, Sendable {
         public var atKerbs: Double?
     }
 
+    /// A run-off painted in its own bands along one stretch of a side, `from`–`to` in shares of the
+    /// lap, out to the barrier (Jeddah's murals).
+    public struct Mural: Decodable, Sendable {
+        public var side: TrackSide
+        public var from: Double
+        public var to: Double
+        public var bands: [Paint.Band]
+        public var `repeat`: Double
+
+        public var paint: Paint { Paint(bands: bands, repeat: `repeat`, atKerbs: nil) }
+    }
+
     public struct Grass: Decodable, Sendable {
         public var dark: String
         public var light: String
@@ -70,6 +82,7 @@ public struct CircuitProps: Decodable, Sendable {
     /// The length of a kerb's block (m); nil: 1.5.
     public var kerbBlock: Double?
     public var paint: Paint?
+    public var murals: [Mural]?
     public var grass: Grass?
     public var crowd: Crowd?
     public var props: [Prop]

@@ -55,6 +55,12 @@ export interface PitLaneDefinition {
   readonly boxes: readonly number[];
 }
 
+/** A stretch of the main loop, from one of its control points to another. */
+export interface PointRange {
+  readonly fromPoint: number;
+  readonly toPoint: number;
+}
+
 /** Hand-authored track data. Compiled into a `Track` by `buildTrack`. See 01_docs/track.md. */
 export interface TrackDefinition {
   readonly name: string;
@@ -65,7 +71,12 @@ export interface TrackDefinition {
   /** Low kerbs only in corners (default), or along both edges of the whole track. */
   readonly kerbs?: 'corners' | 'everywhere';
   /** Ranges of control points whose corners get high kerbs on the inside. */
-  readonly highKerbs: readonly { readonly fromPoint: number; readonly toPoint: number }[];
+  readonly highKerbs: readonly PointRange[];
+  /**
+   * The real circuit's own low kerbs, side by side with it (Jeddah's), instead of on both sides of
+   * every corner; a stretch may run over the line. See 01_docs/track.md#real-kerbs.
+   */
+  readonly kerbStretches?: Readonly<Record<TrackSide, readonly PointRange[]>>;
   /** Alternative roads; see 01_docs/track.md#branches. */
   readonly branches?: readonly TrackBranch[];
   /**

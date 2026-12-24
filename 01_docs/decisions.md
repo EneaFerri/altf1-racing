@@ -958,3 +958,7 @@
 - **The road out to the walls**, not the walls in to the road: from the driver's seat both close the gap, but the
   photographs show the walls where they were read and the white line at their foot. The kerbs moved inside the
   edge with it (an option of the circuit), as nothing lies behind a wall.
+- **Real kerbs and murals, not a road wider than the real one**: the owner found the fast corners too narrow. The
+  photographs, checked against the FIA's figure for turn 27, give ~12 m from wall to wall there, as the game had. What
+  was wrong was the kerbs on both sides, which hid 1.6 m of asphalt, and the bare run-offs. So those were
+  corrected (opt-in: `kerbStretches`, `murals`), not the width stretched past reality.

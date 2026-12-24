@@ -6,11 +6,12 @@ import {
   buildTrack,
   dot,
   normalize,
-  sub,
-  TRACK_RULES,
+  type PointRange,
   type RunoffBand,
   type RunoffStretch,
+  sub,
   type Track,
+  TRACK_RULES,
   type TrackDefinition,
   type TrackSide,
 } from '../../01_packages/shared/src/index.ts';
@@ -128,6 +129,9 @@ export function generate(
   const controls = Array.from({ length: Math.round(n / step) }, (_, k) => k * step);
   const controlAt = (distance: number): number =>
     Math.round(distance / profile.spacing / step) % controls.length;
+  const { kerbStretches } = circuit;
+  const ranges = (stretches: readonly (readonly [number, number])[]): PointRange[] =>
+    stretches.map(([from, to]) => ({ fromPoint: controlAt(from), toPoint: controlAt(to) }));
   const round1 = (v: number): number => Math.round(v * 10) / 10;
   const toDefinition = (stations: readonly Point[]): TrackDefinition => ({
     name: circuit.name,
@@ -137,6 +141,9 @@ export function generate(
     kerbBand: circuit.kerbBand ?? KERB_BAND,
     sectorPoints: profile.sectorStarts.map(controlAt),
     highKerbs: [],
+    ...(kerbStretches && {
+      kerbStretches: { left: ranges(kerbStretches.left), right: ranges(kerbStretches.right) },
+    }),
     ...(crossing && { crossing: crossingPoint(stations, crossing, profile.spacing) }),
     runoffs: runoffStretches(stations, half, real, controls, spacing, cross),
     ...(circuit.banking && {

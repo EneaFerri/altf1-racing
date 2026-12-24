@@ -83,6 +83,17 @@ public struct KerbBand: Codable, Hashable, Sendable {
     public var outset: Double
 }
 
+/// Both sides' real kerbs, by control points.
+public struct KerbStretches: Codable, Hashable, Sendable {
+    public var left: [PointRange]
+    public var right: [PointRange]
+
+    /// Both sides', each changed by `change`.
+    func map(_ change: ([PointRange]) -> [PointRange]) -> KerbStretches {
+        KerbStretches(left: change(left), right: change(right))
+    }
+}
+
 /// Authored (here: generated) track data, compiled into a `Track` by `buildTrack`.
 public struct TrackDefinition: Codable, Hashable, Sendable {
     public var name: String
@@ -94,6 +105,9 @@ public struct TrackDefinition: Codable, Hashable, Sendable {
     public var kerbs: KerbPlacement?
     /// Ranges of control points whose corners get high kerbs on the inside.
     public var highKerbs: [PointRange]
+    /// The real circuit's own low kerbs, side by side with it (Jeddah's), instead of on both sides of
+    /// every corner; a stretch may run over the line.
+    public var kerbStretches: KerbStretches?
     /// Alternative roads.
     public var branches: [TrackBranch]?
     /// Narrowest allowed asphalt (m); nil: `TrackRules.minWidth`.

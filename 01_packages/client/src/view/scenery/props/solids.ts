@@ -1,4 +1,4 @@
-import type { Track, Vec2 } from '@altf1/shared';
+import type { Track, TrackSide, Vec2 } from '@altf1/shared';
 
 /**
  * A circuit's own props (landmarks, main stands, bridges…) as plain data: a few kinds of solids in
@@ -110,6 +110,16 @@ export interface RunoffPaint {
   readonly atKerbs?: number;
 }
 
+/**
+ * A run-off painted in its own bands along one stretch of a side, `from`–`to` in shares of the lap,
+ * out to the barrier (Jeddah's murals).
+ */
+export interface Mural extends Omit<RunoffPaint, 'atKerbs'> {
+  readonly side: TrackSide;
+  readonly from: number;
+  readonly to: number;
+}
+
 /** Everything a circuit adds to its OSM scenery: its colours, and its props on its `track`. */
 export interface CircuitProps {
   readonly finishes: Readonly<Record<string, Finish>>;
@@ -118,6 +128,7 @@ export interface CircuitProps {
   /** The length of a kerb's block (m); left out: 1.5. */
   readonly kerbBlock?: number;
   readonly paint?: RunoffPaint;
+  readonly murals?: readonly Mural[];
   /** The grass's darker and lighter tones, when not a park's green. */
   readonly grass?: { readonly dark: string; readonly light: string };
   /** The grandstands' spectators, when not the usual ones (Zandvoort's orange). */

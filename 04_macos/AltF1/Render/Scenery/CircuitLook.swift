@@ -244,14 +244,15 @@ struct CircuitLook: Sendable {
                 pitBuilding: PitBuilding(floors: 2, cladding: 0xF0EFEA, band: 0x006847))
         case "jeddah":
             // The Corniche at night: its pale paving, date palms in rows along both sides of the lap,
-            // concrete walls with tall debris fences all round (no guard rails, as the real one),
+            // concrete walls with tall debris fences all round (no guard rails, as the real one), white
+            // and black kerbs and the run-offs' murals (its props),
             // floodlights every 30 m, the towers along the shore lit window by window, the Red Sea, the
             // lagoon and the Yacht Club's marina with its yachts; on the horizon the Jeddah Tower
             // (under construction: cranes, aviation lights) and King Fahd's Fountain
             // (`JeddahScenery.swift`).
             CircuitLook(
                 ground: .paving, trees: [.init(.datePalm, 1)], parkTrees: 0, barrier: .streetWall, hills: false,
-                highland: nil, night: true, landmarks: .jeddah, farPlane: 9000,
+                highland: nil, night: true, landmarks: .jeddah, farPlane: 9000, props: true,
                 air: RaceAir(cover: 0),
                 pitBuilding: PitBuilding(floors: 3, cladding: 0xE9E6DE, band: 0x0B6B3A))
         case "lusail":

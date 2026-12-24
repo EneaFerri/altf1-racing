@@ -121,14 +121,18 @@ private func compileRoute(_ def: TrackDefinition, _ branch: TrackBranch, route: 
     let shift = branch.points.count - removed
     var routeDef = def
     routeDef.points = Array(def.points[0...fromPoint]) + branch.points + Array(def.points[toPoint...])
-    // High kerbs keep their corners: ranges after the branch move with the points, inside it vanish.
-    routeDef.highKerbs = def.highKerbs.compactMap { range in
-        if range.toPoint <= fromPoint { return range }
-        if range.fromPoint >= toPoint {
-            return PointRange(fromPoint: range.fromPoint + shift, toPoint: range.toPoint + shift)
+    // Kerbs keep their corners: ranges after the branch move with the points, inside it vanish.
+    func moved(_ ranges: [PointRange]) -> [PointRange] {
+        ranges.compactMap { range in
+            if range.toPoint <= fromPoint { return range }
+            if range.fromPoint >= toPoint {
+                return PointRange(fromPoint: range.fromPoint + shift, toPoint: range.toPoint + shift)
+            }
+            return nil
         }
-        return nil
     }
+    routeDef.highKerbs = moved(def.highKerbs)
+    routeDef.kerbStretches = def.kerbStretches?.map(moved)
     // Sectors are timed on main-loop progress: the route reuses the main loop's (set below).
     routeDef.sectorPoints = nil
     let loop = try compileLoop(routeDef, route: route)
@@ -180,6 +184,19 @@ private func compilePitLane(
     var laneDef = def
     laneDef.points = around + lane.points
     laneDef.highKerbs = []
+    // So do the real kerbs (as the banked corners below), cut where the lane leaves and rejoins.
+    let last = around.count - 1
+    laneDef.kerbStretches = def.kerbStretches?.map { ranges in
+        ranges.flatMap { range -> [PointRange] in
+            let from = (range.fromPoint - lane.toPoint + n) % n
+            let to = (range.toPoint - lane.toPoint + n) % n
+            return from <= to
+                ? [PointRange(fromPoint: from, toPoint: to)]
+                : [PointRange(fromPoint: from, toPoint: last), PointRange(fromPoint: 0, toPoint: to)]
+        }
+        .filter { $0.fromPoint < last }
+        .map { PointRange(fromPoint: $0.fromPoint, toPoint: min($0.toPoint, last)) }
+    }
     laneDef.sectorPoints = nil
     laneDef.runoffWidth = 0
     laneDef.runoffs = nil
@@ -386,10 +403,17 @@ private func compileLoop(_ def: TrackDefinition, route: Int) throws -> Loop {
     var runoffRight = [RunoffKind](repeating: .grass, count: n)
     func toSamples(_ metres: Double) -> Int { Int(jsRound(metres / TrackRules.sampleSpacing)) }
 
-    // Low kerbs: both sides of every real corner, extended a little before and after.
+    // Low kerbs: both sides of every real corner, extended a little before and after, or the circuit's
+    // real ones.
+    for range in def.kerbStretches?.left ?? [] {
+        for (i, _) in stretch(samples, controlIndices, length, range.fromPoint, range.toPoint, ramp: 1) { kerbLeft[i] = .low }
+    }
+    for range in def.kerbStretches?.right ?? [] {
+        for (i, _) in stretch(samples, controlIndices, length, range.fromPoint, range.toPoint, ramp: 1) { kerbRight[i] = .low }
+    }
     let kerbsEverywhere = def.kerbs == .everywhere
     let kerbReach = toSamples(TrackRules.kerbExtension)
-    for i in 0..<n {
+    for i in 0..<n where def.kerbStretches == nil {
         if !kerbsEverywhere && abs(samples[i].curvature) < TrackRules.kerbMinCurvature { continue }
         for k in -kerbReach...kerbReach {
             let j = wrapIndex(i + k, n)

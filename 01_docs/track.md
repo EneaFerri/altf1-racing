@@ -38,7 +38,7 @@ TrackDefinition (hand-written)  ──buildTrack()──►  Track (compiled, im
 
 | Rule         | Value                         | Effect                                                                                                 |
 | ------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Low kerbs    | curvature > 1/110 m           | Both sides of every real corner (apex + exit), extended 8 m before/after                               |
+| Low kerbs    | curvature > 1/110 m           | Both sides of every real corner (apex + exit), extended 8 m before/after; not with `kerbStretches`     |
 | Gravel traps | curvature > 1/45 m            | Outside of tight corners, from 6 m before to 36 m after; not with the real run-offs (`runoffs`)        |
 | High kerbs   | declared in `highKerbs`       | Inside of each curving sample in the range (replaces the low kerb there)                               |
 | Kerb band    | edge − 0.6 m → edge + 1.0 m   | Lateral band where a kerb counts; a track may set its own (`kerbBand`, real circuits: wider)           |
@@ -49,6 +49,14 @@ TrackDefinition (hand-written)  ──buildTrack()──►  Track (compiled, im
 So a new track only needs a shape; kerbs and gravel follow the corners automatically.
 A track can instead ask for low kerbs along **both edges everywhere** (`kerbs: 'everywhere'`; no
 circuit of the game uses it since Kruncar was removed); high kerbs and gravel stay as above.
+
+<a id="real-kerbs"></a>
+
+**Real kerbs** (`kerbStretches`, optional; Jeddah only): the kerbs of each side as ranges of control points,
+instead of the curvature rule, since a street circuit's are short and mostly on one side. A range may cross the
+line (`fromPoint` > `toPoint`). Branches and the drivable pit lane, whose own loops number the points anew, get
+them moved to theirs, cut where the lane leaves and rejoins. With them the circuit gives its kerbs' real width as
+`kerbBand` (Jeddah: 1.1 m in, 0.2 m out). Tests: `buildTrack.test.ts`; Swift parity: `tracks.json`.
 
 **Fixed rule for every track (owner's decision):** each track must show its **sector detection
 points**. At the start of every timing sector there is a gantry visible from far away (posts behind
@@ -130,7 +138,7 @@ automatic gravel traps.
   (search radii). `runoffAt(road, side, index)` gives the run-off anywhere, `runoffKindAt` the surface so far
   past the edge (`surfaceAt` uses it), `runoffBandSpan` where a band lies, cut at the wall (both apps draw
   with it), `widestRunoffAt` the wider side.
-- A car online must have the same ones: protocol v25.
+- A car online must have the same ones: protocol v26.
 - The data: [circuits.md](circuits.md#real-run-offs) and [circuits2026.md](circuits2026.md#real-run-offs).
 - Tests: `buildTrack.test.ts`; Swift parity: `tracks.json` (`bands`).
 
@@ -200,7 +208,7 @@ allowed over the start line: [pitlane.md](pitlane.md#drivable-4f).
 
 Generated from open data (OpenF1 + OpenStreetMap) by `01_tools/openf1/`, never edited by hand: real
 shape, real widths, real sector positions, scaled so the Hard bot laps in the real pole time. Only
-normal kerbs (no high kerbs), with a wider band (`kerbBand`). All in [circuits.md](circuits.md). They pass the same layout tests as every track.
+normal kerbs (no high kerbs), with a wider band (`kerbBand`; Jeddah's are the [real ones](#real-kerbs)). All in [circuits.md](circuits.md). They pass the same layout tests as every track.
 
 ## Making a new track
 

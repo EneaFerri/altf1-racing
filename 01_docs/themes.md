@@ -369,7 +369,7 @@ section, from turn 8 up the climb, with battlements and round towers. Not drawn:
 ## Jeddah theme (`themes/jeddah.ts`, step 2.4g)
 
 A night race (the night look above) on the Corniche: a deep navy sky with stars, floodlights every
-30 m, the Corniche's pale paving darkened by the night, red/white kerbs; **concrete walls with
+30 m, the Corniche's pale paving darkened by the night, white and black kerbs (2 m blocks); **concrete walls with
 catch fences all round the lap** (`barrier: 'concrete'`: the real circuit
 has no guard rails). From OSM (`jeddahLayout.ts`, generated): its four grandstands (the main one,
 270 m, along the start straight), the real pit lane (on the left) and its garages along the
@@ -385,6 +385,15 @@ camera's far plane: `onHorizon` pulls each in to a circle inside it (`viewDistan
 Jeddah, the stars' dome), scaled with it, so that it stands in its real direction and looks as tall
 as the real one from the track (~2°). Their lights (the tower's red aviation and white work lights,
 the lit jet) are points a few pixels wide whatever their distance, as the stars.
+
+**The run-offs' murals** (2.4q, owner: "it must be the same"; `props/jeddah.ts`, web and Mac): 25 stretches, each
+painted out to the wall in the colours measured on the aerial photographs: turn 1's waves, turn 2's lilac and
+pink, turn 4's purple, turn 6's sand, the purple with white shapes of turn 7, pink at 8–9, purple, yellow and
+black at 10, the blue and pink waves of turn 13, the Corniche's turquoise, pink and yellow at 15, turn 22's
+blue, turn 27's teal. Plain stripes and diamonds after the real drawings, not copies of them: no lettering, camel
+or sponsor. The pale colours are a little darker than measured, or the floodlights burn them out to white.
+`CircuitProps.murals` (`Mural`: side, `from`–`to` in shares of the lap, bands, repeat) becomes
+`TrackTheme.murals`, drawn by `TrackView` only where the run-off is asphalt: a new option, no other circuit has any.
 
 ## Spa-Francorchamps theme (`themes/spa.ts`, step 2.4i)
 

@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { Track, Vec2 } from '@altf1/shared';
+import type { Track, TrackSide, Vec2 } from '@altf1/shared';
 import type { Surface } from '../textures/surface';
 
 /** How a stretch of wall is drawn (the physics wall is the same everywhere). */
@@ -48,6 +48,19 @@ export interface TrackTheme {
     /** Only within this many metres along the lap of a kerb (Spa's corners); left out: all round. */
     readonly atKerbs?: number;
   };
+  /**
+   * Stretches of asphalt run-off each with its own paint out to the barrier (Jeddah's murals): from
+   * `from` to `to` (shares of the lap) on `side`, its surface once across `across` m from the road's
+   * edge, repeating every `painted` m along.
+   */
+  readonly murals?: readonly {
+    readonly side: TrackSide;
+    readonly from: number;
+    readonly to: number;
+    readonly surface: () => Surface;
+    readonly painted: number;
+    readonly across: number;
+  }[];
   /** The asphalt's tint, when not the usual grey (Monza's, laid in 2024: darker). */
   readonly asphalt?: string;
   /** Low-kerb colours (blocks in turn) and the length of one colour block (m). */

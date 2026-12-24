@@ -22,7 +22,8 @@ struct LifelikeMaterials {
         let tones = props?.grass.map { (PropsTextures.rgb($0.dark), PropsTextures.rgb($0.light)) }
             ?? look.grass.map { (SceneryTextures.rgb($0.dark), SceneryTextures.rgb($0.light)) }
             ?? (SIMD3(0.23, 0.33, 0.12), SIMD3(0.42, 0.52, 0.2))
-        let kerbs = (props?.kerbs.map { PropsTextures.rgb($0) } ?? look.kerbs.flatMap(\.colors)).filter { $0.min() < 0.7 }
+        // The kerbs' colours, but white and black.
+        let kerbs = (props?.kerbs.map { PropsTextures.rgb($0) } ?? look.kerbs.flatMap(\.colors)).filter { $0.min() < 0.7 && $0.max() > 0.12 }
         let colors = (kerbs.first ?? SIMD3(0.7, 0.06, 0.08), kerbs.last ?? SIMD3(0.1, 0.2, 0.5))
         let boards = await Task.detached { LifelikeSigns.barrierBoards(track.name, colors) }.value
         return LifelikeMaterials(

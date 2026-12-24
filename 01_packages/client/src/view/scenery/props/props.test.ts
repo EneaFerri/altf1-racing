@@ -3,6 +3,7 @@ import {
   AUSTIN,
   buildTrack,
   HUNGARORING,
+  JEDDAH,
   locateOnTrack,
   MADRID,
   MELBOURNE,
@@ -21,6 +22,7 @@ import {
 import { clearance } from '../placement';
 import { AUSTIN_PROPS } from './austin';
 import { HUNGARORING_PROPS } from './hungaroring';
+import { JEDDAH_PROPS } from './jeddah';
 import { MADRID_PROPS } from './madrid';
 import { MELBOURNE_PROPS } from './melbourne';
 import { MONTREAL_PROPS } from './montreal';
@@ -36,6 +38,7 @@ import { ZANDVOORT_PROPS } from './zandvoort';
 
 const CIRCUITS: readonly (readonly [TrackDefinition, CircuitProps])[] = [
   [MONZA, MONZA_PROPS],
+  [JEDDAH, JEDDAH_PROPS],
   [MELBOURNE, MELBOURNE_PROPS],
   [SHANGHAI, SHANGHAI_PROPS],
   [SUZUKA, SUZUKA_PROPS],

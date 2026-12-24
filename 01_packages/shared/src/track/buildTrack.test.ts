@@ -86,6 +86,18 @@ describe.each(
     expect(track.sides.left.kerb[straight]).toBe(expected);
     expect(track.sides.right.kerb[straight]).toBe(expected);
 
+    if (definition.kerbStretches) {
+      // The real kerbs only: about as long as they are, not on both sides of every corner.
+      for (const side of ['left', 'right'] as const) {
+        const real = definition.kerbStretches[side].reduce((sum, r) => {
+          const count = definition.points.length;
+          return sum + ((r.toPoint - r.fromPoint + count) % count) / count;
+        }, 0);
+        const built = track.sides[side].kerb.filter((k) => k !== 'none').length / n;
+        expect(Math.abs(built - real)).toBeLessThan(0.02);
+      }
+      return;
+    }
     const tightest = track.samples.reduce(
       (best, s, i) => (Math.abs(s.curvature) > Math.abs(track.samples[best]!.curvature) ? i : best),
       0,
@@ -103,7 +115,8 @@ describe.each(
   // Real circuits (they declare their own minimum width): only normal kerbs, wider (owner's rule).
   it.runIf(definition.minWidth !== undefined)('has only normal, wide kerbs (real circuit)', () => {
     expect(highKerbs(track)).toHaveLength(0);
-    // Their whole width: Jeddah's lie inside the edge, where its walls stand.
+    // Jeddah's are the real ones, as wide as they are.
+    if (definition.kerbStretches) return;
     expect(track.kerbInset + track.kerbOutset).toBeGreaterThan(
       TRACK_RULES.kerbInset + TRACK_RULES.kerbOutset,
     );

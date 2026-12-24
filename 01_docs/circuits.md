@@ -30,7 +30,7 @@ Flying laps on a dry track (s), no wall touched and no reset at any level:
 | Las Vegas   | 92.31  | 92.35  | 93.90  | 112.92 | 25.87 29.93 36.55 | 25.74 30.92 35.66 |
 | São Paulo   | 69.51  | 69.53  | 70.67  | 84.33  | 18.92 34.33 16.28 | 18.04 35.53 15.94 |
 | Baku        | 101.36 | 101.18 | 102.93 | 123.67 | 36.03 38.33 26.82 | 35.70 40.81 24.85 |
-| Jeddah      | 87.29  | 87.30  | 88.85  | 104.97 | 32.27 27.27 27.77 | 31.51 27.76 28.03 |
+| Jeddah      | 87.29  | 87.30  | 88.80  | 103.98 | 32.40 27.07 27.83 | 31.51 27.76 28.03 |
 | Lusail      | 79.39  | 79.35  | 80.65  | 99.80  | 29.30 25.85 24.20 | 29.21 26.92 23.26 |
 | Spa         | 100.56 | 100.38 | 102.12 | 122.72 | 29.78 44.22 26.38 | 30.00 42.58 27.98 |
 | Silverstone | 84.89  | 84.83  | 86.28  | 105.50 | 27.35 35.00 22.48 | 27.49 33.97 23.43 |
@@ -46,7 +46,7 @@ throttle held down; [how it works](circuits2026.md#as-hard-as-the-real-ones)):
 - The other ten: Pouhon and Eau Rouge–Raidillon at Spa, Copse at Silverstone, two fast bends at Lusail
   (1859 and 4203 m), where the pole barely lifts, so they were left fast; the second parts of two
   chicanes the car reaches slowly (Silverstone 5566 m, Mexico City 1275 m); Miami 3259 m (12 of 36);
-  Jeddah's turns 8 and 13, kept at the road's real shape ([below](#jeddah-as-the-real-one)) (22 and 14).
+  Jeddah's turns 8 and 13, kept at the road's real shape ([below](#jeddah-as-the-real-one)) (17 and 16).
 - **Fast corners are slower than the real ones** (Copse 239 km/h against 304, Pouhon 241 against 294):
   our car grips more than its speed needs, so at the real radius it would take them flat.
 
@@ -66,7 +66,7 @@ barrier and how wide each band is, in real metres. How the model uses it:
 | Las Vegas   | 95%             | 100%           | 0%            | 0%           | 26 m   |
 | São Paulo   | 34%             | 48%            | 0%            | 52%          | 34 m   |
 | Baku        | 96%             | 100%           | 0%            | 0%           | 30 m   |
-| Jeddah      | 84%             | 100%           | 0%            | 0%           | 36 m   |
+| Jeddah      | 83%             | 100%           | 0%            | 0%           | 36 m   |
 | Lusail      | 7%              | 100%           | 0%            | 0%           | 36 m   |
 | Spa         | 14%             | 20%            | 22%           | 58%          | 34 m   |
 | Silverstone | 4%              | 27%            | 14%           | 58%          | 34 m   |
@@ -137,7 +137,8 @@ and speed from OpenF1**.
    - **kerbs** (owner's rule): only normal kerbs (grip 0.85, a little slower), never the yellow
      high kerbs that kick the car; and wider than on imaginary tracks: `KERB_BAND` (edge − 0.9 m →
      edge + 1.5 m, 2.4 m instead of 1.6 m), written as the layout's `kerbBand`; a circuit may have its
-     own (Jeddah's lie inside the edge, where its walls stand);
+     own (Jeddah's: its real kerbs, as wide and where they are,
+     [track.md](track.md#real-kerbs));
    - control points every ~8–10 m (even spacing keeps the spline round), `sectorPoints` at the real
      sector starts.
 4. `calibrate`: drives the Hard bot headless with the game's own simulation and corrects `scale` by
@@ -165,7 +166,7 @@ they are the real metres.
 | Las Vegas   | 6154 m      | 0.9257 | 5.72 km     | 10–15     |
 | São Paulo   | 4288 m      | 0.9360 | 4.06 km     | 10.6–14.7 |
 | Baku        | 5946 m      | 0.9801 | 5.84 km     | 7.6–15    |
-| Jeddah      | 6156 m      | 0.9260 | 5.70 km     | 10.6–18.3 |
+| Jeddah      | 6164 m      | 0.9340 | 5.76 km     | 10.8–18.7 |
 | Lusail      | 5408 m      | 0.8591 | 4.71 km     | 12–15     |
 | Spa         | 6959 m      | 0.8869 | 6.21 km     | 10–15     |
 | Silverstone | 5857 m      | 0.8690 | 5.16 km     | 12–16.5   |
@@ -213,7 +214,7 @@ lines on the aerial photographs, which moved some: what the photographs say wins
   (the boulevard, start straight and the run to the line) and Azadliq Avenue, 12–13 m at turns 1–3
   and 16, 10–11 m through turns 4–7 and at the top of the old town, 8 m up the old town's climb
   (turns 9–10).
-- **Jeddah**: measured since 2026-12-24 from wall to wall on aerial photographs, 74 marks round
+- **Jeddah**: measured since 2026-12-24 from edge to edge on aerial photographs, 123 marks round
   the lap ([below](#jeddah-as-the-real-one)). Until then nothing published, no asphalt areas in OSM and no
   public roads' lanes to count (a purpose-built street circuit), so estimated within 12–15 m: 12 m, the FIA's minimum for a new
   Grade 1 circuit (Appendix O), through the turn 1–2 chicane, the esses (turns 4–12), along the
@@ -533,26 +534,36 @@ reality"). All the above is how it was; today:
   straights are smoothed (the barriers step round a footbridge's pillars), the corners are as read.
 - **The walls are the edge of the track** (owner, 2026-12-24: "widen the track a little as in reality, so that
   the walls mark it out"): the photographs show them 0–0.5 m past the white line, or right behind the kerb
-  where there is one. So the road reaches them (`WALL`, 0.3 m, in `runoffs.ts`: 80% of both sides), 12.2 m
-  wide on average instead of 11.3 m, and the kerbs lie inside its edge (`kerbBand`: 1.4 m in, 0.3 m out; the
-  other circuits' straddle it). Where a run-off opens the road ends about where the kerb does.
-- **Widths** at 74 places: from 10.6 m to 18.3 m (turn 27's way in), 14.1 m on the grid, 16 m at turns 1–2.
+  where there is one. So the road reaches them (`WALL`, 0.3 m, in `runoffs.ts`: 79% of both sides). Where a
+  run-off opens the road ends about where the kerb does.
+- **As wide as it looks** (owner, 2026-12-24: "Jeddah isn't that narrow, in the fast corners it is much
+  wider"): two things made it look narrow. The game's rule put kerbs on both sides of every corner, 1.4 m
+  into the road each, so where there were kerbs only 9.9 m of asphalt showed, against 11.5 m in reality; and the
+  traced line had been smoothed too much, moving the edges by 0.35 m on average (0.9 m at worst). Now the kerbs
+  are **the real ones** (`kerbStretches`, 34 of them read off the photographs, mostly on one side, 1.1 m wide), and
+  the edges fall within 0.1 m of those read. The asphalt seen: 11.4 m on the photographs, 11.5 m in the game.
+- **Widths** at 123 places: 12.5 m on average, from 10.8 m to 18.7 m (turn 27's way in), 14.2 m on the grid. **From
+  wall to wall the fast corners (turns 4–12) are ~12 m in reality too**: what makes them look wide is the
+  painted asphalt beside them. The scale of the photographs (25 January 2026, 0.31 m a pixel, after the changes of
+  2022 and 2023) checked against a published figure: turn 27's way out reads 11.9 m, the FIA widened it to 12 m.
+- **The painted run-offs**: 25 murals in their own colours, out to the wall
+  ([themes.md](themes.md#jeddah-theme-themesjeddahts-step-24g)).
 - **Turn 27 is one round curve**, wide on the way in, 11.5 m on the way out.
 - **Walls and run-offs read again** at closer steps (every 5–10 m in the corners): the escape roads at turns 1,
   4, 6, 10, 13, 15, 16, 22 and 27, the island inside turn 2, the painted bays along the Corniche and before turn
   20, the side road before turn 27. **Not as the real ones**: the wall inside turns 1 and 2 stands up to 11 m
   nearer than there, since a wall that follows the road can't go so deep into so tight a bend.
-- **Scale 0.8664 → 0.926**: the Hard bot laps in the pole's own time (87.30 s against 87.29), every level clean.
+- **Scale 0.8664 → 0.934**: the Hard bot laps in the pole's own time (87.30 s against 87.29), every level clean.
 
 | Corner    | Hard bot (km/h) | Real pole | Flat out, of 36 ways |
 | --------- | --------------- | --------- | -------------------- |
-| Turns 1–2 | 88              | 89        | 0                    |
-| Turn 4    | 142             | 184       | 2                    |
-| Turn 8    | 221             | 241       | 22                   |
-| Turn 13   | 198             | 158       | 14                   |
-| Turn 15   | 203             | 198       | 6                    |
-| Turn 22   | 190             | 196       | 2                    |
-| Turn 27   | 142             | 107       | 0                    |
+| Turns 1–2 | 87              | 89        | 0                    |
+| Turn 4    | 140             | 184       | 2                    |
+| Turn 8    | 224             | 241       | 17                   |
+| Turn 13   | 200             | 159       | 16                   |
+| Turn 15   | 230             | 198       | 6                    |
+| Turn 22   | 191             | 195       | 2                    |
+| Turn 27   | 146             | 107       | 0                    |
 
 The price of the real shape: our car grips more than a real one, so at the real radius the fast corners (8 and
 13 above all) can be taken flat on a good line. A whole lap can't: the car leaves the road every time. Making

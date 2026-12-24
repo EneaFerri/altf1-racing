@@ -123,6 +123,17 @@ enum TrackMesh {
         let `repeat`: Float
     }
 
+    /// A stretch of run-off with its own paint, out to the barrier (Jeddah's murals): `from`–`to` in
+    /// shares of the lap.
+    struct Mural {
+        let side: TrackSide
+        let from: Double
+        let to: Double
+        let material: any RealityKit.Material
+        let across: Float
+        let `repeat`: Float
+    }
+
     /// The kerbs along a stretch (main-loop progress, m): `blocks` colour blocks of `block` m each per
     /// repeat of `material`.
     struct KerbPaint {
@@ -146,6 +157,7 @@ enum TrackMesh {
         var gravel = MeshBuilder()
         var runoff = MeshBuilder()
         var paintedRunoff = MeshBuilder()
+        var murals = scenery.murals.map { _ in MeshBuilder() }
 
         ribbon(track, &asphalt, y: yAsphalt, tile: asphaltTile, across: asphaltTile) { s in (-s.halfWidth, s.halfWidth) }
         for side in [TrackSide.left, .right] {
@@ -155,7 +167,7 @@ enum TrackMesh {
             }
             for (i, kerb) in scenery.kerbs.enumerated() { raisedKerb(track, side, &kerbs[i], kerb) }
             if let bands = track.sides[side].bands {
-                realRunoff(track, side, bands, paint, &asphalt, &gravel, &runoff, &paintedRunoff)
+                realRunoff(track, side, bands, paint, scenery.murals, &asphalt, &gravel, &runoff, &paintedRunoff, &murals)
             }
         }
         var ground: [Entity?] = [
@@ -164,6 +176,7 @@ enum TrackMesh {
             try shoulders(track).entity(m.verge, name: "verge"),
         ]
         if let paint { ground.append(try paintedRunoff.entity(paint.material, name: "paintedRunoff")) }
+        for (builder, mural) in zip(murals, scenery.murals) { ground.append(try builder.entity(mural.material, name: "mural")) }
         for (builder, kerb) in zip(kerbs, scenery.kerbs) { ground.append(try builder.entity(kerb.material, name: "kerbs")) }
         for (route, road) in track.routes.enumerated() {
             ground += try routeRoad(track, road, route, m)
@@ -214,14 +227,21 @@ enum TrackMesh {
     private static let bankedColumns = 10
 
     /// The real run-off on `side` (`TrackSideInfo.bands`): grass, gravel and asphalt just where the
-    /// physics has them, and the circuit's paint by the kerbs only where the run-off is paved.
+    /// physics has them, and the circuit's paint by the kerbs and murals only where the run-off is paved.
     private static func realRunoff(
-        _ track: Track, _ side: TrackSide, _ bands: [[RunoffBand]], _ paint: RunoffPaint?, _ asphalt: inout MeshBuilder,
-        _ gravel: inout MeshBuilder, _ grass: inout MeshBuilder, _ painted: inout MeshBuilder
+        _ track: Track, _ side: TrackSide, _ bands: [[RunoffBand]], _ paint: RunoffPaint?, _ murals: [Mural],
+        _ asphalt: inout MeshBuilder, _ gravel: inout MeshBuilder, _ grass: inout MeshBuilder, _ painted: inout MeshBuilder,
+        _ drawn: inout [MeshBuilder]
     ) {
         let k: Double = side == .right ? 1 : -1
         let byKerb = paintedByKerbs(track, side, paint?.atKerbs)
-        func isPainted(_ i: Int) -> Bool { paint != nil && byKerb(i) && bands[i][0].kind == .asphalt }
+        /// The mural beside each segment.
+        let muralAt = bands.indices.map { i -> Int? in
+            let share = track.samples[i].distance / track.length
+            guard bands[i][0].kind == .asphalt else { return nil }
+            return murals.firstIndex { $0.side == side && share >= $0.from && share < $0.to }
+        }
+        func isPainted(_ i: Int) -> Bool { paint != nil && muralAt[i] == nil && byKerb(i) && bands[i][0].kind == .asphalt }
         func paintReach(_ to: Double) -> Double { paint.map { $0.toBarrier ? to : min($0.across, to) } ?? 0 }
         for band in 0..<(bands.map(\.count).max() ?? 0) {
             func strip(_ kind: RunoffKind, _ builder: inout MeshBuilder, y: Float, tile: Float) {
@@ -231,13 +251,18 @@ enum TrackMesh {
                 ) { s, i, segment in
                     let (from, to) = runoffBandSpan(track, side, segment, band: band, at: i)
                     let beyond = band == bands[segment].count - 1 ? underWall : 0
-                    let start = band == 0 && isPainted(segment) ? paintReach(to) : from
+                    let start = band > 0 ? from : muralAt[segment] != nil ? to : isPainted(segment) ? paintReach(to) : from
                     return (k * (s.halfWidth + start), k * (s.halfWidth + to + beyond))
                 }
             }
             strip(.asphalt, &asphalt, y: yGravel, tile: asphaltTile)
             strip(.gravel, &gravel, y: yGravel, tile: gravelTile)
             strip(.grass, &grass, y: yRunoff, tile: grassTile)
+        }
+        for (m, mural) in murals.enumerated() where mural.side == side {
+            ribbonAt(track, &drawn[m], y: yGravel, tile: mural.repeat, across: mural.across, fromEdge: true, include: { muralAt[$0] == m }) { s, i, segment in
+                (k * s.halfWidth, k * (s.halfWidth + runoffBandSpan(track, side, segment, band: 0, at: i).to))
+            }
         }
         guard let paint else { return }
         ribbonAt(track, &painted, y: yGravel, tile: paint.repeat, across: Float(paint.across), fromEdge: true, include: isPainted) { s, i, segment in

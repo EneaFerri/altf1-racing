@@ -10,6 +10,7 @@ import type {
   Crossing,
   CrossingLevel,
   KerbKind,
+  PointRange,
   RunoffKind,
   Track,
   RunoffBand,
@@ -157,6 +158,13 @@ interface Loop {
   readonly controlIndices: readonly number[];
 }
 
+/** `ranges` of both sides, each changed by `change`. */
+const bothSides = (
+  ranges: TrackDefinition['kerbStretches'],
+  change: (of: readonly PointRange[]) => PointRange[],
+): TrackDefinition['kerbStretches'] =>
+  ranges && { left: change(ranges.left), right: change(ranges.right) };
+
 /** The main loop with `branch` driven instead of the stretch it skips, plus where the branch runs. */
 function compileRoute(def: TrackDefinition, branch: TrackBranch, route: number, main: Loop): Track {
   const { fromPoint, toPoint } = branch;
@@ -167,16 +175,22 @@ function compileRoute(def: TrackDefinition, branch: TrackBranch, route: number, 
     ...branch.points,
     ...def.points.slice(toPoint),
   ];
-  // High kerbs keep their corners: ranges after the branch move with the points, inside it vanish.
-  const highKerbs = def.highKerbs.flatMap((range) => {
-    if (range.toPoint <= fromPoint) return [range];
-    if (range.fromPoint >= toPoint) {
-      return [{ fromPoint: range.fromPoint + shift, toPoint: range.toPoint + shift }];
-    }
-    return [];
-  });
+  // Kerbs keep their corners: ranges after the branch move with the points, inside it vanish.
+  const moved = (ranges: readonly PointRange[]): PointRange[] =>
+    ranges.flatMap((range) => {
+      if (range.toPoint <= fromPoint) return [range];
+      if (range.fromPoint >= toPoint) {
+        return [{ fromPoint: range.fromPoint + shift, toPoint: range.toPoint + shift }];
+      }
+      return [];
+    });
+  const highKerbs = moved(def.highKerbs);
+  const kerbStretches = bothSides(def.kerbStretches, moved);
   // Sectors are timed on main-loop progress: the route reuses the main loop's (set below).
-  const loop = compileLoop({ ...def, points, highKerbs, sectorPoints: undefined }, route);
+  const loop = compileLoop(
+    { ...def, points, highKerbs, kerbStretches, sectorPoints: undefined },
+    route,
+  );
   const sampleAt = (control: number, of: Loop): TrackSample =>
     of.track.samples[of.controlIndices[control]!]!;
   const span = {
@@ -236,12 +250,30 @@ function compilePitLane(
   if (banking?.some((c) => c.fromPoint > c.toPoint || c.toPoint >= around.length)) {
     throw new Error(`${def.name}: the pit lane leaves or rejoins in a banked corner`);
   }
+  // So do the real kerbs, cut where the lane leaves and rejoins.
+  const last = around.length - 1;
+  const kerbStretches = bothSides(def.kerbStretches, (ranges) =>
+    ranges
+      .flatMap((range): PointRange[] => {
+        const from = (range.fromPoint - lane.toPoint + n) % n;
+        const to = (range.toPoint - lane.toPoint + n) % n;
+        return from <= to
+          ? [{ fromPoint: from, toPoint: to }]
+          : [
+              { fromPoint: from, toPoint: last },
+              { fromPoint: 0, toPoint: to },
+            ];
+      })
+      .filter((range) => range.fromPoint < last)
+      .map((range) => ({ ...range, toPoint: Math.min(range.toPoint, last) })),
+  );
   const loop = compileLoop(
     {
       ...def,
       points,
       banking,
       highKerbs: [],
+      kerbStretches,
       sectorPoints: undefined,
       runoffWidth: 0,
       runoffs: undefined,
@@ -456,9 +488,15 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
   const toSamples = (metres: number): number => Math.round(metres / rules.sampleSpacing);
 
   // Low kerbs: both sides of every real corner, extended a little before and after
-  // (or of every sample, on tracks with kerbs everywhere).
+  // (or of every sample, on tracks with kerbs everywhere), or the circuit's real ones.
   const kerbsEverywhere = def.kerbs === 'everywhere';
+  for (const side of ['left', 'right'] as const) {
+    for (const range of def.kerbStretches?.[side] ?? []) {
+      for (const { i } of stretch(samples, controlIndices, length, range, 1)) kerb[side][i] = 'low';
+    }
+  }
   samples.forEach((sample, i) => {
+    if (def.kerbStretches) return;
     if (!kerbsEverywhere && Math.abs(sample.curvature) < rules.kerbMinCurvature) return;
     for (let k = -toSamples(rules.kerbExtension); k <= toSamples(rules.kerbExtension); k++) {
       const j = (((i + k) % n) + n) % n;
@@ -708,7 +746,7 @@ function stretch(
   samples: readonly TrackSample[],
   controlIndices: readonly number[],
   length: number,
-  { fromPoint, toPoint }: { readonly fromPoint: number; readonly toPoint: number },
+  { fromPoint, toPoint }: PointRange,
   ramp: number,
 ): { readonly i: number; readonly f: number }[] {
   const n = samples.length;

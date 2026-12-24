@@ -158,8 +158,8 @@ export function drawScreen(size: number): SurfaceImage {
   return { size, albedo };
 }
 
-export const bandsSurface = (key: string, runoff: RunoffPaint): Surface =>
-  surface(`bands:${key}`, 1024, (size) => drawBands(runoff, size));
+export const bandsSurface = (key: string, runoff: RunoffPaint, full = 1024): Surface =>
+  surface(`bands:${key}`, full, (size) => drawBands(runoff, size));
 
 export const crowdSurface = (seat: string, shirts: readonly string[]): Surface =>
   surface(`crowd:${seat}${shirts.join('')}`, 512, (size) => drawCrowd(seat, shirts, size));

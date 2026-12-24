@@ -73,17 +73,24 @@ extension SceneryTests {
         }
     }
 
-    /// The circuits with props of their own (Monza and the 2026 season's twelve): every solid's finish
-    /// is there, and nothing but the other older ones goes without.
+    /// The circuits with props of their own (Monza, Jeddah and the 2026 season's twelve): every solid's
+    /// finish is there, and nothing but the other older ones goes without. Jeddah's are only paint.
     @Test func propsDecodeWithTheirFinishes() throws {
         let entries = try CircuitCatalog.entries()
-        let plain = entries.prefix(13).filter { $0.id != "monza" }
-        #expect(try plain.count == 12 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
+        let plain = entries.prefix(13).filter { !["monza", "jeddah"].contains($0.id) }
+        #expect(try plain.count == 11 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
         // Its kerbs' short blocks of green, white and red.
         #expect(try CircuitCatalog.props("monza")?.kerbBlock == 1.9)
+        // Jeddah's run-offs: each mural along its own stretch, its bands from the road outwards.
+        let murals = try #require(try CircuitCatalog.props("jeddah")?.murals)
+        #expect(murals.count == 25)
+        for mural in murals {
+            #expect(0 <= mural.from && mural.from < mural.to && mural.to <= 1)
+            #expect(!mural.bands.isEmpty && zip(mural.bands, mural.bands.dropFirst()).allSatisfy { $0.to < $1.to })
+        }
         for entry in entries where !plain.contains(where: { $0.id == entry.id }) {
             let props = try #require(try CircuitCatalog.props(entry.id))
-            #expect(!props.props.isEmpty)
+            #expect(props.props.isEmpty == (entry.id == "jeddah"))
             #expect(props.kerbs.count >= 2)
             for solid in props.props.flatMap(\.solids) {
                 let used: [String] =

@@ -418,7 +418,9 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   Fahd's Fountain (a glowing jet, its translucent crown, veil and spray) to the south, both pulled
   in to the horizon and scaled with it. The town (OSM's towers along the shore, lit window by
   window, among them the 432 m Diamond Tower and the Sail Tower), the Red Sea, the lagoon and the
-  Yacht Club's marina with its yachts are the town circuit's layers.
+  Yacht Club's marina with its yachts are the town circuit's layers. **Kerbs and murals** (2.4q): the web's
+  `props/jeddah.ts` (`CircuitLook.props`), white and black kerbs and the painted run-offs
+  (`CircuitProps.Mural`, `TrackMesh.Mural`), each a mesh with its own small image.
 - **Lusail** (X.5g, 2026-11-29; owner: "very realistic, no guard rails: in Qatar there are no walls,
   the track is open"): no `JeddahScenery`-like file needed; `CircuitLook` "lusail": a night race,
   the desert's sand as the ground (`GroundKind.sand`), the wide run-offs (the real ones, up to 36 m) painted as the real one's (after the
@@ -501,7 +503,7 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v25): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v26): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up

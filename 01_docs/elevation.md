@@ -297,7 +297,7 @@ their heights with the same pipeline: the pole lap's z laid on the land, EU-DEM 
 | Las Vegas         | SRTM   | 16.1 m  | –           | +1.6% at 2340 m  | -3.1% at 5610 m  |
 | São Paulo         | SRTM   | 43.0 m  | 43 m        | +10.8% at 3249 m | -13.2% at 364 m  |
 | Baku              | SRTM   | 26.7 m  | 26.8 m      | +10.3% at 2676 m | -9.7% at 3698 m  |
-| Jeddah            | SRTM   | 2.3 m   | –           | +1.9% at 1330 m  | -1.7% at 1180 m  |
+| Jeddah            | SRTM   | 2.3 m   | –           | +1.9% at 1335 m  | -1.7% at 1185 m  |
 | Lusail            | SRTM   | 4.2 m   | ~5 m        | +1.1% at 1646 m  | -1.4% at 4547 m  |
 | Spa-Francorchamps | EU-DEM | 102.3 m | 102.2 m     | +16.3% at 1008 m | -9.7% at 2986 m  |
 | Silverstone       | EU-DEM | 11.3 m  | –           | +2.3% at 4296 m  | -4.1% at 4582 m  |
@@ -331,4 +331,4 @@ Sakhir, Hungaroring, Zandvoort, Madrid).
   Jeddah's are still level across.
 - Suzuka's bridge is set by hand (`crossing.rise`, 6.2 m): [track.md](track.md#crossings).
 - The **pit lanes** lie level with the road beside them: [pitlane.md](pitlane.md#level-with-the-road-2-4m).
-- Online: protocol v20, the same circuits with other heights (v21: Zandvoort's banking, the new Monza; v22: the twelve new circuits' corners and run-offs; v23: the first thirteen's; v24 and v25: Jeddah's real shape, then its road out to the walls).
+- Online: protocol v20, the same circuits with other heights (v21: Zandvoort's banking, the new Monza; v22: the twelve new circuits' corners and run-offs; v23: the first thirteen's; v24–v26: Jeddah's real shape, its road out to the walls, its real kerbs).

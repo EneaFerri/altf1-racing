@@ -249,6 +249,8 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
 
 /** Metres per repeat of the grass. */
 const GRASS_TILE = 16;
+/** Pixels of a mural's surface: there are many, of few colours. */
+const MURAL_SIZE = 256;
 
 /**
  * A look with a circuit's own props (`props/<id>.ts`): its kerbs, painted run-off, grass and
@@ -259,13 +261,13 @@ export function withProps(
   props: CircuitProps,
   look: Omit<
     RealCircuitLook,
-    'kerb' | 'runoff' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset'
+    'kerb' | 'runoff' | 'murals' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset'
   > & {
     readonly ground: Pick<TrackTheme['ground'], 'margin' | 'tint'> &
       Partial<Pick<TrackTheme['ground'], 'surface' | 'tile'>>;
   },
 ): RealCircuitLook {
-  const { paint, grass, crowd } = props;
+  const { paint, murals, grass, crowd } = props;
   const { ground, ...rest } = look;
   const surface = ground.surface ?? (() => tonedGrassSurface(grass!.dark, grass!.light));
   return {
@@ -280,6 +282,16 @@ export function withProps(
         across: paint.bands[paint.bands.length - 1]!.to,
         ...(paint.atKerbs !== undefined && { atKerbs: paint.atKerbs }),
       },
+    }),
+    ...(murals && {
+      murals: murals.map(({ side, from, to, ...mural }, i) => ({
+        side,
+        from,
+        to,
+        surface: () => bandsSurface(`${id}Mural${i}`, mural, MURAL_SIZE),
+        painted: mural.repeat,
+        across: mural.bands[mural.bands.length - 1]!.to,
+      })),
     }),
     ...(crowd && { crowd: crowdSurface(crowd.seat, crowd.shirts) }),
     extra: (track, height) => {

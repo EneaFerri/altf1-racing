@@ -130,6 +130,7 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     gravel: textured(gravelSurface()),
     verge: textured(theme.ground.surface(), theme.ground.tint),
     ...(theme.runoff && { paint: textured(theme.runoff.surface(), theme.runoff.tint) }),
+    murals: (theme.murals ?? []).map((mural) => textured(mural.surface())),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
   track.routes.forEach((road, route) => {
@@ -154,11 +155,11 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
   if (theme.gridBoxes) group.add(createGridBoxes(track));
   const pitLane = track.routes.find((road) => road.pit);
   if (pitLane) group.add(createPitMarkings(track, pitLane));
-  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint } = materials;
+  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint, murals } = materials;
   return {
     object: group,
     road: [asphalt, line, lowKerb, highKerb],
-    ground: [gravel, verge, ...(paint ? [paint] : [])],
+    ground: [gravel, verge, ...(paint ? [paint] : []), ...murals],
   };
 }
 
@@ -242,6 +243,8 @@ interface RoadMaterials {
   readonly verge: THREE.Material;
   /** The painted run-off's (`TrackTheme.runoff`). */
   readonly paint?: THREE.Material;
+  /** The murals', one each (`TrackTheme.murals`). */
+  readonly murals: readonly THREE.Material[];
 }
 
 /**
@@ -317,7 +320,7 @@ function createRoad(
 
 /**
  * The real run-off on `side` (`TrackSideInfo.bands`): grass, gravel and asphalt just where the
- * physics has them, and the theme's paint by the kerbs only where the run-off is paved.
+ * physics has them, and the theme's paint by the kerbs and murals only where the run-off is paved.
  */
 function createRunoffBands(
   road: Track,
@@ -331,15 +334,27 @@ function createRunoffBands(
   const { painted = 1, atKerbs, across = 0, toBarrier = false } = theme.runoff ?? {};
   const reach = toBarrier ? Infinity : across;
   const nearKerb = paintedByKerbs(road, side, atKerbs);
+  /** The mural beside segment `i`; -1: none. */
+  const muralAt = bands.map((list, i) => {
+    const share = road.samples[i]!.distance / road.length;
+    if (list[0]!.kind !== 'asphalt') return -1;
+    return (theme.murals ?? []).findIndex(
+      (m) => m.side === side && share >= m.from && share < m.to,
+    );
+  });
   const paint = (i: number): boolean =>
-    materials.paint !== undefined && nearKerb(i) && bands[i]![0]!.kind === 'asphalt';
+    materials.paint !== undefined &&
+    muralAt[i]! < 0 &&
+    nearKerb(i) &&
+    bands[i]![0]!.kind === 'asphalt';
   /** Band `band` beside the segments that have it; the paint lies in its place, not over it. */
   const strip =
     (band: number): Band =>
     (s, i, segment) => {
       const [from, to] = runoffBandSpan(road, side, segment, band, i);
       const beyond = band === bands[segment]!.length - 1 ? UNDER_WALL : 0;
-      const start = band === 0 && paint(segment) ? Math.min(reach, to) : from;
+      const painted = muralAt[segment]! >= 0 ? Infinity : paint(segment) ? reach : from;
+      const start = band === 0 ? Math.min(painted, to) : from;
       return [k * (s.halfWidth + start), k * (s.halfWidth + to + beyond)];
     };
   const looks: Record<RunoffKind, { material: THREE.Material; tile: number }> = {
@@ -361,6 +376,20 @@ function createRunoffBands(
       );
     }
   }
+  theme.murals?.forEach((mural, k) => {
+    if (!muralAt.includes(k)) return;
+    const across: Band = (s, i, segment) => {
+      const [, to] = runoffBandSpan(road, side, segment, 0, i);
+      return [sign(side) * s.halfWidth, sign(side) * (s.halfWidth + to)];
+    };
+    meshes.push(
+      ribbon(road, across, Y_RUNOFF, materials.murals[k]!, mural.painted, {
+        include: (i) => include(i) && muralAt[i] === k,
+        metresAcross: mural.across,
+        fromEdge: true,
+      }),
+    );
+  });
   if (materials.paint) {
     const paintBand: Band = (s, i, segment) => {
       const [, to] = runoffBandSpan(road, side, segment, 0, i);

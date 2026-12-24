@@ -115,6 +115,19 @@ const lines = [
   `  kerbBand: { inset: ${definition.kerbBand!.inset}, outset: ${definition.kerbBand!.outset} },`,
   `  sectorPoints: [${definition.sectorPoints!.join(', ')}],`,
   `  highKerbs: [],`,
+  ...(definition.kerbStretches
+    ? [
+        `  kerbStretches: {`,
+        ...(['left', 'right'] as const).flatMap((side) => [
+          `    ${side}: [`,
+          ...definition.kerbStretches![side].map(
+            (r) => `      { fromPoint: ${r.fromPoint}, toPoint: ${r.toPoint} },`,
+          ),
+          `    ],`,
+        ]),
+        `  },`,
+      ]
+    : []),
   ...(definition.crossing
     ? [`  crossing: vec2(${definition.crossing.x}, ${definition.crossing.z}),`]
     : []),

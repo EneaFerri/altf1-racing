@@ -14,6 +14,7 @@ struct CircuitSceneryResult {
     /// The run-off's surface beside the road, and how it is painted.
     let runoff: CustomMaterial
     let paint: TrackMesh.RunoffPaint?
+    let murals: [TrackMesh.Mural]
     /// The kerbs all round, in their colours.
     let kerbs: [TrackMesh.KerbPaint]
     /// The grass blades by the road, on a circuit with lawns.
@@ -82,7 +83,7 @@ enum CircuitSceneryBuilder {
         }
         return CircuitSceneryResult(
             entity: root, look: look, materials: try await lifelike.track(), wallStyles: result.parts.wallStyles,
-            runoff: try lifelike.runoff(), paint: paint, kerbs: try await kerbs(look, props, lifelike), turf: turf, crowd: crowd)
+            runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, lifelike), turf: turf, crowd: crowd)
     }
 
     /// The run-off's paint: the circuit's props', or its look's.
@@ -105,6 +106,19 @@ enum CircuitSceneryBuilder {
         return TrackMesh.RunoffPaint(
             material: try await lifelike.bands(image), atKerbs: look.runoffPaintAtKerbs, across: look.runoffPaintAcross,
             toBarrier: paint == .miami, repeat: 20)
+    }
+
+    /// The circuit's murals, each with its paint: many, of few colours, so small images.
+    private static func murals(_ props: CircuitProps?, _ lifelike: LifelikeMaterials) async throws -> [TrackMesh.Mural] {
+        var murals: [TrackMesh.Mural] = []
+        for mural in props?.murals ?? [] {
+            let image = await Task.detached { PropsTextures.bands(mural.paint, 512).albedo }.value
+            murals.append(
+                TrackMesh.Mural(
+                    side: mural.side, from: mural.from, to: mural.to, material: try await lifelike.bands(image),
+                    across: Float(mural.bands.last?.to ?? 1), repeat: Float(mural.repeat)))
+        }
+        return murals
     }
 
     /// The kerbs: the circuit's own colours all round, or along their stretches; red and white elsewhere.
