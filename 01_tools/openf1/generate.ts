@@ -134,7 +134,7 @@ export function generate(
     minWidth: Math.floor(Math.min(...widths) * 10) / 10,
     runoffWidth: RUNOFF_KEPT,
     ...(circuit.kerbs === 'everywhere' ? { kerbs: 'everywhere' as const } : {}),
-    kerbBand: KERB_BAND,
+    kerbBand: circuit.kerbBand ?? KERB_BAND,
     sectorPoints: profile.sectorStarts.map(controlAt),
     highKerbs: [],
     ...(crossing && { crossing: crossingPoint(stations, crossing, profile.spacing) }),

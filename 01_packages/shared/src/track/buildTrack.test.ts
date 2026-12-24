@@ -103,8 +103,10 @@ describe.each(
   // Real circuits (they declare their own minimum width): only normal kerbs, wider (owner's rule).
   it.runIf(definition.minWidth !== undefined)('has only normal, wide kerbs (real circuit)', () => {
     expect(highKerbs(track)).toHaveLength(0);
-    expect(track.kerbOutset).toBeGreaterThan(TRACK_RULES.kerbOutset);
-    expect(track.kerbInset).toBeGreaterThan(TRACK_RULES.kerbInset);
+    // Their whole width: Jeddah's lie inside the edge, where its walls stand.
+    expect(track.kerbInset + track.kerbOutset).toBeGreaterThan(
+      TRACK_RULES.kerbInset + TRACK_RULES.kerbOutset,
+    );
   });
 });
 

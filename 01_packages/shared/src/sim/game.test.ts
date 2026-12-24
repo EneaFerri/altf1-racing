@@ -11,7 +11,7 @@ import type { Track } from '../track/types';
 import { GP_TRACKS } from '../track/layouts';
 import { createLapState } from './laps';
 import { TEST_TRACK } from '../track/layouts/testTrack';
-import { gridSlot, locateOnTrack } from '../track/query';
+import { gridSlot, locateOnTrack, runoffAt } from '../track/query';
 import { NEUTRAL_INPUT, type InputCommand } from '../types/input';
 import {
   createGame,
@@ -392,6 +392,17 @@ describe('stepGame — damage', () => {
   });
 });
 
+/** `p`, or where the track's own wall stands before it (Jeddah's, at the road's edge), 1.3 m in front. */
+function beforeWall(track: Track, p: Vec2): Vec2 {
+  const loc = locateOnTrack(track, p);
+  if (loc.route >= 0) return p;
+  const side = loc.lateral >= 0 ? 'right' : 'left';
+  const reach = loc.halfWidth + runoffAt(track, side, loc.index);
+  if (Math.abs(loc.lateral) < reach) return p;
+  const s = track.samples[loc.index]!;
+  return add(s.position, scale(s.normal, Math.sign(loc.lateral) * (reach - 1.3)));
+}
+
 /** Whether a car's centre going from `a` to `b` crossed one of the track's walls. */
 /** From `p` to the nearest wall (m). */
 function wallGap(track: Track, p: Vec2): number {
@@ -480,8 +491,9 @@ describe.each(GP_TRACKS.map((d) => [d.name, d] as const))(
           [s.halfWidth - 1.3, wallSide, true],
           [s.halfWidth + 1 + 1.3, -wallSide, false],
         ] as const) {
-          const position = add(s.position, scale(s.normal, wallSide * across));
-          if ((locateOnTrack(pits, position).route === lane) !== inLane) continue;
+          const spot = add(s.position, scale(s.normal, wallSide * across));
+          if ((locateOnTrack(pits, spot).route === lane) !== inLane) continue;
+          const position = inLane ? spot : beforeWall(pits, spot);
           // Not already in the wall: where the run-off beside it changes it stands a little further off.
           if (!inLane && wallGap(pits, position) < 1) continue;
           for (const [angle, speed] of [

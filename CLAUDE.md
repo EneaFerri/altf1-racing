@@ -131,7 +131,7 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
 - Phase 2 (multiplayer): lobby (2.1), client-side prediction and minimap (2.2), the online modes
   Free practice, Time trial with ghost (moved to single player in M.3) and the full Grand Prix incl. the chequered flag (2.3a–k),
   Mexico City (2.4a) and server lap records in SQLite (2.5a) done. More circuits (2.4) whenever
-  the owner wants one. Protocol v23. **Next circuits** (plan in the roadmap): 2.4b one Monaco
+  the owner wants one. Protocol v25. **Next circuits** (plan in the roadmap): 2.4b one Monaco
   (with its heights) done; 2.4c Singapore (night race, town, landmarks) done; 2.4d Las Vegas (night race, the Strip, landmarks) done; 2.4e São Paulo
   (with heights): circuit, heights, pit lane and scenery (e.1–e.3) done, awaiting the owner's test. **2.4f Baku** (with its heights, above the Caspian): f.1 data, layout,
   pit lane and a first look and f.2 the web's landmarks and old town walls done, awaiting the
@@ -174,7 +174,11 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
   walls; Madrid's banked La Monumental; protocol v22) done, awaiting the owner's review
   ([01_docs/circuits2026.md](01_docs/circuits2026.md#as-hard-as-the-real-ones)). **2.4p The first thirteen
   as the real ones too** (owner 2026-12-24: real widths, run-offs, walls and corners that need lifting;
-  protocol v23) done, awaiting the owner's review ([01_docs/circuits.md](01_docs/circuits.md#as-the-real-ones-24p)). The Mac's list menus scroll past 6
+  protocol v23) done, awaiting the owner's review ([01_docs/circuits.md](01_docs/circuits.md#as-the-real-ones-24p)).
+  **2.4q Jeddah's real shape** (owner 2026-12-24: the chicanes and the last corner as in reality; the road, its
+  walls traced on aerial photographs instead of OSM's line and `sharpCorners`, the road out to the walls;
+  protocol v25) done,
+  awaiting the owner's review ([01_docs/circuits.md](01_docs/circuits.md#jeddah-as-the-real-one)). The Mac's list menus scroll past 6
   rows (a standard size) done, awaiting the owner's review. **The slipstream** felt
   from 2 s back (owner 2026-12-01, every circuit, web, server and Mac: `rangeTime`, `spread`), awaiting
   the owner's test. Jeddah's palms

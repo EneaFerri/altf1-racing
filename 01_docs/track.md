@@ -130,7 +130,7 @@ automatic gravel traps.
   (search radii). `runoffAt(road, side, index)` gives the run-off anywhere, `runoffKindAt` the surface so far
   past the edge (`surfaceAt` uses it), `runoffBandSpan` where a band lies, cut at the wall (both apps draw
   with it), `widestRunoffAt` the wider side.
-- A car online must have the same ones: protocol v23.
+- A car online must have the same ones: protocol v25.
 - The data: [circuits.md](circuits.md#real-run-offs) and [circuits2026.md](circuits2026.md#real-run-offs).
 - Tests: `buildTrack.test.ts`; Swift parity: `tracks.json` (`bands`).
 

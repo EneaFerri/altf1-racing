@@ -946,3 +946,15 @@
   Their walls stand at the road's edge, open only where the corners have their escape roads.
 - **A bot queueing behind a car stopped in its box isn't stuck**: on the narrower lanes the second car of a
   team waited over 2 s and reset itself to the track.
+
+## 2026-12-24 — Jeddah's real shape (2.4q)
+
+- **The road traced, not OSM's line corrected**: OSM is up to 2–4 m off in the chicanes and the last
+  corner, the very places the owner looks at. Both edges followed on photographs give the middle and the width at once. Only the resulting points
+  are in the repo, not the photographs.
+- **The real shape over the sharpened corners**: 2.4g and 2.4p had bent the corners so that all but one needed the
+  brake. The owner's later word is precision, so the fast ones can now be taken flat on a good line; turns
+  1–2 and 27 can't, nor can a whole lap.
+- **The road out to the walls**, not the walls in to the road: from the driver's seat both close the gap, but the
+  photographs show the walls where they were read and the white line at their foot. The kerbs moved inside the
+  edge with it (an option of the circuit), as nothing lies behind a wall.

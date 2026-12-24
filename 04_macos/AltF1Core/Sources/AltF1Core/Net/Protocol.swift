@@ -4,7 +4,7 @@ import Foundation
 /// WebSocket, the same messages and keys as the web, so the app joins the same server and rooms.
 public enum NetProtocol {
     /// The web's `PROTOCOL_VERSION`: the server rejects any other (`version`).
-    public static let version = 24
+    public static let version = 25
     /// Players online at most, over all rooms.
     public static let maxPlayers = 8
     /// The server sends a snapshot every this many ticks (30 Hz).

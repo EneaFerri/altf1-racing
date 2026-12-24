@@ -50,6 +50,9 @@ New since 2.4l, all optional but `runoffs`
 - `pitBoxesAtLine.shift`: the boxes centred that far past the line (Austin).
 - `runoffs` (every circuit): the real run-offs, from `runoffs.ts` or `runoffs2026.ts` ([track.md](../../01_docs/track.md#real-run-offs)).
 - `sharpCorners[].push`: moves the corner's vertex out (m, game scale) where a tight arc needs room.
+- `traced`: the shape from `data/<id>.trace.json` (committed: the road's middle traced on aerial photographs, `[lat, lon]`
+  in driving order) instead of OSM's line, where that is off the road's middle (Jeddah).
+- `kerbBand`: where the kerbs lie across the road's edge, when not `KERB_BAND` (Jeddah's inside it, at the walls' foot).
 - `oneTunnel`: OSM's tunnel ways joined into one (Monaco).
 - `banking`: banked corners, in real metres (Zandvoort, Madrid).
 - `townHeight`: a town building's height when OSM has none.

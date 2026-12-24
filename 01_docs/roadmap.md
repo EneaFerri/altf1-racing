@@ -420,6 +420,14 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   gone. Web, server, Mac and iOS, protocol v23 ([circuits.md](circuits.md#as-the-real-ones-24p)). Awaiting the
   owner's review.
 
+- 2.4q ✅ **Jeddah's real shape** (owner 2026-12-24: "the chicanes and the last corner aren't as precise as in
+  reality"): the road's middle, widths, walls and run-offs traced on aerial photographs instead of OSM's line and
+  the sharpened corners (a new opt-in option of the tool, `traced`; every other circuit unchanged); turn 27 one round
+  curve; then (owner: "widen the track a little, so that the walls mark it out: exactly as in reality") the road
+  out to the walls, 1 m wider on average, the kerbs inside its edge; scale 0.926, Hard bot 87.30 s (the pole
+  87.29). Web, server, Mac and iOS, protocol v25
+  ([circuits.md](circuits.md#jeddah-as-the-real-one)). Awaiting the owner's review.
+
 The 25 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).
 

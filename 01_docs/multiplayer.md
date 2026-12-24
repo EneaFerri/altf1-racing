@@ -56,9 +56,10 @@ The owner's rule: the two sections never mix. Enforced, not just by convention:
 ## Protocol (2.1b ✅)
 
 JSON over one WebSocket, typed unions in `shared/src/net/protocol.ts`, with a `PROTOCOL_VERSION`
-(a client with another version is rejected with `version`). Version **23** since the first
-thirteen circuits' real widths and run-offs (2026-12-24: no message changed shape, the circuits did, as
-in v22, the other twelve's, and v21, Zandvoort's banking and the new Monza); v20 = every circuit has
+(a client with another version is rejected with `version`). Version **25** since
+Jeddah's road reaches its walls (2026-12-24: no message changed shape, the circuit did, as in v24, its real
+shape, v23, the first thirteen
+circuits' real widths and run-offs, v22, the other twelve's, and v21, Zandvoort's banking and the new Monza); v20 = every circuit has
 its real heights (2026-12-24: no message changed shape, but the slope moves the cars, so an older
 client must not enter; [elevation.md](elevation.md)); v18 = T.1 tyres, v19 = 2.8 variable weather; v17 = M.4/M.5
 (`startRace` takes any `laps` from 1 to 24, `isRaceLaps`; a race standing carries its pit

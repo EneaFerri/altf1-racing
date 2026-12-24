@@ -501,7 +501,7 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v23): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v25): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up
