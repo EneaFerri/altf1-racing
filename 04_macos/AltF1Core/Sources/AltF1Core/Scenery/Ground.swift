@@ -154,6 +154,21 @@ public enum Ground {
         }
     }
 
+    /// The ground with its dry `moats` dug in it (the web's `withMoats`; Piacenza's), never raised.
+    public static func withMoats(
+        _ dry: @escaping @Sendable (Vec2) -> Double, _ moats: [CircuitScenery.Moat]
+    ) -> @Sendable (Vec2) -> Double {
+        let areas = moats.map { (moat: $0, bounds: polygonBounds($0.ring)) }
+        return { p in
+            let h = dry(p)
+            let moat = areas.first { area in
+                let b = area.bounds
+                return p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ && insidePolygon(p, area.moat.ring)
+            }
+            return moat.map { min(h, $0.moat.level) } ?? h
+        }
+    }
+
     /// The ground as a grid of heights: `cols` × `rows` vertices `cell` m apart from (minX, minZ).
     public struct Grid: Sendable {
         public let minX: Double

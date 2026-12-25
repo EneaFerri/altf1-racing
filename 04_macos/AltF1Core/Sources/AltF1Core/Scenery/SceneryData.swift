@@ -104,7 +104,22 @@ public struct CircuitScenery: Codable, Sendable {
     public var stadiums: [[Vec2]]?
     /// An old raceway beside the track, view only (Monza's high-speed oval), and its width (m).
     public var oval: [Raceway]?
+    /// Grass on a paved town (Piacenza's moats, gardens and fields): outlines.
+    public var lawns: [[Vec2]]?
+    /// The dry moats under a town's walls.
+    public var moats: [Moat]?
     public var ovalWidth: Double?
+
+    /// A dry moat: its outline, the height of its bottom (m).
+    public struct Moat: Codable, Sendable {
+        public var level: Double
+        public var ring: [Vec2]
+
+        public init(level: Double, ring: [Vec2]) {
+            self.level = level
+            self.ring = ring
+        }
+    }
 
     /// A piece of an old raceway: its centreline, its deck's height above the ground (m) and its bank
     /// (radians) at each point.

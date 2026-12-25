@@ -31,6 +31,17 @@ export interface TrackTheme {
      * slopes above the town).
      */
     readonly highland?: { readonly from: number; readonly to: number; readonly color: string };
+    /**
+     * Elevated ground only: metres from the lap's lowest point down to the flat square under it all
+     * (default 3; more where the land dips lower: Piacenza's moats).
+     */
+    readonly depth?: number;
+    /** Elevated ground only: these areas are of another surface (Piacenza: grass on the paved town). */
+    readonly lawns?: {
+      readonly surface: () => Surface;
+      readonly tile: number;
+      readonly rings: readonly (readonly Vec2[])[];
+    };
     /** Multiplies the ground's texture (a night race: darker away from the floodlights). */
     readonly tint?: string;
   };
@@ -124,6 +135,7 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   Madrid: async () => (await import('./madrid')).MADRID_THEME,
   Austin: async () => (await import('./austin')).AUSTIN_THEME,
   'Yas Marina': async () => (await import('./yasMarina')).YAS_MARINA_THEME,
+  Piacenza: async () => (await import('./piacenza')).PIACENZA_THEME,
 };
 
 /** Loads the theme drawn for a circuit (every one of `GP_TRACKS` has its own). */

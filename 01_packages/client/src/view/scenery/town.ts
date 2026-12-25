@@ -11,7 +11,10 @@ import {
   createSeaTexture,
 } from '../pixelTexture';
 import { polylineRibbon } from '../ribbon';
+import { tilesSurface } from '../textures/props';
+import { surfaceMaterial } from '../textures/surface';
 import { seededRandom } from './placement';
+import { hipRoof } from './roofs';
 
 // A town around the circuit (Monaco): buildings from their real footprints and heights, the sea,
 // piers, pools and palms. Data from OpenStreetMap (see 01_docs/themes.md).
@@ -32,6 +35,9 @@ const FACADES: readonly (readonly [string, string])[] = [
 ];
 const ROOF_LOW = '#b4593b'; // terracotta tiles
 const ROOF_HIGH = '#cdc8bd'; // flat concrete roofs
+/** Pitched roofs of clay tiles (Piacenza): their colour and metres per repeat. */
+const ROOF_TILES = '#b4694a';
+const TILES_TILE = 3;
 /** A night race's town: dark walls (low buildings, towers) with lit windows, dark roofs, the water. */
 const NIGHT_WALLS: readonly (readonly [wall: string, lit: number])[] = [
   ['#2a2f3a', 0.45],
@@ -64,12 +70,14 @@ export interface TownBuilding {
 /**
  * Every building as walls and a flat roof, merged into one mesh per material (few draw calls):
  * pastel facades picked per building (seeded), glass for towers, terracotta or concrete roofs. At
- * `night`: dark walls with lit windows (unlit material: they glow by themselves), dark roofs.
+ * `night`: dark walls with lit windows (unlit material: they glow by themselves), dark roofs. `tiled`:
+ * hipped roofs of clay tiles on the low ones (`hipRoof`).
  */
 export function createCity(
   buildings: readonly TownBuilding[],
   seed: number,
   night = false,
+  tiled = false,
 ): THREE.Group {
   const random = seededRandom(seed);
   const walls = night
@@ -83,12 +91,24 @@ export function createCity(
       ];
   const roofs = night
     ? [new Builder(flat(NIGHT_ROOF)), new Builder(flat(NIGHT_ROOF))]
-    : [new Builder(flat(ROOF_LOW)), new Builder(flat(ROOF_HIGH))];
+    : [
+        new Builder(
+          tiled
+            ? surfaceMaterial(tilesSurface(ROOF_TILES), { side: THREE.DoubleSide })
+            : flat(ROOF_LOW),
+        ),
+        new Builder(flat(ROOF_HIGH)),
+      ];
   for (const b of buildings) {
     const facade = b.height > TOWER ? walls.length - 1 : Math.floor(random() * (walls.length - 1));
     const top = b.base + b.height;
     walls[facade]!.walls(b.points, b.base, top);
-    roofs[b.height > 20 ? 1 : 0]!.polygon(b.points, top, null);
+    const roof = roofs[b.height > 20 ? 1 : 0]!;
+    const hip = tiled && b.height <= 20 ? hipRoof(b.points) : null;
+    if (hip) {
+      roof.slopes(b.points, hip.inner, top, hip.rise, TILES_TILE);
+      roof.polygon(hip.inner, top + hip.rise, TILES_TILE);
+    } else roof.polygon(b.points, top, tiled ? TILES_TILE : null);
   }
   const group = new THREE.Group();
   for (const builder of [...walls, ...roofs]) {
@@ -252,6 +272,39 @@ class Builder {
       this.positions.push(a.x, bottom, a.z, b.x, bottom, b.z, a.x, top, a.z);
       this.positions.push(a.x, top, a.z, b.x, bottom, b.z, b.x, top, b.z);
       this.uvs.push(0, 0, u, 0, 0, v, 0, v, u, 0, u, v);
+    });
+  }
+
+  /** A roof's slopes from the eaves `ring` at `y` up to `inner`, `rise` m higher (a point for each). */
+  slopes(
+    ring: readonly Vec2[],
+    inner: readonly Vec2[],
+    y: number,
+    rise: number,
+    tile: number,
+  ): void {
+    ring.forEach((a, i) => {
+      const k = (i + 1) % ring.length;
+      const [b, c, d] = [ring[k]!, inner[k]!, inner[i]!];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      const [ux, uz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+      // Along the eaves and up the slope, in metres.
+      const uv = (p: Vec2, up: number): [number, number] => [
+        ((p.x - a.x) * ux + (p.z - a.z) * uz) / tile,
+        up / tile,
+      ];
+      const slope = Math.hypot(rise, (d.x - a.x) * -uz + (d.z - a.z) * ux);
+      const corners = [
+        [a, y, uv(a, 0)],
+        [b, y, uv(b, 0)],
+        [c, y + rise, uv(c, slope)],
+        [d, y + rise, uv(d, slope)],
+      ] as const;
+      for (const j of [0, 1, 2, 0, 2, 3]) {
+        const [p, h, t] = corners[j]!;
+        this.positions.push(p.x, h, p.z);
+        this.uvs.push(...t);
+      }
     });
   }
 

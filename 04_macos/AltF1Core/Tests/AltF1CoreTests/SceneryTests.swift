@@ -97,6 +97,7 @@ extension SceneryTests {
                     switch solid {
                     case let .box(finish, _, _, _, _, _), let .tube(finish, _, _, _, _, _), let .sheet(finish, _): [finish]
                     case let .prism(finish, roof, _, _, _): [finish, roof ?? finish]
+                    case .sign: []
                     }
                 for name in used { #expect(props.finishes[name] != nil, "\(entry.id): \(name)") }
             }
@@ -105,6 +106,22 @@ extension SceneryTests {
 }
 
 extension SceneryTests {
+    /// Piacenza's shop signs: each on a place of its own, the same board (Astrua's two) shared.
+    @Test func signsShareTheirSheets() throws {
+        let props = try #require(try CircuitCatalog.props("piacenza"))
+        let sheets = SignSheets(props)
+        let signs = props.props.flatMap(\.solids).filter { if case .sign = $0 { true } else { false } }
+        #expect(sheets.boards.contains { $0.text == "Bardini Cioccolateria" })
+        #expect(sheets.boards.count > 300 && sheets.boards.count <= signs.count)
+        #expect(sheets.count == (sheets.boards.count + 167) / 168)
+        for solid in signs {
+            let spot = try #require(sheets.spot(solid))
+            #expect(spot.sheet < sheets.count)
+            #expect(spot.u.lowerBound >= 0 && spot.u.upperBound <= 1 && spot.v.lowerBound >= 0 && spot.v.upperBound <= 1)
+        }
+        #expect(sheets.spot(.sheet(finish: "", rows: [])) == nil)
+    }
+
     @Test func bowlPiecesFaceTheFieldEitherWinding() {
         // A 40 m square field: 3 pieces of ~13 m on each side, every one facing the middle, its
         // front 5 m inside the outline.
@@ -134,5 +151,48 @@ extension SceneryTests {
             // Their very corners may stand where the wall steps out with the run-off.
             for piece in pieces { #expect(piece.corners.allSatisfy { clearance(track, $0) > -2.5 }) }
         }
+    }
+
+    /// A town's tiled roofs (the web's `roofs.test.ts`): the same slope in from every side.
+    @Test func hippedRoofsRiseTheSameFromEverySide() throws {
+        let block = [Vec2(0, 0), Vec2(20, 0), Vec2(20, 10), Vec2(0, 10)]
+        for ring in [block, Array(block.reversed())] {
+            let roof = try #require(HipRoof(over: ring))
+            for p in roof.inner {
+                let reach = min(p.x, 20 - p.x)
+                #expect(reach > 2)
+                #expect(abs(min(p.z, 10 - p.z) - reach) < 1e-9)
+                #expect(abs(roof.rise - reach * 0.42) < 1e-9)
+            }
+        }
+        #expect(HipRoof(over: [Vec2(0, 0), Vec2(30, 0.2), Vec2(0, 0.4)]) == nil)
+    }
+
+    /// Lawns (the web's `lawns.test.ts`): in the ground's planes, their whole area once, facing up.
+    @Test func lawnsLieInTheGround() {
+        var grid = Ground.Grid(minX: 0, minZ: 0, cell: 8, cols: 11, rows: 11, heights: Array(repeating: 0, count: 121))
+        for i in 0..<121 { grid.heights[i] = Double((i * 37) % 11) * 0.1 }
+        let lawn = [Vec2(10, 12), Vec2(61, 12), Vec2(61, 50), Vec2(10, 50)]
+        for ring in [lawn, Array(lawn.reversed())] {
+            let corners = Lawns.triangles(grid, [ring])
+            var area = 0.0
+            for k in stride(from: 0, to: corners.count, by: 3) {
+                let (a, b, c) = (corners[k], corners[k + 1], corners[k + 2])
+                let up = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
+                #expect(up >= -1e-9)
+                area += up / 2
+            }
+            #expect(abs(area - 51 * 38) < 1e-3)
+            #expect(corners.allSatisfy { abs(grid.height(Vec2($0.x, $0.z))! - $0.y) < 1e-6 })
+        }
+    }
+
+    /// Piacenza's moats: never higher than the land, at their level inside.
+    @Test func moatsAreDugInTheLand() {
+        let ring = [Vec2(0, 0), Vec2(10, 0), Vec2(10, 10), Vec2(0, 10)]
+        let ground = Ground.withMoats({ $0.x }, [.init(level: 4, ring: ring)])
+        #expect(ground(Vec2(8, 5)) == 4)
+        #expect(ground(Vec2(2, 5)) == 2)
+        #expect(ground(Vec2(20, 5)) == 20)
     }
 }

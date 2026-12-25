@@ -8,6 +8,8 @@
 
 import type { TrackSide } from '../../01_packages/shared/src/track/types.ts';
 import { CIRCUITS_2026 } from './circuits2026.ts';
+import { OWN_CIRCUITS } from './circuitsOwn.ts';
+import type { ShopTrade } from './openf1.ts';
 import { PHOTO, RUNOFFS, type RunoffMarks } from './runoffs.ts';
 
 /** The real asphalt width at one point of the lap; eased to the next mark (see generate.ts). */
@@ -126,6 +128,32 @@ export interface OsmWays {
 }
 
 /**
+ * A lap of our own on a town's real streets (Piacenza), where nobody ever raced: no pole, no OSM
+ * relation, no pit lane. Its shape is the road's middle traced on aerial photographs
+ * (`data/<id>.trace.json`), its size the real one (`scale` 1). Real m from the line.
+ */
+export interface OwnLap {
+  readonly sectorStarts: readonly [number, number];
+  /** Where its pit lane runs beside the track, `out` m beyond the asphalt; eased in and out. */
+  readonly pitLane: {
+    readonly from: number;
+    readonly to: number;
+    readonly side: TrackSide;
+    readonly out: number;
+  };
+}
+
+/**
+ * A dry moat under a town's walls (Piacenza's), too narrow for the DEM: the ground drawn inside
+ * `ring` ([lat, lon]) lies `level` m above sea level, and is grass (`lawns`).
+ */
+export interface Moat {
+  readonly place: string;
+  readonly level: number;
+  readonly ring: readonly (readonly [lat: number, lon: number])[];
+}
+
+/**
  * Old town walls placed by hand along the track, right behind its barrier (OSM maps few of them:
  * Baku's Icherisheher, beside the castle section). Real metres.
  */
@@ -211,16 +239,20 @@ export interface CircuitConfig {
   /** Exported constant of the generated TrackDefinition, and its display name. */
   readonly constName: string;
   readonly name: string;
-  /** OpenF1 session key of the qualifying whose pole lap gives times, sectors and the lap's path. */
-  readonly qualifying: number;
+  /**
+   * OpenF1 session key of the qualifying whose pole lap gives times, sectors and the lap's path;
+   * none with `ownLap`.
+   */
+  readonly qualifying?: number;
   /** That qualifying's year, when not 2025 (Las Vegas: 2024). */
   readonly year?: number;
   /**
    * OpenStreetMap relation (type=circuit) whose centreline gives the exact road shape; or, where
-   * OSM has none (Jeddah), `osmWays`: exactly one of the two.
+   * OSM has none (Jeddah), `osmWays`; or `ownLap`: exactly one of the three.
    */
   readonly osmRelation?: number;
   readonly osmWays?: OsmWays;
+  readonly ownLap?: OwnLap;
   /**
    * OSM's centreline is too far off the real road in the corners (up to 4 m at Jeddah): the shape is
    * the road's middle traced on aerial photographs instead (`data/<id>.trace.json`).
@@ -348,6 +380,35 @@ export interface CircuitConfig {
    * skyline beyond the track's own streets (Singapore's financial district across the bay).
    */
   readonly townReach?: number;
+  /**
+   * Town circuits: the buildings' least gap beyond the wall (m, game; default 1.5): less where the
+   * streets are barely wider than the track (Piacenza's Corso).
+   */
+  readonly cityGap?: number;
+  /**
+   * Town circuits: a building reaching nearer the wall than `cityGap` is cut back along it, not left
+   * out (streets narrower than the track: Piacenza's Via Croce).
+   */
+  readonly cityTrims?: boolean;
+  /**
+   * Town circuits: OSM's shops, bars and banks beside the lap, on the fronts of their buildings
+   * (shops.ts), but for those named in `without`, and with `extra` ones OSM lacks.
+   */
+  readonly shops?: {
+    readonly without?: readonly string[];
+    readonly extra?: readonly {
+      readonly name: string;
+      readonly trade: ShopTrade;
+      readonly at: readonly [lat: number, lon: number];
+      readonly width?: number;
+    }[];
+    /** Another name for one of OSM's (as its sign has it). */
+    readonly named?: Readonly<Record<string, string>>;
+    /** Points inside buildings that have no shops, whatever OSM's points are nearest to (a church). */
+    readonly bare?: readonly (readonly [lat: number, lon: number])[];
+    /** Shopping streets, from m to m along the lap: windows without a name between OSM's shops. */
+    readonly fill?: readonly (readonly [from: number, to: number])[];
+  };
   /** Town circuits: buildings drawn with their own model. */
   readonly landmarks?: readonly Landmark[];
   /** Town circuits: palms in rows along the track, placed by hand (Jeddah's Corniche). */
@@ -362,14 +423,34 @@ export interface CircuitConfig {
   readonly notStands?: readonly string[];
   /** Buildings, lakes and domes around a park circuit, and the volcanoes' bearing. */
   readonly surroundings?: Surroundings;
+  /**
+   * Town circuits: trees at least this far beyond the wall (m, game; default 4): less on a
+   * promenade whose trees stand at the road's edge (Piacenza's Facsal).
+   */
+  readonly treeGap?: number;
+  /** No water: OSM's lies out of sight (Piacenza: the whole Po, north of the town). */
+  readonly dry?: boolean;
+  /** Town circuits on paving: OSM's parks, gardens and meadows drawn as grass (Piacenza). */
+  readonly lawns?: boolean;
+  /** With `lawns`: more grass, where OSM maps none ([lat, lon] outlines). */
+  readonly fields?: readonly (readonly (readonly [lat: number, lon: number])[])[];
+  /** With `lawns` and elevation: the dry moats under the town's walls. */
+  readonly moats?: readonly Moat[];
   /** A town building's height when OSM has none (m); default: a dense town's, 18. */
   readonly townHeight?: number;
+  /** Instead of one height for all of them: likely ones between these two (Piacenza; scenery.ts). */
+  readonly townHeights?: readonly [low: number, high: number];
   /**
    * Where the circuit's own props stand (scenery/props/<id>.ts, 01_docs/themes.md#props), by name: an
    * OSM way (a building: its footprint) or a point, [lat, lon]. Generated as `<ID>_PLACES`; the
    * buildings and stands there are left to the props.
    */
   readonly places?: Readonly<Record<string, number | readonly [lat: number, lon: number]>>;
+  /**
+   * Town circuits: only the buildings on the `places` themselves are left to the props, not their
+   * neighbours too (Piacenza's palaces, wall to wall with the houses beside them).
+   */
+  readonly tightPlaces?: boolean;
 }
 
 /**
@@ -1362,13 +1443,15 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     ],
   },
   ...CIRCUITS_2026,
+  ...OWN_CIRCUITS,
 ];
 
 export function circuitById(id: string): CircuitConfig {
   const circuit = CIRCUITS.find((c) => c.id === id);
   if (!circuit) throw new Error(`Unknown circuit "${id}": ${CIRCUITS.map((c) => c.id).join(', ')}`);
-  if ((circuit.osmRelation === undefined) === (circuit.osmWays === undefined)) {
-    throw new Error(`${circuit.name}: give either osmRelation or osmWays`);
+  const sources = [circuit.osmRelation, circuit.osmWays, circuit.ownLap];
+  if (sources.filter((s) => s !== undefined).length !== 1) {
+    throw new Error(`${circuit.name}: give one of osmRelation, osmWays and ownLap`);
   }
   return circuit;
 }

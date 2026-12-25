@@ -52,6 +52,16 @@ export function smoothClosed(points: readonly Point[], radius: number): Point[] 
   });
 }
 
+/** Whether `p` is inside the closed outline `ring` (even–odd). */
+export function insidePolygon([x, y]: Point, ring: readonly Point[]): boolean {
+  let inside = false;
+  ring.forEach(([ax, ay], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length]!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  });
+  return inside;
+}
+
 /** Joins ways sharing end points (within 3 m) into continuous lines. */
 export function chain(ways: Point[][]): Point[][] {
   const rest = ways.filter((w) => w.length >= 2).map((w) => [...w]);

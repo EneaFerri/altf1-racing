@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Track } from '@altf1/shared';
 import { finishSurface } from '../textures/props';
+import { signSheets, signSpots, type Sign } from '../textures/signs';
 import { concreteSurface } from '../textures/track';
 import { surfaceMaterial } from '../textures/surface';
 import type { Ground } from './onGround';
@@ -19,6 +20,9 @@ const TILE: Record<NonNullable<Finish['pattern']>, number> = {
   panels: 4,
   lattice: 4,
   screen: 1,
+  brick: 3,
+  tiles: 3,
+  vitrine: 2.7,
 };
 /** Marks the finishes of the props on the horizon (`Prop.far`): their own meshes. */
 const FAR = 'far:';
@@ -31,12 +35,17 @@ export function createProps(
   ground: Ground,
 ): THREE.Group {
   const meshes = new Map<string, Mesh>();
+  const signs: { sign: Sign; frame: THREE.Matrix4 }[] = [];
   for (const prop of props) {
     const level = prop.level ?? ground(prop.at);
     const frame = new THREE.Matrix4()
       .makeRotationY(prop.yaw)
       .setPosition(prop.at.x, level, prop.at.z);
     for (const solid of prop.solids) {
+      if (solid.kind === 'sign') {
+        signs.push({ sign: solid, frame });
+        continue;
+      }
       for (const part of parts(solid)) {
         const key = prop.far ? `${FAR}${part.finish}` : part.finish;
         const mesh = meshes.get(key) ?? new Mesh();
@@ -54,7 +63,34 @@ export function createProps(
     if (far) made.fog = false;
     group.add(mesh.build(made));
   }
+  if (signs.length > 0) group.add(...createSigns(signs));
   return group;
+}
+
+/** Painted boards, one mesh per sheet of them (`textures/signs.ts`). */
+function createSigns(signs: readonly { sign: Sign; frame: THREE.Matrix4 }[]): THREE.Mesh[] {
+  const { spots, drawn } = signSpots(signs.map((s) => s.sign));
+  const meshes = signSheets(drawn).map((map) => ({
+    mesh: new Mesh(),
+    material: new THREE.MeshLambertMaterial({ map }),
+  }));
+  signs.forEach(({ sign, frame }, i) => {
+    const { sheet, u0, u1, v0, v1 } = spots[i]!;
+    const board = new THREE.Matrix4()
+      .makeRotationY(sign.yaw ?? 0)
+      .setPosition(...sign.at)
+      .premultiply(frame);
+    const [w, h] = [sign.size[0] / 2, sign.size[1] / 2];
+    const at = (x: number, y: number, z = 0): THREE.Vector3 =>
+      new THREE.Vector3(x, y, z).applyMatrix4(board);
+    meshes[sheet]!.mesh.face([at(-w, -h), at(w, -h), at(w, h), at(-w, h)], at(0, 0, -1), [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ]);
+  });
+  return meshes.map(({ mesh, material }) => mesh.build(material));
 }
 
 /** A circuit's props and the ground they cover, on its `track` (`RealCircuitLook.extra`). */
@@ -68,8 +104,11 @@ function tileOf(f: Finish): number {
   return f.lit !== undefined ? tile * LIT_BAYS : tile;
 }
 
+/** A solid of one of the circuit's finishes: every one but a painted board. */
+type Finished = Exclude<Solid, Sign>;
+
 /** `solid` in its finishes: a prism's roof apart when it has its own. */
-function parts(solid: Solid): Solid[] {
+function parts(solid: Finished): Finished[] {
   if (solid.kind !== 'prism' || !solid.roof || solid.roof === solid.finish) return [solid];
   return [
     { ...solid, roof: '' },
@@ -83,6 +122,9 @@ function material(f: Finish): THREE.MeshBasicMaterial | THREE.MeshLambertMateria
     side: THREE.DoubleSide,
     ...(f.alpha !== undefined && { transparent: true, opacity: f.alpha, depthWrite: false }),
     ...(f.pattern === 'lattice' && { alphaTest: 0.5 }),
+    // Lit from inside, by day too.
+    ...(f.pattern === 'vitrine' &&
+      found && { emissive: '#ffffff', emissiveMap: found.map, emissiveIntensity: 0.4 }),
   };
   if (f.glow !== undefined || f.lit !== undefined || f.pattern === 'screen') {
     return new THREE.MeshBasicMaterial({
@@ -197,7 +239,13 @@ const FACES: readonly (readonly P3[])[] = [
   ],
 ];
 
-function add(mesh: Mesh, solid: Solid, frame: THREE.Matrix4, tile: number, crowd: boolean): void {
+function add(
+  mesh: Mesh,
+  solid: Finished,
+  frame: THREE.Matrix4,
+  tile: number,
+  crowd: boolean,
+): void {
   const world = (x: number, y: number, z: number): THREE.Vector3 =>
     new THREE.Vector3(x, y, z).applyMatrix4(frame);
   switch (solid.kind) {

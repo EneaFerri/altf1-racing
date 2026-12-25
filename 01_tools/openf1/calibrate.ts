@@ -91,6 +91,7 @@ function measure(definition: TrackDefinition, level: BotLevel, poleTime: number)
 
 const circuit = circuitById(process.argv[2] ?? '');
 const profile = readJson<CircuitProfile>(profilePath(circuit.id));
+if (!profile.pole) throw new Error(`${circuit.name}: no pole lap to calibrate on (ownLap)`);
 const target = profile.pole.time;
 const fixed = process.argv[3] ? Number(process.argv[3]) : null;
 

@@ -39,6 +39,7 @@ async function get<T>(query: string): Promise<T> {
 
 const circuit = circuitById(process.argv[2] ?? '');
 const session = circuit.qualifying;
+if (session === undefined) throw new Error(`${circuit.name}: no pole lap, use ownLap.ts`);
 const laps = await get<RawLap[]>(`laps?session_key=${session}`);
 const lap = laps
   .filter((l) => l.date_start && l.lap_duration)

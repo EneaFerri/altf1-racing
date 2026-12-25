@@ -230,6 +230,25 @@ export function withLakes(
   };
 }
 
+/** A dry moat under a town's walls: the ground inside `ring` lies at `level` (m). */
+export interface Moat {
+  readonly level: number;
+  readonly ring: readonly Vec2[];
+}
+
+/** The ground with its `moats` dug in it (Piacenza's), never raised; its walls hide the step. */
+export function withMoats(dry: (p: Vec2) => number, moats: readonly Moat[]): (p: Vec2) => number {
+  const areas = moats.map((m) => ({ ...m, bounds: polygonBounds(m.ring) }));
+  return (p) => {
+    const h = dry(p);
+    const moat = areas.find(
+      ({ ring, bounds: b }) =>
+        p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ && insidePolygon(p, ring),
+    );
+    return moat ? Math.min(h, moat.level) : h;
+  };
+}
+
 /** The ground as a grid of heights: `cols` × `rows` vertices `cell` m apart from (minX, minZ). */
 export interface GroundGrid {
   readonly minX: number;

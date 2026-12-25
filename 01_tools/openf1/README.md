@@ -21,6 +21,9 @@ extension: `01_tools/resolveTs.ts` (shared with the multiplayer server) lets Nod
 | ----------------- | ---------------------------------------------------------------------------------------- |
 | `circuits.ts`     | Every circuit: sources, real widths, adaptation (scale, sharp corners, pit lane)         |
 | `circuits2026.ts` | The 2026 season's other twelve circuits (2.4l), part of `CIRCUITS`                       |
+| `circuitsOwn.ts`  | Circuits of our own, on real streets (Piacenza, 2.4r), part of `CIRCUITS`                |
+| `ownLap.ts`       | Their trace (`data/<id>.trace.json`) → the profile and centreline                        |
+| `ownPitLane.ts`   | Their pit lane, laid beside the lap                                                      |
 | `fetch.ts`        | Downloads `data/<id>.openf1.json` and `data/<id>.osm.json` (committed)                   |
 | `profile.ts`      | Turns them into `data/<id>.json` (committed), incl. `osmFrame` (OSM → frame)             |
 | `generate.ts`     | Profile + adaptation → `TrackDefinition` (used by layout and calibrate)                  |
@@ -32,6 +35,7 @@ extension: `01_tools/resolveTs.ts` (shared with the multiplayer server) lets Nod
 | `pitLane.ts`      | OSM's pit lane: the real one in order, and the drivable one in the layout (Phase 4)      |
 | `locate.ts`       | Real points on the real circuit: lap fraction, lateral offset, gap beyond the asphalt    |
 | `scenery.ts`      | OSM scenery (+ town layers, stadium) → `data/<id>.scenery.json` → `<id>Layout.ts`        |
+| `shops.ts`        | A town's shops (OSM) on the fronts of their buildings (Piacenza), used by `scenery.ts`   |
 | `terrain.ts`      | Land heights (EU-DEM/SRTM) → `data/<id>.terrain.json`; elevation report, preview (Ph. 3) |
 | `elevation.ts`    | `landHeight`, `profileToOsm`, `alignHeights`: the track's heights onto the land          |
 | `openf1.ts`       | Data shapes and paths · `geometry.ts` polyline helpers · `png.ts` previews               |

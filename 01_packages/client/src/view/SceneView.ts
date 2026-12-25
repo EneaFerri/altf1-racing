@@ -33,7 +33,8 @@ import { SafetyCarView } from './SafetyCarView';
 import { TrackDebris } from './TrackDebris';
 import { LIVERIES, type Livery } from './pixelTexture';
 import { surfaceMaterial } from './textures/surface';
-import { elevatedGround, gridHeightAt, trackGroundHeight } from './scenery/ground';
+import { elevatedGround, gridHeightAt, trackGroundHeight, type GroundGrid } from './scenery/ground';
+import { lawnTriangles } from './scenery/lawns';
 import { trackBounds } from './scenery/placement';
 import type { TrackTheme } from './themes/theme';
 import { stageLook } from './weather/look';
@@ -465,6 +466,8 @@ function lambertMaterials(object: THREE.Object3D): THREE.MeshLambertMaterial[] {
 
 /** Ground cell size (m), see createGround. */
 const GROUND_CELL = 50;
+/** Metres under the lap's lowest point of the flat square below an elevated ground. */
+const BASE_DEPTH = 3;
 
 /** The ground's height at a point, as drawn (0 on a flat track): props stand on it. */
 export type GroundHeight = (p: { readonly x: number; readonly z: number }) => number;
@@ -482,7 +485,8 @@ function createGround(
   if (!track.elevated) return { object: createFlatGround(track, theme), height: () => 0 };
   const flat = createFlatGround(track, theme);
   const lowest = Math.min(...track.samples.map((s) => s.height));
-  flat.position.y = lowest - 3;
+  const base = lowest - (theme.ground.depth ?? BASE_DEPTH);
+  flat.position.y = base;
   const grid = elevatedGround(
     track,
     (theme.groundHeight ?? trackGroundHeight)(track),
@@ -537,7 +541,32 @@ function createGround(
       }),
     ),
   );
-  return { object: group, height: (p) => gridHeightAt(grid, p.x, p.z) ?? lowest - 3 };
+  if (theme.ground.lawns) group.add(createLawns(grid, theme.ground.lawns));
+  return { object: group, height: (p) => gridHeightAt(grid, p.x, p.z) ?? base };
+}
+
+/** The ground's lawns, in its own planes: pulled towards the camera in depth, so they win over it. */
+function createLawns(
+  grid: GroundGrid,
+  { surface, tile, rings }: NonNullable<TrackTheme['ground']['lawns']>,
+): THREE.Mesh {
+  const positions = lawnTriangles(grid, rings);
+  const uvs: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    uvs.push(positions[i]! / tile, positions[i + 2]! / tile);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(
+    geometry,
+    surfaceMaterial(surface(), {
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
 }
 
 function createFlatGround(track: Track, theme: TrackTheme): THREE.Mesh {

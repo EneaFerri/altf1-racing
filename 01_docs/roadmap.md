@@ -430,7 +430,18 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   iOS, protocol v26
   ([circuits.md](circuits.md#jeddah-as-the-real-one)). Awaiting the owner's review.
 
-The 25 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
+- 2.4r ✅ **Piacenza** (owner 2026-12-25: "a fine circuit through the Corso, Piazza Cavalli, the Liceo Gioia, the
+  walls, the hospital, the Facsal, the surroundings just as the real ones"): the first circuit of our own, 7.67 km on
+  the town's real streets in their real size, with its real heights; every house on its footprint under
+  tiled roofs, the monuments, the Farnese walls over their moats, the Facsal's planes; the pit lane on the Facsal.
+  Hard bot 123.3 s. New options are opt-in: every other circuit unchanged. Web, server, Mac and iOS, protocol v27
+  ([piacenza.md](piacenza.md)).
+  r.2 ✅ (owner 2026-12-26: "all the shops, Astrua and Bardini, the porticoes, the Osteria della Balera; everything
+  there is in reality"): a new lap, 8.00 km, through Via Taverna, Piazza Borgo, Via Croce and Via San Giovanni, out beside Astrua
+  onto the Corso; 374 shops by their real names, the four landmarks and Santa Brigida, on web, Mac and iOS.
+  Hard bot 146.8 s; protocol v28. Awaiting the owner's review.
+
+25 of the 26 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).
 
 ### 2.5 — Lap records

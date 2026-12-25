@@ -18,6 +18,7 @@ import type { CircuitConfig } from './circuits.ts';
 import { chain, type Point } from './geometry.ts';
 import { realLocator, type RealLocation } from './locate.ts';
 import { osmToProfile, type CircuitProfile, type RawScenery } from './openf1.ts';
+import { ownPitLane } from './ownPitLane.ts';
 
 /** Pit lane: width (m, real), and the pit wall between it and the track's wall (m, game). */
 export const PIT_LANE_WIDTH = 12;
@@ -76,7 +77,8 @@ export interface RealPitLane {
  * OSM's pit lane ways (entry, lane, exit) joined into one line in the driving direction. Each point
  * is located near the previous one's station, so the lane follows one stretch even where another
  * runs close on its other side (Monaco's pits, between the start straight and the Piscine). Points
- * running back along the lap (a spur into the garages) are left out.
+ * running back along the lap (a spur into the garages) are left out. A circuit of our own has its
+ * own (`ownPitLane`).
  */
 export function realPitLane(
   profile: CircuitProfile,
@@ -86,7 +88,9 @@ export function realPitLane(
   const toProfile = osmToProfile(profile.osmFrame);
   const laneFollow = circuit.pitLaneFollow ?? LANE_FOLLOW;
   const relative = realLocator(profile, circuit, laneFollow);
-  const ways = raw.features.filter((f) => f.kind === 'pitLane').map((f) => f.points.map(toProfile));
+  const ways = circuit.ownLap
+    ? [ownPitLane(circuit, circuit.ownLap, profile)]
+    : raw.features.filter((f) => f.kind === 'pitLane').map((f) => f.points.map(toProfile));
   if (ways.length === 0) throw new Error(`${circuit.name}: no pit lane in the OSM data`);
   const joined = chain(ways).reduce((longest, l) => (l.length > longest.length ? l : longest));
   const line = circuit.pitLaneStep ? split(joined, circuit.pitLaneStep) : joined;

@@ -17,10 +17,22 @@ export interface Finish {
    * `glass`: a curtain wall; `windows`: a facade (`accent`: its frames); `crowd`: spectators on
    * seats of `color`, on a sheet stepping back and up (a tread, a riser: one row of seats each
    * two rows of its points); `panels`: cladding with joints; `lattice`: an open diamond grid; `screen`: a
-   * lit video wall.
+   * lit video wall; `brick`: old brickwork; `tiles`: a roof of clay pantiles, in rows down it;
+   * `vitrine`: a shop's window from the ground up, lit inside, its goods in `shirts`' colours
+   * (`accent`: its frame).
    */
   readonly pattern?:
-    'plain' | 'concrete' | 'glass' | 'windows' | 'crowd' | 'panels' | 'lattice' | 'screen';
+    | 'plain'
+    | 'concrete'
+    | 'glass'
+    | 'windows'
+    | 'crowd'
+    | 'panels'
+    | 'lattice'
+    | 'screen'
+    | 'brick'
+    | 'tiles'
+    | 'vitrine';
   readonly color: string;
   readonly accent?: string;
   /** The crowd's shirts. */
@@ -75,6 +87,18 @@ export type Solid =
       readonly kind: 'sheet';
       readonly finish: string;
       readonly rows: readonly (readonly P3[])[];
+    }
+  | {
+      /** A painted board facing +z (then turned by `yaw`): `text` across it, in its own colours. */
+      readonly kind: 'sign';
+      /** Its middle. */
+      readonly at: P3;
+      readonly size: readonly [width: number, height: number];
+      readonly yaw?: number;
+      readonly text: string;
+      readonly ink: string;
+      readonly board: string;
+      readonly serif?: boolean;
     };
 
 /** Solids sharing a frame: its place, the way its +z faces (`yaw`: +z = (sin, cos)). */
@@ -171,6 +195,14 @@ export const sheet = (finish: string, rows: readonly (readonly P3[])[]): Solid =
   rows,
 });
 
+export const sign = (
+  text: string,
+  at: P3,
+  size: readonly [width: number, height: number],
+  [ink, board]: readonly [ink: string, board: string],
+  more: { readonly yaw?: number; readonly serif?: boolean } = {},
+): Solid => ({ kind: 'sign', at, size, text, ink, board, ...more });
+
 /** `count` + 1 numbers from `a` to `b`. */
 export const steps = (count: number, a = 0, b = 1): number[] =>
   Array.from({ length: count + 1 }, (_, i) => a + ((b - a) * i) / count);
@@ -201,6 +233,8 @@ export function moved(solids: readonly Solid[], by: P3, yaw = 0): Solid[] {
         };
       case 'sheet':
         return { ...solid, rows: solid.rows.map((row) => row.map(p)) };
+      case 'sign':
+        return { ...solid, at: p(solid.at), yaw: (solid.yaw ?? 0) + yaw };
     }
   });
 }

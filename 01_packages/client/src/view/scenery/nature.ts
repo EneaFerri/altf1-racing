@@ -125,6 +125,59 @@ export function createTrees(spots: readonly Vec2[], seed: number): THREE.Group {
 }
 
 /**
+ * Old plane trees (instanced), a town's promenade (Piacenza's Facsal): a tall pale trunk, three
+ * broad crowns well above the road they reach over. Seeded.
+ */
+export function createPlanes(spots: readonly Vec2[], seed: number): THREE.Group {
+  const random = seededRandom(seed);
+  const blob = new THREE.IcosahedronGeometry(1, 1);
+  const parts = [
+    { geometry: new THREE.CylinderGeometry(0.28, 0.48, 8, 7), color: '#b3aa8f' },
+    { geometry: blob, color: '#55743a' },
+    { geometry: blob, color: '#64853f' },
+    { geometry: blob, color: '#769648' },
+  ].map(
+    ({ geometry, color }) =>
+      new THREE.InstancedMesh(
+        geometry,
+        new THREE.MeshLambertMaterial({ color, flatShading: true }),
+        spots.length,
+      ),
+  );
+  /** Each crown: how far off the trunk, how high, how wide and how tall (m). */
+  const crowns = [
+    [1.1, 9.4, 4, 3.3],
+    [1.5, 12, 3.6, 3.3],
+    [0.5, 14.6, 2.9, 3.1],
+  ] as const;
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  spots.forEach(({ x, z }, i) => {
+    const size = 0.88 + random() * 0.3;
+    const turn = random() * Math.PI * 2;
+    q.setFromAxisAngle(up, turn);
+    parts[0]!.setMatrixAt(
+      i,
+      m.compose(new THREE.Vector3(x, 4 * size, z), q, new THREE.Vector3(size, size, size)),
+    );
+    crowns.forEach(([off, y, wide, tall], k) => {
+      const a = turn + k * 2.2;
+      const at = new THREE.Vector3(
+        x + Math.cos(a) * off * size,
+        y * size,
+        z + Math.sin(a) * off * size,
+      );
+      const scale = new THREE.Vector3(wide * size, tall * size, wide * size);
+      parts[k + 1]!.setMatrixAt(i, m.compose(at, q, scale));
+    });
+  });
+  const group = new THREE.Group();
+  group.add(...parts);
+  return group;
+}
+
+/**
  * The Ardennes' Norway spruces (instanced): a short trunk under three stacked dark cones, tall and
  * narrow, a little different in height and shade each. Seeded, so the same spots always grow the
  * same trees.

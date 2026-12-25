@@ -11,7 +11,9 @@ import { profilePath, readJson, type CircuitProfile } from './openf1.ts';
 
 const circuit = circuitById(process.argv[2] ?? '');
 const track = buildTrack(GP_TRACKS.find((t) => t.name === circuit.name)!);
-const report = difficultyOf(track, readJson<CircuitProfile>(profilePath(circuit.id)));
+const profile = readJson<CircuitProfile>(profilePath(circuit.id));
+if (!profile.pole) throw new Error(`${circuit.name}: no pole lap to compare with (ownLap)`);
+const report = difficultyOf(track, profile);
 
 console.log(`${circuit.name}: the real pole lap slows down ${report.corners.length} times`);
 const pad = (v: number, width: number): string => String(v).padStart(width);

@@ -142,7 +142,9 @@ function report(): void {
     if (run > under.length) under = { from: i - run + 1, length: run };
   }
   console.log(
-    `${circuit.name}: OpenF1 heights + ${offset.toFixed(1)} m onto the land (${DEM.short})`,
+    circuit.ownLap
+      ? `${circuit.name}: the land's own heights (${DEM.short})`
+      : `${circuit.name}: OpenF1 heights + ${offset.toFixed(1)} m onto the land (${DEM.short})`,
   );
   console.log(
     `  height difference ${(heights[top]! - heights[bottom]!).toFixed(1)} m: ` +

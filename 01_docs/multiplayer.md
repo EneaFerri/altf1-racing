@@ -56,8 +56,8 @@ The owner's rule: the two sections never mix. Enforced, not just by convention:
 ## Protocol (2.1b ✅)
 
 JSON over one WebSocket, typed unions in `shared/src/net/protocol.ts`, with a `PROTOCOL_VERSION`
-(a client with another version is rejected with `version`). Version **26** since
-Jeddah has its real kerbs and edges (2026-12-24: no message changed shape, the circuit did, as in v25, its road
+(a client with another version is rejected with `version`). Version **28** since
+Piacenza's second lap (2026-12-26: the circuit changed); v27 = Piacenza (2026-12-25: a new circuit, no message changed shape); v26 = Jeddah has its real kerbs and edges (2026-12-24: the circuit changed, as in v25, its road
 out to the walls, v24, its real shape, v23, the first thirteen
 circuits' real widths and run-offs, v22, the other twelve's, and v21, Zandvoort's banking and the new Monza); v20 = every circuit has
 its real heights (2026-12-24: no message changed shape, but the slope moves the cars, so an older

@@ -2,7 +2,7 @@
  * Elevation helpers (Phase 3, 01_docs/elevation.md): the land's height from the DEM grid that
  * terrain.ts downloads, and the track's OpenF1 heights aligned onto it. Pure but `elevationOf`.
  */
-import type { Point } from './geometry.ts';
+import { smoothClosed, type Point } from './geometry.ts';
 import type { CircuitConfig } from './circuits.ts';
 import { osmMetres, readJson, terrainPath, type CircuitProfile, type OsmFrame } from './openf1.ts';
 
@@ -66,23 +66,52 @@ export interface AlignedHeights {
  * The profile's heights moved onto the land: OpenF1's z has its own zero, so it is shifted by the
  * median gap to the DEM under the stations (a median: the tunnel, under the town, doesn't count),
  * or, given `lowest`, so that the lowest point is that high (m above sea level: Monaco's harbour
- * front on its quay, where the DEM's 25 m cells mix road and sea).
+ * front on its quay, where the DEM's 25 m cells mix road and sea). On a circuit of our own (`ownLap`:
+ * no pole lap, no z) they are the land's own (`landRoad`).
  */
 export function alignHeights(
   profile: CircuitProfile,
   terrain: RawTerrain,
   lowest?: number,
 ): AlignedHeights {
-  if (!profile.heights)
-    throw new Error(`${profile.name}: no heights in the profile (fetch, profile)`);
   const toOsm = profileToOsm(profile.osmFrame);
   const land = profile.stations.map((p) => landHeight(terrain, toOsm(p as Point)) ?? 0);
+  if (!profile.pole) return { heights: landRoad(land, profile.spacing), offset: 0, land };
+  if (!profile.heights)
+    throw new Error(`${profile.name}: no heights in the profile (fetch, profile)`);
   const gaps = land.map((h, i) => h - profile.heights![i]!).sort((a, b) => a - b);
   const offset =
     lowest === undefined
       ? gaps[Math.floor(gaps.length / 2)]!
       : lowest - Math.min(...profile.heights);
   return { heights: profile.heights.map((h) => h + offset), offset, land };
+}
+
+/** Without a pole lap: roofs shorter than this along the road are taken away, then this smoothed (m). */
+const ROOF_REACH = 60;
+const ROAD_SMOOTHING = 55;
+
+/**
+ * A road's heights from the land under its stations: the DEM is a surface model, so the houses
+ * along a narrow street count in it. The lowest height within ROOF_REACH either way, then the
+ * highest of those, smoothed twice (the DEM's own steps would be bumps).
+ */
+function landRoad(land: readonly number[], spacing: number): number[] {
+  const n = land.length;
+  const reach = Math.round(ROOF_REACH / spacing);
+  const pass = (h: readonly number[], pick: (...v: number[]) => number): number[] =>
+    h.map((_, i) =>
+      pick(...Array.from({ length: 2 * reach + 1 }, (_, k) => h[(i + k - reach + n) % n]!)),
+    );
+  const bare = pass(pass(land, Math.min), Math.max);
+  const radius = Math.round(ROAD_SMOOTHING / spacing);
+  return smoothClosed(
+    smoothClosed(
+      bare.map((h): Point => [h, 0]),
+      radius,
+    ),
+    radius,
+  ).map(([h]) => h);
 }
 
 /**

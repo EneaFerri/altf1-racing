@@ -502,3 +502,32 @@ still drives as grass (the physics unchanged); the desert's sand beyond (`create
 the stands and the pits), date palms scattered round the complex (`createPalms`, 160), the
 complex's buildings from OSM within 400 m lit window by window, OSM's main grandstand and the F1's
 stands at turns 1, 6, 10 and 16 placed by hand (`lusailLayout.ts`, generated).
+
+## Piacenza theme (`themes/piacenza.ts`, step 2.4r)
+
+The old town's paving, tiled roofs, the Facsal's planes, guard rails with catch fences; the
+monuments and walls are its props ([piacenza.md](piacenza.md#the-surroundings)).
+
+### Lawns
+
+`ground.lawns` (an elevated ground only): outlines drawn in another surface over the ground, cut along its own
+triangles (`scenery/lawns.ts`, pure, tested) and pulled towards the camera in depth. `withMoats`
+(`scenery/ground.ts`) digs dry moats; `ground.depth` lowers the flat square under it all where they go deeper
+than 3 m under the lap.
+
+### Tiled roofs
+
+`tiledRoofs`: the town's houses up to 20 m under hipped roofs (`scenery/roofs.ts`: the footprint moved in by the
+same distance all round; flat where it can't be).
+
+### Shop fronts
+
+`CircuitConfig.shops` (a town circuit; Piacenza): `scenery.ts` asks OSM for shops, bars, banks and offices by the lap, and
+`01_tools/openf1/shops.ts` (pure) sets each on the nearest wall that sees the road: a wall's edges that hardly turn are one
+front, its shops side by side in their order (6 m wide, 3 m at least), narrower where the wall bends or the barrier is
+near; `room` is the free ground before it. `extra`, `without` and `named` correct the map, `bare` buildings have
+none (churches), `fill` puts windows without a name between them. The result is `<ID>_SHOPS` in `<id>Layout.ts`.
+
+`props/shops.ts` (`shopFront`, pure, tested) makes the solids: a lit window (the `vitrine` finish, its goods by
+trade), the door, the sign, an awning, tables or a pharmacy's cross where `room` allows. Its boards are `sign` solids,
+drawn by name on shared sheets (`textures/signs.ts`; `SignSheets.swift` and `PropsTextures.signs` on the Mac).

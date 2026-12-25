@@ -178,7 +178,9 @@ struct SceneryMaterials {
         m.byPart[.glass] = glassMaterial
         m.byPart[.belleEpoque] = try await pbr(stone)
         m.byPart[.chapel] = try await pbr(chapel)
-        m.byPart[.roofTiles] = plain(0xB4593B, roughness: 0.75)
+        m.byPart[.roofTiles] =
+            look.tiledRoofs
+            ? try await pbr(await Task.detached { PropsTextures.tiles(PropsTextures.rgb("#b4694a")) }.value) : plain(0xB4593B, roughness: 0.75)
         m.byPart[.roofFlat] = plain(0xC9C4B8, roughness: 0.85)
         m.byPart[.copper] = plain(0x6F9A8A, roughness: 0.45, metallic: 0.5)
 
@@ -430,6 +432,14 @@ struct SceneryMaterials {
 
     /// The finishes of the circuit's own props (`CircuitProps.Finish`), near and on the horizon.
     private mutating func addProps(_ props: CircuitProps) async throws {
+        let signs = SignSheets(props)
+        for sheet in 0..<signs.count {
+            let boards = Array(signs.boards(on: sheet))
+            var material = PhysicallyBasedMaterial()
+            material.baseColor = .init(texture: try await Self.texture(await Task.detached { PropsTextures.signs(boards) }.value, .color))
+            material.roughness = 0.45
+            byPart[.sign(sheet)] = material
+        }
         let used = Set(props.props.flatMap { prop in prop.solids.flatMap { finishes($0) }.map { SceneryParts.Part.prop($0, far: prop.far ?? false) } })
         byPart[.hallWall] = try await Self.pbr(await Task.detached { PropsTextures.hall() }.value)
         for part in used {
@@ -455,6 +465,7 @@ struct SceneryMaterials {
         switch solid {
         case let .box(finish, _, _, _, _, _), let .tube(finish, _, _, _, _, _), let .sheet(finish, _): [finish]
         case let .prism(finish, roof, _, _, _): [finish, roof ?? finish]
+        case .sign: []
         }
     }
 
@@ -493,6 +504,18 @@ struct SceneryMaterials {
             case .panels:
                 material = try await pbr(await Task.detached { P.panels(color, roughness: roughness) }.value)
                 material.metallic = .init(floatLiteral: metallic)
+            case .brick:
+                material = try await pbr(await Task.detached { P.brick(color) }.value)
+            case .tiles:
+                material = try await pbr(await Task.detached { P.tiles(color) }.value)
+            case .vitrine:
+                let (frame, goods) = (P.rgb(f.accent ?? "#25262a"), (f.shirts ?? []).map(P.rgb))
+                let maps = await Task.detached { P.vitrine(back: color, frame: frame, goods: goods) }.value
+                material = try await pbr(maps)
+                // Its lamps, by day too.
+                material.emissiveColor = .init(texture: try await texture(maps.albedo, .color))
+                material.emissiveIntensity = 0.22
+                material.baseColor.tint = .init(white: 0.72, alpha: 1)
             case .crowd:
                 let shirts = (f.shirts ?? ["#ffffff"]).map(P.hex)
                 material = PhysicallyBasedMaterial()

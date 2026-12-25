@@ -61,14 +61,37 @@ export interface SceneryFeature {
     // Circuits with surroundings (`CircuitConfig.surroundings`): lakes and ponds.
     | 'water'
     // Circuits with props of their own (`CircuitConfig.places`): where they stand.
-    | 'place';
+    | 'place'
+    // Circuits with lawns (`CircuitConfig.lawns`): parks, gardens, meadows.
+    | 'lawn'
+    // Circuits with shops (`CircuitConfig.shops`): shops, bars, banks… beside the lap.
+    | 'shop';
   readonly name: string;
   /** [lat, lon]; closed polygons repeat their first point; a tree is one point. */
   readonly points: readonly (readonly [number, number])[];
   /** Town buildings and, with surroundings, buildings: height (m), from OSM `height`,
    * `building:levels` or the building's type. */
   readonly height?: number;
+  /** Shops: what they sell. */
+  readonly trade?: ShopTrade;
 }
+
+/** What a shop's front looks like: its colours, its window (shops.ts). */
+export type ShopTrade =
+  | 'fashion'
+  | 'jewellery'
+  | 'beauty'
+  | 'pharmacy'
+  | 'food'
+  | 'sweets'
+  | 'bar'
+  | 'restaurant'
+  | 'bank'
+  | 'tobacco'
+  | 'books'
+  | 'tech'
+  | 'office'
+  | 'home';
 
 /** What scenery.ts downloads (`data/<id>.scenery.json`). */
 export interface RawScenery {
@@ -114,12 +137,12 @@ export function osmToProfile(frame: OsmFrame): (p: readonly [number, number]) =>
   };
 }
 
-/** What profile.ts extracts (`data/<id>.json`, committed). Real metres. */
+/** What profile.ts (or ownLap.ts) extracts (`data/<id>.json`, committed). Real metres. */
 export interface CircuitProfile {
   readonly name: string;
-  readonly source: { readonly session: number; readonly driver: number; readonly lap: number };
-  /** Pole lap and sector times (s). */
-  readonly pole: { readonly time: number; readonly sectors: readonly [number, number, number] };
+  readonly source?: { readonly session: number; readonly driver: number; readonly lap: number };
+  /** Pole lap and sector times (s); none on a circuit of our own (`CircuitConfig.ownLap`). */
+  readonly pole?: { readonly time: number; readonly sectors: readonly [number, number, number] };
   /** Centreline length (m). */
   readonly length: number;
   /** Distance from the line where sectors 2 and 3 start (m). */
@@ -128,7 +151,7 @@ export interface CircuitProfile {
   readonly spacing: number;
   /** Road centreline stations from the line in driving order: [x, y] (m, OpenF1 frame: y north). */
   readonly stations: readonly (readonly [number, number])[];
-  /** Pole lap speed at each station (km/h). */
+  /** Pole lap speed at each station (km/h); empty without a pole. */
   readonly speed: readonly number[];
   /**
    * The pole lap's height at each station (m, OpenF1's own zero: align it with `alignHeights`),

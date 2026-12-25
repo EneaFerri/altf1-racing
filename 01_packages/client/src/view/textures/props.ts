@@ -76,6 +76,49 @@ export function drawCrowd(seat: string, shirts: readonly string[], size: number)
   return { size, albedo };
 }
 
+/**
+ * A shop's window, one bay by its height: a frame, a warm light inside, goods standing and hanging
+ * in the colours of `goods` before a pale wall.
+ */
+export function drawVitrine(
+  back: string,
+  frame: string,
+  goods: readonly string[],
+  size: number,
+): SurfaceImage {
+  const [wall, metal] = [rgb(back), rgb(frame)];
+  const colours = goods.map(rgb);
+  const albedo = paint(size, (_x, _y, s, t) => {
+    const bar = Math.min(s, 1 - s) < 0.022 || t < 0.03 || t > 0.965 || Math.abs(t - 0.8) < 0.01;
+    if (bar) return metal;
+    // Brighter up by the lamps, a soft reflection across the pane.
+    const glow = 0.55 + 0.45 * t;
+    const shine = Math.max(0, 1 - Math.abs(s * 0.9 + t * 0.35 - 0.62) * 9) * 0.12;
+    const lit = (c: readonly number[], k: number): number[] => c.map((v) => v * k * glow + shine);
+    // Three rows: on the floor, on a shelf, hung.
+    const row = t < 0.4 ? 0 : t < 0.62 ? 1 : 2;
+    const [low, high] = [
+      [0.03, 0.4],
+      [0.42, 0.62],
+      [0.64, 0.8],
+    ][row]! as [number, number];
+    const count = [5, 8, 7][row]!;
+    const k = Math.floor(s * count);
+    const u = s * count - k - 0.5;
+    const v = (t - low) / (high - low);
+    const tall = 0.45 + hash(k, row, 311) * 0.45;
+    const wide = 0.2 + hash(k, row, 312) * 0.2;
+    const inside = row === 2 ? v > 1 - tall : v < tall;
+    if (inside && Math.abs(u) < wide && hash(k, row, 313) > 0.18) {
+      const c = colours[Math.floor(hash(k, row, 314) * colours.length)]!;
+      return lit(c, 0.8 + 0.3 * (1 - Math.abs(u) / wide));
+    }
+    if (row === 1 && v < 0.05) return lit(metal, 1.2);
+    return lit(wall, 0.92);
+  });
+  return { size, albedo };
+}
+
 /** An open grid of diamonds (a gridshell, a lattice tower), see-through between its bars. */
 export function drawLattice(color: string, size: number): SurfaceImage {
   const bar = rgb(color);
@@ -99,6 +142,50 @@ export function drawPanels(color: string, size: number): SurfaceImage {
       : scaled(base, 0.93 + hash(Math.floor(s * 2), Math.floor(t * 2), 251) * 0.1),
   );
   return { size, albedo, normal: normalMap(size, (1.5 * size) / 256, height) };
+}
+
+/** Old brickwork: thin courses half a brick apart, pale mortar, bricks of many shades, weathered. */
+export function drawBrick(color: string, size: number): SurfaceImage {
+  const base = rgb(color);
+  const stains = field(size, (s, t) => fbm(s, t, 4, 4, 281));
+  /** 12 bricks by 30 courses a repeat: 25 by 10 cm. */
+  const brick = (s: number, t: number): { joint: boolean; tone: number } => {
+    const course = Math.floor(t * 30);
+    const along = s * 12 + (course % 2) * 0.5;
+    const joint = (t * 30) % 1 < 0.16 || along % 1 < 0.06;
+    return { joint, tone: hash(Math.floor(along) % 12, course, 283) };
+  };
+  const albedo = paint(size, (x, y, s, t) => {
+    const { joint, tone } = brick(s, t);
+    const worn = 0.8 + stains[y * size + x]! * 0.4;
+    if (joint) return scaled(mix(base, [0.78, 0.72, 0.62], 0.55), worn);
+    return scaled(base, (0.78 + tone * 0.42) * worn);
+  });
+  const height = field(size, (s, t) => (brick(s, t).joint ? 0 : 1));
+  return { size, albedo, normal: normalMap(size, (1.5 * size) / 512, height) };
+}
+
+/** Clay pantiles, twelve rows of them down the roof (v) a repeat: round, overlapping, sun-bleached. */
+export function drawTiles(color: string, size: number): SurfaceImage {
+  const base = rgb(color);
+  const moss = field(size, (s, t) => fbm(s, t, 5, 4, 291));
+  const round = (s: number): number => Math.sin(((s * 12) % 1) * Math.PI);
+  const albedo = paint(size, (x, y, s, t) => {
+    const [col, row] = [Math.floor(s * 12), Math.floor(t * 8)];
+    const lap = (t * 8) % 1 < 0.1 ? 0.72 : 1;
+    const shade = 0.55 + round(s) * 0.45;
+    const tone = 0.82 + hash(col, row, 293) * 0.34;
+    return scaled(mix(base, [0.45, 0.4, 0.3], moss[y * size + x]! * 0.35), shade * tone * lap);
+  });
+  return {
+    size,
+    albedo,
+    normal: normalMap(
+      size,
+      (3 * size) / 512,
+      field(size, (s) => round(s)),
+    ),
+  };
 }
 
 /** A facade bay and floor: a wall, a wide window in its frame, a string course. */
@@ -164,6 +251,12 @@ export const bandsSurface = (key: string, runoff: RunoffPaint, full = 1024): Sur
 export const crowdSurface = (seat: string, shirts: readonly string[]): Surface =>
   surface(`crowd:${seat}${shirts.join('')}`, 512, (size) => drawCrowd(seat, shirts, size));
 
+export const brickSurface = (color: string): Surface =>
+  surface(`brick:${color}`, 512, (size) => drawBrick(color, size));
+
+export const tilesSurface = (color: string): Surface =>
+  surface(`tiles:${color}`, 512, (size) => drawTiles(color, size));
+
 /** The surface of a finish's pattern; null: a plain colour (or the shared concrete). */
 export function finishSurface(f: Finish): Surface | null {
   const { color } = f;
@@ -176,6 +269,16 @@ export function finishSurface(f: Finish): Surface | null {
       return surface(`panels:${color}`, 256, (size) => drawPanels(color, size));
     case 'screen':
       return surface('screen', 256, drawScreen);
+    case 'brick':
+      return brickSurface(color);
+    case 'tiles':
+      return tilesSurface(color);
+    case 'vitrine': {
+      const { accent = '#25262a', shirts = [] } = f;
+      return surface(`vitrine:${color}${accent}${shirts.join('')}`, 256, (size) =>
+        drawVitrine(color, accent, shirts, size),
+      );
+    }
     case 'windows':
     case 'glass': {
       const { lit } = f;

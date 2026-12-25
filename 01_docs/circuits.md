@@ -768,6 +768,10 @@ Melbourne, Shanghai, Suzuka, Sakhir, Sepang, Montréal, Spielberg, Hungaroring, 
 Austin and Yas Marina: data, widths, difficulty, real run-offs, lap times, pit lanes and looks in
 [circuits2026.md](circuits2026.md).
 
+### Piacenza, a circuit of our own (`layouts/piacenza.ts`, step 2.4r)
+
+No OpenF1 lap and no pole: traced on the town's real streets, scale 1, 8001 m ([piacenza.md](piacenza.md)).
+
 ## Adding a circuit
 
 One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is offered in every mode:

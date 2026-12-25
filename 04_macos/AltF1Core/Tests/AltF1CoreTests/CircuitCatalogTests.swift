@@ -11,7 +11,7 @@ import Testing
                 "Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas",
                 "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Silverstone", "Miami",
                 "Melbourne", "Shanghai", "Suzuka", "Sakhir", "Sepang", "Montréal", "Spielberg", "Hungaroring",
-                "Zandvoort", "Madrid", "Austin", "Yas Marina",
+                "Zandvoort", "Madrid", "Austin", "Yas Marina", "Piacenza",
             ])
     }
 

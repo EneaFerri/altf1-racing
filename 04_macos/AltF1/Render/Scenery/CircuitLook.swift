@@ -61,6 +61,11 @@ struct CircuitLook: Sendable {
     /// The share of low buildings with a flat concrete roof (São Paulo's slabs and water tanks) instead
     /// of terracotta tiles; 0: all tiled (the Riviera).
     var flatRoofs: Double = 0
+    /// The low houses under hipped roofs of clay tiles, none a modern hall (Piacenza; the web's
+    /// `RealCircuitLook.tiledRoofs`).
+    var tiledRoofs = false
+    /// A line of trees behind the walls all round, besides the layout's own.
+    var wallTrees = true
     /// The sea's colour when not the Riviera's deep blue-green (Baku's grey-green Caspian).
     var seaTint: UInt32? = nil
     /// A circuit's own landmarks' materials (Baku's limestone, glass, carpet).
@@ -399,6 +404,21 @@ struct CircuitLook: Sendable {
                 flatRoofs: 1, seaTint: 0x1E4A58,
                 air: RaceAir(bearing: 243, height: 0, cover: 0.3),
                 pits: PitBuilding(floors: 2, cladding: 0xEFEFF2, band: 0x1F6FB0))
+        case "piacenza":
+            // Piacenza (owner, 2026-12-25: "the surroundings just as the real ones"): the old town's
+            // stone paving, its ochre, yellow and brick-red plaster under roofs of clay tiles, the
+            // Facsal's planes on the Farnese walls over their grassy moats, guard rails with catch
+            // fences, a soft haze over the Po plain; its monuments are its props.
+            CircuitLook(
+                ground: .paving, grass: (0x4C6B2C, 0x7D9748), trees: [.init(.plane, 1)], parkTrees: 0, barrier: .armcoFence,
+                hills: false, highland: nil, night: false,
+                facades: [
+                    (0xD9A45B, 0x3F5B42), (0xE3C27A, 0x5A4632), (0xC9825A, 0x4A5A48), (0xE8D8B4, 0x3F5B42),
+                    (0xC56F4E, 0xE9E0CC), (0xDDB98A, 0x6B4A33), (0xD8CDB8, 0x55606A), (0xB9654A, 0x3A4A3A),
+                ],
+                tiledRoofs: true, wallTrees: false, props: true,
+                air: RaceAir(bearing: 225, height: 52, cover: 0.3, haze: 1.9),
+                pitBuilding: PitBuilding(floors: 1, cladding: 0xE9E2D2, band: 0xC4161C))
         default:
             nil
         }

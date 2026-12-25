@@ -6,7 +6,7 @@ import Foundation
 public struct CircuitProps: Decodable, Sendable {
     public struct Finish: Decodable, Sendable {
         public enum Pattern: String, Decodable, Sendable {
-            case plain, concrete, glass, windows, crowd, panels, lattice, screen
+            case plain, concrete, glass, windows, crowd, panels, lattice, screen, brick, tiles, vitrine
         }
         public var pattern: Pattern?
         public var color: String
@@ -27,6 +27,8 @@ public struct CircuitProps: Decodable, Sendable {
         case tube(finish: String, from: SIMD3<Double>, to: SIMD3<Double>, r0: Double, r1: Double, sides: Int)
         case prism(finish: String, roof: String?, ring: [SIMD2<Double>], bottom: Double, top: Double)
         case sheet(finish: String, rows: [[SIMD3<Double>]])
+        /// A painted board facing +z, turned by `yaw`: `text` across it (`SignSheets`).
+        case sign(at: SIMD3<Double>, size: SIMD2<Double>, yaw: Double, text: String, ink: String, board: String, serif: Bool)
     }
 
     /// Solids sharing a frame: its place, the way its +z faces, its level (nil: on the ground).
@@ -93,12 +95,21 @@ public struct CircuitProps: Decodable, Sendable {
 extension CircuitProps.Solid: Decodable {
     private enum Key: String, CodingKey {
         case kind, finish, at, size, yaw, pitch, roll, from, to, r0, r1, sides, roof, ring, bottom, top, rows
+        case text, ink, board, serif
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
-        let finish = try c.decode(String.self, forKey: .finish)
         let kind = try c.decode(String.self, forKey: .kind)
+        if kind == "sign" {
+            self = .sign(
+                at: try c.decode(SIMD3<Double>.self, forKey: .at), size: try c.decode(SIMD2<Double>.self, forKey: .size),
+                yaw: try c.decodeIfPresent(Double.self, forKey: .yaw) ?? 0, text: try c.decode(String.self, forKey: .text),
+                ink: try c.decode(String.self, forKey: .ink), board: try c.decode(String.self, forKey: .board),
+                serif: try c.decodeIfPresent(Bool.self, forKey: .serif) ?? false)
+            return
+        }
+        let finish = try c.decode(String.self, forKey: .finish)
         func number(_ key: Key) throws -> Double { try c.decode(Double.self, forKey: key) }
         switch kind {
         case "box":

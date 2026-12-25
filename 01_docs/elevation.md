@@ -332,3 +332,6 @@ Sakhir, Hungaroring, Zandvoort, Madrid).
 - Suzuka's bridge is set by hand (`crossing.rise`, 6.2 m): [track.md](track.md#crossings).
 - The **pit lanes** lie level with the road beside them: [pitlane.md](pitlane.md#level-with-the-road-2-4m).
 - Online: protocol v20, the same circuits with other heights (v21: Zandvoort's banking, the new Monza; v22: the twelve new circuits' corners and run-offs; v23: the first thirteen's; v24–v26: Jeddah's real shape, its road out to the walls, its real kerbs).
+
+Piacenza (2.4r) has no lap to take z from: its road follows the land (EU-DEM), smoothed (`landRoad`), 15.7 m between
+its ends, +2.4% / −5.3% at the steepest.

@@ -66,6 +66,8 @@ nonisolated struct SceneryParts: Sendable {
         case brakeBoard, lightPanel, marshalWhite, extinguisher
         /// A finish of the circuit's own props (`CircuitProps`); `far`: on the horizon.
         case prop(String, far: Bool)
+        /// A sheet of the circuit's painted boards (`SignSheets`: Piacenza's shop signs).
+        case sign(Int)
         /// Las Vegas' (`LasVegasScenery.swift`): the Sphere's LEDs, the Eiffel Tower's gilded steel and lit
         /// platforms, the Strat's concrete, the hotels' neon.
         case ledSphere, goldSteel, goldLight, stratConcrete, neon(Int)
@@ -145,7 +147,8 @@ nonisolated enum SceneryGeometry {
         let lakeLevels = lakes.map { Ground.lakeLevel(dry, $0) }
         let waters = lakes + (look.inlandWater ? sea : [])
         // Settled under the pit lane in every mode: it is drawn at its heights.
-        let grid = Ground.grid(laneOnGround, height: waters.isEmpty ? dry : Ground.withLakes(dry, waters), routes: true)
+        let moated = Ground.withMoats(waters.isEmpty ? dry : Ground.withLakes(dry, waters), scenery.moats ?? [])
+        let grid = Ground.grid(laneOnGround, height: moated, routes: true)
         let ground: (Vec2) -> Double = { grid.height($0) ?? 0 }
         // The town's water: the sea at 0, or inland, each piece at its own level.
         var waterLevel: (Vec2) -> Double = { _ in 0 }
@@ -156,6 +159,7 @@ nonisolated enum SceneryGeometry {
             }
         }
         addGround(&parts, grid, look)
+        if let lawns = scenery.lawns { addLawns(&parts, grid, lawns) }
 
         parts.wallStyles = wallStyles(track, scenery, look.barrier)
         var keepClear: [Circle] = []
@@ -295,6 +299,28 @@ nonisolated enum SceneryGeometry {
         addFarLand(&low, grid)
         parts[.groundLow] = low
         parts[.groundHigh] = high
+    }
+
+    /// Lawns lie this far over the paving under them (m).
+    private static let lawnLift: Float = 0.06
+
+    /// Grass on a paved town: over the ground, in its planes.
+    private static func addLawns(_ parts: inout SceneryParts, _ grid: Ground.Grid, _ rings: [[Vec2]]) {
+        let corners = Lawns.triangles(grid, rings).map { SIMD3<Float>($0) }
+        parts.edit(.groundHigh) { mesh in
+            for k in stride(from: 0, to: corners.count, by: 3) {
+                let (a, b, c) = (corners[k], corners[k + 1], corners[k + 2])
+                let across = simd_cross(b - a, c - a)
+                guard simd_length(across) > 1e-6 else { continue }
+                let base = UInt32(mesh.positions.count)
+                for p in [a, b, c] {
+                    mesh.positions.append(p + SIMD3(0, lawnLift, 0))
+                    mesh.normals.append(simd_normalize(across))
+                    mesh.uvs.append(SIMD2(p.x, p.z) / 10)
+                }
+                mesh.indices += [base, base + 1, base + 2]
+            }
+        }
     }
 
     /// How far past the grid its land runs on (m), and the steps it is drawn in there.
@@ -568,12 +594,14 @@ nonisolated enum SceneryGeometry {
             } else {
                 if b.height > tower {
                     parts[.glass].walls(ring, bottom: Float(b.base), top: top, bay: 3, floor: 3.6)
-                } else if look.props, b.height < tower, ringArea(ring) > hallArea {
+                } else if look.props, !look.tiledRoofs, b.height < tower, ringArea(ring) > hallArea {
                     parts[.hallWall].walls(ring, bottom: Float(b.base), top: top, bay: 12, floor: Float(b.height))
                 } else {
                     parts[.facade(pick)].walls(ring, bottom: Float(b.base), top: top)
                 }
-                if domes.contains(index) {
+                if look.tiledRoofs, b.height <= 20 {
+                    addTiledRoof(&parts, ring, top: top)
+                } else if domes.contains(index) {
                     if case .mexico = look.landmarks { addSmoothDome(&parts, ring, top: top) } else { addDome(&parts, ring, top: top) }
                 } else {
                     let slab = b.height <= 20 && look.flatRoofs > 0 && roofs.next() < look.flatRoofs
@@ -585,6 +613,39 @@ nonisolated enum SceneryGeometry {
         // Marina Bay Sands: its three towers are buildings; the SkyPark joins them on top.
         let sands = city.filter { $0.landmark == "sands" }
         if sands.count > 1 { addSkyPark(&parts, sands) }
+    }
+
+    /// Metres per repeat of the clay tiles.
+    private static let tilesTile: Float = 3
+
+    /// A hipped roof of clay tiles over a house (`HipRoof`), or a flat one where none fits.
+    private static func addTiledRoof(_ parts: inout SceneryParts, _ ring: [Vec2], top: Float) {
+        guard let roof = HipRoof(over: ring) else {
+            parts[.roofTiles].polygon(ring, y: top, tile: tilesTile)
+            return
+        }
+        let ridge = top + Float(roof.rise)
+        parts.edit(.roofTiles) { mesh in
+            for i in ring.indices {
+                let k = (i + 1) % ring.count
+                let along = (ring[k] - ring[i]) * (1 / ring[i].distance(to: ring[k]))
+                let corners = [(ring[i], top), (ring[k], top), (roof.inner[k], ridge), (roof.inner[i], ridge)]
+                let points = corners.map { SIMD3(Float($0.0.x), $0.1, Float($0.0.z)) }
+                var normal = simd_normalize(simd_cross(points[1] - points[0], points[3] - points[0]))
+                let up = normal.y > 0
+                if !up { normal = -normal }
+                let base = UInt32(mesh.positions.count)
+                for (p, (q, y)) in zip(points, corners) {
+                    let rise = y - top
+                    mesh.positions.append(p)
+                    mesh.normals.append(normal)
+                    // Along the eaves and up the slope, in metres.
+                    mesh.uvs.append(SIMD2(Float((q - ring[i]).dot(along)), rise * 2.58) / tilesTile)
+                }
+                mesh.indices += (up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map { base + $0 }
+            }
+        }
+        parts[.roofTiles].polygon(roof.inner, y: ridge, tile: tilesTile)
     }
 
     /// Las Vegas' hotels from this height on wear neon (m), in this many colours.
@@ -963,7 +1024,9 @@ nonisolated enum SceneryGeometry {
         }
         // The layout's own trees (a town's streets), and a line of them behind the walls.
         let planted = (scenery.palms ?? []).filter(free)
-        let behind = wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: planted)
+        let behind =
+            look.wallTrees
+            ? wallTreeSpots(track, scenery, blocked: blocked, avoid: keepClear, taken: spots.filter(free), palms: planted) : []
         var wallRandom = SceneryRandom(17)
         for (row, kinds) in [(planted, look.planted ?? look.trees), (behind, look.trees)] {
             for spot in row {

@@ -962,3 +962,29 @@
   photographs, checked against the FIA's figure for turn 27, give ~12 m from wall to wall there, as the game had. What
   was wrong was the kerbs on both sides, which hid 1.6 m of asphalt, and the bare run-offs. So those were
   corrected (opt-in: `kerbStretches`, `murals`), not the width stretched past reality.
+
+## 2026-12-25 — Piacenza, a circuit of our own (2.4r)
+
+- **Real size, no fitted scale**: the scale matches a real pole on the other circuits. Here there is none, and
+  the town's houses have to stand where they do.
+- **Corners on real open ground**: the plain streets gave a lap 89% flat out. The chicanes use the squares
+  (Cavalli, Cittadella), the bastion and the long way round the roundabouts, so no house is moved for them.
+- **The heights are the land's, smoothed**: no car has measured them.
+- **Grass over paving, not a second ground**: the lawns are cut along the ground's triangles, so both lie in
+  the same planes at any height, without one showing through the other.
+- **380 m of town**: at 180 m the squares looked out on empty paving. The circuit's web chunk is the
+  largest (336 kB compressed); it loads only when Piacenza is chosen.
+- **At the end of the menu**, after the season's circuits.
+
+## 2026-12-26 — Piacenza's second lap and its shops (2.4r.2)
+
+- **The Corso driven away from the square**: the owner's way (Via Taverna … Via Garibaldi, out beside Astrua, "then on
+  with all the other shops") leaves Astrua's corner towards the Facsal. So the lap reaches Piazza Cavalli
+  from the other side, by Stradone Farnese, the Duomo and Via XX Settembre; Via XXIV Maggio and Via IV
+  Novembre are out.
+- **Houses cut back, not left out** (`cityTrims`): Via Croce is 4 m wide. Leaving out what is too near would have
+  emptied its two sides.
+- **Shops are props, not textures of the houses**: one list from the map, one function (`props/shops.ts`), and the
+  Mac gets the same solids in its JSON. A `sign` solid carries the text; both apps draw all of them on a
+  few sheets, so hundreds of signs cost a few draw calls.
+- **No invented names**: the gaps on the shopping streets are windows without a sign.

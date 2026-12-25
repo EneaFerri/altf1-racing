@@ -183,6 +183,8 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
   readonly crowd?: Surface;
   /** Distance boards before the bends braked for (Monza's). */
   readonly brakeBoards?: boolean;
+  /** The town's low houses under hipped roofs of clay tiles, not flat ones (Piacenza). */
+  readonly tiledRoofs?: boolean;
   /**
    * A night race (Singapore, Las Vegas): floodlight poles behind the walls, one every
    * `floodlightSpacing` m per side, and stars. The dark sky and bright light are the look's own.
@@ -209,6 +211,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     inlandWater = false,
     crowd,
     brakeBoards = false,
+    tiledRoofs = false,
     night,
     ...theme
   } = look;
@@ -235,7 +238,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         steppedStands,
         pitBuilding,
         backdrop,
-        { stadium, extra, crowd },
+        { stadium, extra, crowd, tiledRoofs },
         ground,
         night !== undefined,
         wet ? lakes.map((ring) => ({ ring, level: lakeLevel(wet(track), ring) })) : [],
@@ -263,7 +266,7 @@ export function withProps(
     RealCircuitLook,
     'kerb' | 'runoff' | 'murals' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset'
   > & {
-    readonly ground: Pick<TrackTheme['ground'], 'margin' | 'tint'> &
+    readonly ground: Pick<TrackTheme['ground'], 'margin' | 'tint' | 'lawns' | 'depth'> &
       Partial<Pick<TrackTheme['ground'], 'surface' | 'tile'>>;
   },
 ): RealCircuitLook {
@@ -394,7 +397,7 @@ function buildScenery(
   steppedStands: boolean,
   pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
-  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd'>,
+  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd' | 'tiledRoofs'>,
   ground: Ground,
   night: boolean,
   lakes: readonly { readonly ring: readonly Vec2[]; readonly level: number }[],
@@ -580,6 +583,7 @@ function buildScenery(
         town.city.filter((b) => !(b.landmark in landmarks) && !replaced(b)),
         11,
         night,
+        own.tiledRoofs,
       ),
       onWater(createYachts(boats, 19)),
       onWater(createSea(town.sea, town.islands, night)),

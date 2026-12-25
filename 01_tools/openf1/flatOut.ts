@@ -209,6 +209,7 @@ export function difficultyOf(
     only === undefined ? runs(lap[0]!, (state) => findLap(state, 'bot')!.laps > 1, STUCK_LAP) : [];
   return {
     corners,
-    neverLifting: whole.length > 0 ? Math.min(...whole) / TICK_RATE - profile.pole.time : null,
+    neverLifting:
+      whole.length > 0 && profile.pole ? Math.min(...whole) / TICK_RATE - profile.pole.time : null,
   };
 }

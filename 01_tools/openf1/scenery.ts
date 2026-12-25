@@ -24,7 +24,7 @@ import { elevationOf } from './elevation.ts';
 import { generate, toGame } from './generate.ts';
 import { realLocator, type RealLocation } from './locate.ts';
 import { PIT_LANE_WIDTH, PIT_WALL, pitLaneOf, realPitLane, wrapped } from './pitLane.ts';
-import { chain, type Point } from './geometry.ts';
+import { chain, insidePolygon, mean, type Point } from './geometry.ts';
 import {
   osmPath,
   osmToProfile,
@@ -36,7 +36,9 @@ import {
   type RawOsmCircuit,
   type RawScenery,
   type SceneryFeature,
+  type ShopTrade,
 } from './openf1.ts';
+import { shopFronts, type Shop, type ShopFront } from './shops.ts';
 
 /** Another public server with OVERPASS_URL, when the main one is down (README.md). */
 const OVERPASS = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter';
@@ -64,6 +66,10 @@ const TYPE_HEIGHT: Readonly<Record<string, number>> = {
   cathedral: 25,
 };
 const TOWN_HEIGHT = 18;
+/** With `townHeights`: up to this area a building is a shed, up to the next one a small house (m²). */
+const SHED_AREA = 45;
+const SMALL_AREA = 110;
+const SHED_HEIGHT = 3.2;
 /** Surroundings: a park building's height when OSM has none (m): sports halls, stands, sheds. */
 const PARK_HEIGHT = 8;
 /** Surroundings: buildings and lakes at least this far beyond the wall (m). */
@@ -94,6 +100,10 @@ const CITY_REACH = 200;
 const CITY_GAP = 1.5;
 /** Town: footprints simplified to this tolerance (m). */
 const SIMPLIFY = 0.5;
+/** `cityTrims`: the cut's points this far apart, simplified this much (m), the least ground left (m²). */
+const TRIM_STEP = 1;
+const TRIM_TOLERANCE = 0.12;
+const TRIM_AREA = 6;
 /**
  * Old town walls (`cityWalls`): their thickness (m, real), their gap behind the game's wall (m) and
  * a spot every this many metres along them (real).
@@ -118,7 +128,58 @@ const GARAGE_DEPTH = 10;
 const GARAGE_CHUNK = 60;
 const GARAGE_ENDS = 0.15;
 
+/** Shops: within this of the lap (m, real). */
+const SHOP_REACH = 70;
+/** Fronts this near the lap's middle belong to its shopping streets (`shops.fill`, m). */
+const FILL_REACH = 16;
+/** OSM's kinds of shop by what their fronts look like; the others: `home`. */
+const SHOP: Readonly<Record<string, ShopTrade>> = {
+  ...of('fashion', 'clothes shoes boutique bag leather fashion_accessories tailor fabric sports'),
+  ...of('jewellery', 'jewelry watches antiques art'),
+  ...of('beauty', 'perfumery cosmetics hairdresser beauty massage tattoo'),
+  ...of('pharmacy', 'chemist herbalist'),
+  ...of(
+    'food',
+    'bakery butcher greengrocer supermarket convenience deli cheese seafood food pasta',
+  ),
+  ...of('sweets', 'chocolate confectionery pastry ice_cream coffee tea wine alcohol'),
+  ...of('tobacco', 'tobacco newsagent lottery e-cigarette kiosk'),
+  ...of('books', 'books stationery copyshop photo music toys gift'),
+  ...of('tech', 'electronics computer mobile_phone telecommunication hifi video_games'),
+  ...of('office', 'travel_agency estate_agent insurance laundry dry_cleaning optician'),
+  ...of('office', 'hearing_aids medical_supply'),
+};
+const AMENITY: Readonly<Record<string, ShopTrade>> = {
+  ...of('bar', 'bar cafe pub'),
+  ...of('restaurant', 'restaurant fast_food'),
+  ...of('sweets', 'ice_cream'),
+  ...of('bank', 'bank'),
+  ...of('pharmacy', 'pharmacy'),
+};
+/** The sign of one OSM has no name for. */
+const SIGN: Readonly<Record<ShopTrade, string>> = {
+  fashion: 'Abbigliamento',
+  jewellery: 'Gioielleria',
+  beauty: 'Parrucchiere',
+  pharmacy: 'Farmacia',
+  food: 'Alimentari',
+  sweets: 'Gelateria',
+  bar: 'Bar',
+  restaurant: 'Trattoria',
+  bank: 'Banca',
+  tobacco: 'Tabacchi',
+  books: 'Cartoleria',
+  tech: 'Elettronica',
+  office: 'Ottica',
+  home: 'Casalinghi',
+};
+function of(trade: ShopTrade, kinds: string): Record<string, ShopTrade> {
+  return Object.fromEntries(kinds.split(' ').map((kind) => [kind, trade]));
+}
+
 const circuit = circuitById(process.argv[2] ?? '');
+/** Whether OSM's waters are kept (`CircuitConfig.dry`: none). */
+const drawsWater = Boolean(circuit.surroundings || circuit.town) && !circuit.dry;
 if (process.argv.includes('--fetch') || !existsSync(sceneryPath(circuit.id))) {
   await fetchScenery();
 }
@@ -128,6 +189,7 @@ async function fetchScenery(): Promise<void> {
   const track = readJson<RawOsmCircuit>(osmPath(circuit.id));
   // The circuit's relation, or (where OSM has none: Jeddah) its own ways by id.
   const own = circuit.osmWays;
+  const ownLap = circuit.ownLap !== undefined;
   const lats = track.ways.flat().map(([lat]) => lat);
   const lons = track.ways.flat().map(([, lon]) => lon);
   const bbox = [
@@ -150,7 +212,7 @@ async function fetchScenery(): Promise<void> {
   way["man_made"="pier"](${b});
   way["leisure"="swimming_pool"](${b});
   node["natural"="tree"](${b});
-  ${own ? 'way.circuit' : 'way(r.circuit)'}["tunnel"];${(circuit.landmarks ?? [])
+  ${ownLap ? '' : `${own ? 'way.circuit' : 'way(r.circuit)'}["tunnel"];`}${(circuit.landmarks ?? [])
     .map(
       (l) =>
         `\n  node["name"=${JSON.stringify(l.name)}](${b});` +
@@ -162,12 +224,13 @@ async function fetchScenery(): Promise<void> {
     : '';
   const query = `[out:json][timeout:180];
 ${
-  own
-    ? `way(id:${[...own.track, ...own.pitLane].join(',')})->.circuit;`
-    : `relation(${circuit.osmRelation})->.circuit;`
+  ownLap
+    ? ''
+    : own
+      ? `way(id:${[...own.track, ...own.pitLane].join(',')})->.circuit;`
+      : `relation(${circuit.osmRelation})->.circuit;`
 }
-(
-  .circuit;
+(${ownLap ? '' : '\n  .circuit;'}
   way["building"](${bbox});
   way["landuse"="forest"](${bbox});
   way["natural"="wood"](${bbox});
@@ -179,6 +242,17 @@ ${
     circuit.surroundings || circuit.town
       ? `\n  way["natural"="water"](${bbox});\n  relation["natural"="water"](${bbox});` +
         (circuit.surroundings ? `\n  relation["building"](${bbox});` : '')
+      : ''
+  }${
+    circuit.lawns
+      ? `\n  way["landuse"~"^(grass|meadow|recreation_ground|village_green|farmland)$"](${bbox});` +
+        `\n  way["leisure"~"^(park|garden|pitch)$"](${bbox});` +
+        `\n  relation["leisure"~"^(park|garden)$"](${bbox});`
+      : ''
+  }${
+    circuit.shops
+      ? `\n  nwr["shop"](${bbox});\n  nwr["amenity"~"^(${Object.keys(AMENITY).join('|')})$"](${bbox});` +
+        `\n  nwr["office"~"^(insurance|estate_agent|travel_agent|financial)$"](${bbox});`
       : ''
   }${town}
 );
@@ -209,6 +283,18 @@ out geom;`;
   const features: SceneryFeature[] = [];
   for (const e of elements) {
     const tags = e.tags ?? {};
+    const trade = circuit.shops ? tradeOf(tags) : undefined;
+    if (trade) {
+      const line = e.geometry ?? (e.lat !== undefined ? [{ lat: e.lat, lon: e.lon! }] : []);
+      const points = geometry(line);
+      if (points.some(nearCircuit(track, SHOP_REACH))) {
+        const at = [0, 1].map((k) => mean(points.map((p) => p[k]!))) as [number, number];
+        const label = tags.name ?? tags.brand ?? tags.operator ?? SIGN[trade];
+        features.push({ kind: 'shop', name: label, points: [at], trade });
+      }
+      // A node is nothing more; a building with a shop in it is a building too.
+      if (!tags.building) continue;
+    }
     // A landmark fetched by its id goes by its own name, whatever OSM calls it (Jeddah's, in Arabic).
     const byId = circuit.landmarks?.find(
       (l) => (e.type === 'way' && l.osmWay === e.id) || (e.type === 'node' && l.osmNode === e.id),
@@ -226,7 +312,7 @@ out geom;`;
       continue;
     }
     if (e.type === 'relation') {
-      if (tags.natural === 'water' && (circuit.surroundings || circuit.town)) {
+      if (tags.natural === 'water' && drawsWater) {
         const outer = (e.members ?? [])
           .filter((m) => m.type === 'way' && m.role === 'outer' && m.geometry)
           .map((m) => geometry(m.geometry!));
@@ -234,6 +320,14 @@ out geom;`;
         if (ring && ring.some(near) && !wholeSea(ring)) {
           features.push({ kind: 'water', name, points: ring });
         }
+        continue;
+      }
+      if (circuit.lawns && tags.leisure) {
+        const outer = (e.members ?? [])
+          .filter((m) => m.type === 'way' && m.role === 'outer' && m.geometry)
+          .map((m) => geometry(m.geometry!));
+        const ring = joinRing(outer);
+        if (ring) features.push({ kind: 'lawn', name, points: ring });
         continue;
       }
       if (tags.building && (circuit.town || circuit.surroundings)) {
@@ -249,7 +343,7 @@ out geom;`;
                   kind: 'townBuilding',
                   name,
                   points: ring,
-                  height: heightOf(tags, circuit.townHeight),
+                  height: heightOf(tags, townHeight(ring, e.id)),
                 }
               : { kind: 'building', name, points: ring, height: heightOf(tags, PARK_HEIGHT) },
           );
@@ -276,7 +370,7 @@ out geom;`;
     }
     const stadium = circuit.stadiums?.find((st) => st.osmWay === e.id);
     if (stadium) features.push({ kind: 'stadium', name: stadium.name, points });
-    else if (tags.natural === 'water' && (circuit.surroundings || circuit.town)) {
+    else if (tags.natural === 'water' && drawsWater) {
       if (points.some(near) || isLandmark(name)) features.push({ kind: 'water', name, points });
     } else if (circuit.town && tags.tunnel && tags.tunnel !== 'building_passage' && tags.highway) {
       // A real tunnel (Monaco's); a passage under a building's bridge (Singapore's Raffles
@@ -290,7 +384,7 @@ out geom;`;
           kind: 'townBuilding',
           name,
           points,
-          height: heightOf(tags, circuit.townHeight),
+          height: heightOf(tags, townHeight(points, e.id)),
         });
       } else if (circuit.surroundings) {
         features.push({ kind: 'building', name, points, height: heightOf(tags, PARK_HEIGHT) });
@@ -300,6 +394,8 @@ out geom;`;
     else if (tags.leisure === 'swimming_pool') features.push({ kind: 'pool', name, points });
     else if (tags.landuse === 'forest' || tags.natural === 'wood') {
       features.push({ kind: 'wood', name, points });
+    } else if (circuit.lawns && (tags.landuse || tags.leisure) && points.length > 3) {
+      features.push({ kind: 'lawn', name, points });
     } else if (tags.highway === 'raceway') {
       features.push({ kind: 'raceway', name, points });
     }
@@ -324,6 +420,13 @@ out geom;`;
   );
 }
 
+/** What a shop, bar or office of OSM's sells; undefined: none of them. */
+function tradeOf(tags: Record<string, string>): ShopTrade | undefined {
+  if (tags.shop && !['vacant', 'no', 'mall'].includes(tags.shop)) return SHOP[tags.shop] ?? 'home';
+  if (tags.amenity) return AMENITY[tags.amenity];
+  return tags.office ? 'office' : undefined;
+}
+
 /** Posts an Overpass query; retried with growing waits while the server is busy (429, 502–504). */
 async function overpass(query: string): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
@@ -331,7 +434,7 @@ async function overpass(query: string): Promise<Response> {
       method: 'POST',
       // Overpass refuses requests without a user agent.
       headers: {
-        'User-Agent': 'AltF1-Racing track tool',
+        'User-Agent': 'track-tool/1.0',
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: `data=${encodeURIComponent(query)}`,
@@ -352,6 +455,29 @@ function heightOf(tags: Record<string, string>, fallback = TOWN_HEIGHT): number 
   const levels = parseFloat(tags['building:levels'] ?? '');
   if (levels > 0) return levels * LEVEL_HEIGHT + 1;
   return TYPE_HEIGHT[tags.building ?? ''] ?? fallback;
+}
+
+/**
+ * The height of a town building OSM gives none for: the circuit's one, or with `townHeights` a
+ * likely one between those two (a shed's under it) by its area and its OSM id: always the same.
+ */
+function townHeight(ring: readonly (readonly [number, number])[], id: number): number | undefined {
+  if (!circuit.townHeights) return circuit.townHeight;
+  const [low, high] = circuit.townHeights;
+  const [lat0, lon0] = ring[0]!;
+  const perLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const metres = ring.map(([lat, lon]) => [(lon - lon0) * perLon, (lat - lat0) * 110574] as const);
+  const area = Math.abs(
+    metres.reduce((sum, [x, y], i) => {
+      const [bx, by] = metres[(i + 1) % metres.length]!;
+      return sum + (x * by - bx * y) / 2;
+    }, 0),
+  );
+  if (area < SHED_AREA) return SHED_HEIGHT;
+  // Golden-ratio hash of the id: spread evenly over 0–1.
+  const pick = (id * 0.6180339887) % 1;
+  const top = area < SMALL_AREA ? (low + high) / 2 : high;
+  return Math.round((low + (top - low) * pick) * 2) / 2;
 }
 
 /** Joins ways sharing end nodes into one closed ring (null if they don't close). */
@@ -630,17 +756,37 @@ function writeLayout(): void {
     if (typeof where !== 'number') return { name, ring: [toWorld(toProfile(where))] };
     const f = raw.features.find((g) => g.kind === 'place' && g.name === name);
     if (!f) throw new Error(`${name}: not in the data, run with --fetch`);
-    return {
-      name,
-      ring: simplify(f.points.map((p) => toWorld(toProfile(p))).slice(0, -1), SIMPLIFY),
-    };
+    const points = f.points.map((p) => toWorld(toProfile(p)));
+    const [first, last] = [f.points[0]!, f.points[f.points.length - 1]!];
+    // An open way is a line (a stretch of town walls): kept whole, and nothing stands inside it.
+    if (first[0] !== last[0] || first[1] !== last[1]) return { name, ring: points, line: true };
+    const ring = simplify(points.slice(0, -1), SIMPLIFY);
+    const gap = circuit.cityGap ?? CITY_GAP;
+    return { name, ring: (circuit.cityTrims && trimmed(track, ring, gap)) || ring };
   });
-  const footprints = places.map((p) => p.ring).filter((ring) => ring.length >= 3);
+  const footprints = places
+    .filter((p) => !('line' in p))
+    .map((p) => p.ring)
+    .filter((ring) => ring.length >= 3);
 
   // Woods: absolute, in game coordinates.
   const woods = raw.features
     .filter((f) => f.kind === 'wood' && f.points.length >= 4)
     .map((f) => f.points.map((p) => toWorld(toProfile(p))));
+
+  // Grass and moats: absolute, in game coordinates.
+  const moats = (circuit.moats ?? []).map(({ level, ring }) => ({
+    level,
+    ring: ring.map((p) => toWorld(toProfile(p))),
+  }));
+  const lawns = [
+    ...moats.map((m) => m.ring),
+    ...(circuit.fields ?? []).map((ring) => ring.map((p) => toWorld(toProfile(p)))),
+    ...raw.features
+      .filter((f) => f.kind === 'lawn')
+      .map((f) => simplify(f.points.map((p) => toWorld(toProfile(p))).slice(0, -1), SIMPLIFY))
+      .filter((ring) => ring.length >= 3),
+  ];
 
   const surroundings = circuit.surroundings
     ? parkLayers(
@@ -694,15 +840,20 @@ function writeLayout(): void {
           ...cityWalls.map((w) => w.footprint),
         ]
           .map((f) => f.map((spot) => fromSpot(track, spot)))
-          .concat(footprints),
+          .concat(circuit.tightPlaces ? [] : footprints),
         (PIT_LANE_WIDTH * circuit.scale) / 2 + GARAGE_DEPTH * circuit.scale + 2,
         tunnels.length > 0 ? null : tunnelSpan(tunnelWays.flat(), relative),
         circuit.landmarks ?? [],
         circuit.townReach !== undefined ? circuit.townReach * circuit.scale : CITY_REACH,
         palmRowSpots(circuit.palmRows ?? [], profile.length),
         drivableLane,
+        circuit.cityGap ?? CITY_GAP,
+        circuit.treeGap ?? TREE_GAP,
+        circuit.tightPlaces ? footprints : [],
+        circuit.cityTrims ?? false,
       )
     : null;
+  const shops = town ? shopsOf(raw, track, (p) => toWorld(toProfile(p)), town, footprints) : [];
 
   const pt = ([x, z]: readonly number[]): string => `vec2(${round(x!)}, ${round(z!)})`;
   const spots = (list: readonly Spot[]): string =>
@@ -712,6 +863,7 @@ function writeLayout(): void {
     `// — do not edit by hand: change the tool and re-run it (see 01_docs/themes.md).`,
     `import { vec2, type Vec2 } from '@altf1/shared';`,
     `import type { TrackSpot } from '../scenery/placement';`,
+    ...(circuit.shops ? [`import type { ShopFront } from '../scenery/shops';`] : []),
     ``,
     `/** ${circuit.name}'s real grandstands (OSM \`building=grandstand\`): footprints beside the track. */`,
     `export const ${circuit.constName}_STANDS: readonly {`,
@@ -818,6 +970,38 @@ function writeLayout(): void {
         ]
       : []),
     ...(town ? townLines(circuit.constName, town, pt) : []),
+    ...(circuit.lawns
+      ? [
+          ``,
+          `/** Grass on the paved town: the moats, and OSM's parks, gardens and meadows. */`,
+          `export const ${circuit.constName}_LAWNS: readonly (readonly Vec2[])[] = [`,
+          ...lawns.map((ring) => `  [${ring.map(pt).join(', ')}],`),
+          `];`,
+          ``,
+          `/** The dry moats under the town's walls: outlines, and the height of their bottom (m). */`,
+          `export const ${circuit.constName}_MOATS: readonly {`,
+          `  readonly level: number;`,
+          `  readonly ring: readonly Vec2[];`,
+          `}[] = [`,
+          ...moats.map((m) => `  { level: ${m.level}, ring: [${m.ring.map(pt).join(', ')}] },`),
+          `];`,
+          ``,
+        ]
+      : []),
+    ...(circuit.shops
+      ? [
+          ``,
+          `/** Shops, bars and banks beside the lap (OSM), on the fronts of their buildings. */`,
+          `export const ${circuit.constName}_SHOPS: readonly ShopFront[] = [`,
+          ...shops.map(
+            (s) =>
+              `  { name: ${JSON.stringify(s.name)}, trade: '${s.trade}', at: ${pt(s.at)}, ` +
+              `yaw: ${round(s.yaw, 3)}, width: ${round(s.width, 2)}, room: ${round(s.room, 2)} },`,
+          ),
+          `];`,
+          ``,
+        ]
+      : []),
     ...(circuit.cityWalls
       ? [
           ``,
@@ -1033,10 +1217,10 @@ interface Town {
 }
 
 /**
- * A town circuit's layers in game coordinates. Buildings within `reach`, pushed out to CITY_GAP
+ * A town circuit's layers in game coordinates. Buildings within `reach`, pushed out to `cityGap`
  * beyond the wall (the street canyon stays); dropped where they straddle the track, except over
  * the tunnel (they stand on its roof) and where they'd stand on the stands, pits or pit lane
- * (`occupied` footprints, plus `laneReach` around their points). The sea from the coastline
+ * (`occupied` footprints, plus `laneReach` around their points) or on a `tight` one. The sea from the coastline
  * (OSM: land on the left) and the inland water, kept SEA_GAP beyond the wall; piers, pools and
  * trees clear of it.
  */
@@ -1051,6 +1235,10 @@ function townLayers(
   reach: number,
   palmSpots: readonly Spot[],
   drivableLane: readonly Point[],
+  cityGap: number,
+  treeGap: number,
+  tight: readonly Point[][],
+  trims: boolean,
 ): Town {
   const world = (f: SceneryFeature): Point[] => f.points.map((p) => toWorld(p));
   const loc = ([x, z]: Point) => locateOnTrack(track, vec2(x, z));
@@ -1113,7 +1301,22 @@ function townLayers(
     const locs = ring.map(loc);
     if (!landmark && locs.every((l) => Math.abs(l.lateral) > reach)) continue;
     if (ring.some(onOccupied)) continue;
-    const near = locs.filter((l) => beyondWall(track, l) < CITY_GAP);
+    if (tight.some((f) => insidePolygon(centre(ring), f) || insidePolygon(centre(f), ring)))
+      continue;
+    const near = locs.filter((l) => beyondWall(track, l) < cityGap);
+    if (trims) {
+      const left = trimmed(track, ring, cityGap);
+      if (left && !left.some((p) => clearance(track, p) < cityGap / 4) && !overTrack(left)) {
+        city.push({
+          points: left,
+          height: f.height ?? TOWN_HEIGHT,
+          base: 0,
+          name: f.name,
+          landmark,
+        });
+      }
+      continue;
+    }
     const straddles =
       near.length > 0 && locs.some((l) => Math.sign(l.lateral) !== Math.sign(near[0]!.lateral));
     if (straddles) {
@@ -1129,8 +1332,8 @@ function townLayers(
       }
       continue;
     }
-    const pushed = ring.map((p) => pushOut(p, CITY_GAP));
-    if (pushed.some((p) => clearance(track, p) < CITY_GAP - 0.5)) continue; // between two stretches
+    const pushed = ring.map((p) => pushOut(p, cityGap));
+    if (pushed.some((p) => clearance(track, p) < (cityGap * 2) / 3)) continue; // between two stretches
     // Over the track with every corner beyond the walls (a building bridging the road: Singapore's
     // Raffles Boulevard): it would stand on it.
     if (overTrack(pushed)) continue;
@@ -1217,12 +1420,14 @@ function townLayers(
   const palms = raw.features
     .filter((f) => f.kind === 'tree')
     .map((f) => world(f)[0]!)
-    .filter((p) => clearance(track, p) >= TREE_GAP)
-    .filter((p) => !city.some((b) => insidePolygon(p, b.points)));
+    .filter((p) => clearance(track, p) >= treeGap)
+    .filter(
+      (p) => ![...city.map((b) => b.points), ...tight].some((ring) => insidePolygon(p, ring)),
+    );
   // The rows placed by hand: on land, off the buildings, stands and pits (the drivable lane too).
   const rowPalms = palmSpots
     .map((spot) => fromSpot(track, spot))
-    .filter((p) => clearance(track, p) >= TREE_GAP)
+    .filter((p) => clearance(track, p) >= treeGap)
     .filter((p) => !onOccupied(p))
     .filter((p) => polylineDistance(p, drivableLane) >= laneReach / 2)
     .filter((p) => ![...sea, ...city.map((b) => b.points)].some((ring) => insidePolygon(p, ring)));
@@ -1236,6 +1441,77 @@ function townLayers(
     palms: [...palms, ...rowPalms],
     tunnel,
   };
+}
+
+/**
+ * `ring` cut back along the wall, `gap` beyond it, on the side of the road most of it is on; null
+ * when nothing worth building is left.
+ */
+function trimmed(track: Track, ring: readonly Point[], gap: number): Point[] | null {
+  const fine = ring.flatMap((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / TRIM_STEP));
+    return Array.from({ length: count }, (_, k): Point => {
+      const f = k / count;
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    });
+  });
+  const locs = fine.map(([x, z]) => locateOnTrack(track, vec2(x, z)));
+  const side = locs.reduce((sum, l) => sum + Math.sign(l.lateral), 0) >= 0 ? 1 : -1;
+  const cut = fine.map((p, i): Point => {
+    const l = locs[i]!;
+    // Beyond the wall of its own side, also from across the middle of the road.
+    const beyond = beyondWall(track, { ...l, lateral: side * 1e-6 }) + side * l.lateral;
+    const missing = gap - beyond;
+    if (missing <= 0) return p;
+    return [p[0] - l.tangent.z * side * missing, p[1] + l.tangent.x * side * missing];
+  });
+  const left = simplify(cut, TRIM_TOLERANCE);
+  const area = left.reduce((sum, [x, z], i) => {
+    const [bx, bz] = left[(i + 1) % left.length]!;
+    return sum + (x * bz - bx * z) / 2;
+  }, 0);
+  return left.length >= 3 && Math.abs(area) >= TRIM_AREA ? left : null;
+}
+
+/** The circuit's shops (`CircuitConfig.shops`) on the fronts of the `town` and of its own props. */
+function shopsOf(
+  raw: RawScenery,
+  track: Track,
+  toWorld: (p: readonly [number, number]) => Point,
+  town: Town,
+  footprints: readonly Point[][],
+): ShopFront[] {
+  if (!circuit.shops) return [];
+  const { without = [], extra = [], named = {}, bare = [], fill = [] } = circuit.shops;
+  const bares = bare.map(toWorld);
+  const found = raw.features
+    .filter((f) => f.kind === 'shop' && !without.includes(f.name))
+    .map((f): Shop => ({
+      name: named[f.name] ?? f.name,
+      trade: f.trade!,
+      at: toWorld(f.points[0]!),
+    }));
+  const fronts = shopFronts(
+    [...extra.map((s): Shop => ({ ...s, at: toWorld(s.at) })), ...found],
+    [...town.city.map((b) => b.points), ...footprints],
+    track.samples.map((s): Point => [s.position.x, s.position.z]),
+    (p) => clearance(track, p),
+    ([x, z]) => {
+      const { distance, lateral } = locateOnTrack(track, vec2(x, z));
+      return (
+        Math.abs(lateral) < FILL_REACH &&
+        fill.some(([from, to]) => distance > from && distance < to)
+      );
+    },
+    (ring) => bares.some((p) => insidePolygon(p, ring)),
+  );
+  const nameless = fronts.filter((f) => f.name === '').length;
+  console.log(
+    `  ${fronts.length - nameless} shop fronts of ${found.length + extra.length} shops nearby, ` +
+      `${nameless} windows without a name between them`,
+  );
+  return fronts;
 }
 
 /** Distance from `p` to the polyline `line` (Infinity when it has no segment). */
@@ -1637,17 +1913,6 @@ function simplify(ring: readonly Point[], tol: number): Point[] {
   far(mid, ring.length - 1);
   keep[ring.length - 1] = true;
   return ring.filter((_, i) => keep[i]);
-}
-
-/** True when `p` is inside the polygon (even-odd rule). */
-function insidePolygon([x, z]: Point, polygon: readonly Point[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [ax, az] = polygon[i]!;
-    const [bx, bz] = polygon[j]!;
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
-  }
-  return inside;
 }
 
 /**

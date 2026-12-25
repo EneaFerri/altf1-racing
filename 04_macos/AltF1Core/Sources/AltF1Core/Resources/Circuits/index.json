@@ -148,5 +148,11 @@
     "name": "Yas Marina",
     "elevated": true,
     "length": 4830.1
+  },
+  {
+    "id": "piacenza",
+    "name": "Piacenza",
+    "elevated": true,
+    "length": 8001.2
   }
 ]

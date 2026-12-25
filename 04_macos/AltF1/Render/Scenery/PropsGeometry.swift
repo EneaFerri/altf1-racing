@@ -6,11 +6,28 @@ import simd
 /// (the web's `scenery/props.ts`, from the same data). Every circuit from Melbourne on.
 nonisolated extension SceneryGeometry {
     static func addProps(_ parts: inout SceneryParts, _ circuit: CircuitProps, _ ground: (Vec2) -> Double) {
+        let signs = SignSheets(circuit)
         for prop in circuit.props {
             let level = prop.level ?? ground(prop.at)
             let frame = placed(SIMD3(Float(prop.at.x), Float(level), Float(prop.at.z)), yaw: Float(prop.yaw))
             let far = prop.far ?? false
-            for solid in prop.solids { add(&parts, solid, frame, circuit, far: far) }
+            for solid in prop.solids {
+                if let spot = signs.spot(solid) { addSign(&parts, solid, frame, spot) } else { add(&parts, solid, frame, circuit, far: far) }
+            }
+        }
+    }
+
+    /// A painted board: its part of the sheet it is drawn on.
+    private static func addSign(_ parts: inout SceneryParts, _ solid: CircuitProps.Solid, _ frame: simd_float4x4, _ spot: SignSheets.Spot) {
+        guard case let .sign(at, size, yaw, _, _, _, _) = solid else { return }
+        let board = frame * placed(SIMD3<Float>(at), yaw: Float(yaw))
+        let (w, h) = (Float(size.x) / 2, Float(size.y) / 2)
+        let (u0, u1) = (Float(spot.u.lowerBound), Float(spot.u.upperBound))
+        let (v0, v1) = (Float(spot.v.lowerBound), Float(spot.v.upperBound))
+        parts.edit(.sign(spot.sheet)) {
+            $0.face(
+                [board.point(SIMD3(-w, -h, 0)), board.point(SIMD3(w, -h, 0)), board.point(SIMD3(w, h, 0)), board.point(SIMD3(-w, h, 0))],
+                inside: board.point(SIMD3(0, 0, -1)), uv: [SIMD2(u0, v0), SIMD2(u1, v0), SIMD2(u1, v1), SIMD2(u0, v1)])
         }
     }
 
@@ -22,7 +39,9 @@ nonisolated extension SceneryGeometry {
         case .plain, .screen: repeats = 0
         case .concrete, .panels, .lattice: repeats = 4
         case .glass, .windows: repeats = 3.4
+        case .brick, .tiles: repeats = 3
         case .crowd: repeats = 8.8
+        case .vitrine: repeats = 2.7
         }
         return repeats * (finish.lit == nil ? 1 : 8)
     }
@@ -36,6 +55,7 @@ nonisolated extension SceneryGeometry {
         }
         func world(_ p: SIMD3<Double>) -> SIMD3<Float> { frame.point(SIMD3<Float>(p)) }
         switch solid {
+        case .sign: break
         case let .box(finish, at, size, yaw, pitch, roll):
             edit(finish) { mesh, tile in
                 mesh.box(
