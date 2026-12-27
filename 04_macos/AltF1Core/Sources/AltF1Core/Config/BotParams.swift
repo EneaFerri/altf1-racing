@@ -43,6 +43,7 @@ public enum BotDriver {
     static let lookAheadTime: Double = 0.5
     static let steerGain: Double = 2.5
     static let speedLookAheadTime: Double = 0.25
+    static let pitLaneCare: Double = 0.4
     static let edgeMargin: Double = 3
     static let lineSpan: Double = 8
     static let lineIterations = 80

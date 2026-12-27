@@ -12,6 +12,8 @@ struct CircuitSceneryResult {
     /// The track's materials; how each of its walls is drawn.
     let materials: RaceMaterials
     let wallStyles: [WallStyle]
+    /// Whether the pit lane's edges are painted white with the track; else its lines are the props'.
+    let laneLines: Bool
     /// The run-off's surface beside the road, and how it is painted.
     let runoff: CustomMaterial
     let paint: TrackMesh.RunoffPaint?
@@ -83,7 +85,8 @@ enum CircuitSceneryBuilder {
                 seat: PropsTextures.rgb(seat), shirts: (finish?.shirts ?? props?.crowd?.shirts ?? []).map(PropsTextures.rgb))
         }
         return CircuitSceneryResult(
-            entity: root, look: look, materials: try await lifelike.track(), wallStyles: result.parts.wallStyles,
+            entity: root, look: look, materials: try await lifelike.track(laneFloor: props?.pitLane?.floor),
+            wallStyles: result.parts.wallStyles, laneLines: props?.pitLane == nil,
             runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, lifelike), turf: turf, crowd: crowd)
     }
 
@@ -267,7 +270,7 @@ struct SceneryMaterials {
         byPart[.roofSlab] = try lifelike.concrete(SIMD3(0.2, 0.195, 0.185))
         byPart[.oldConcrete] = try lifelike.concrete(SIMD3(0.24, 0.235, 0.215))
         byPart[.hills] = try lifelike.hills()
-        byPart[.pitLane] = try lifelike.lane()
+        byPart[.pitLane] = try lifelike.lane(props?.pitLane?.floor)
         byPart[.lake] = try lifelike.water(look.lake, or: SIMD3(0.016, 0.034, 0.028))
         byPart[.sea] = try lifelike.water(look.seaTint, or: SIMD3(0.007, 0.034, 0.05))
         for (name, finish) in props?.finishes ?? [:] where finish.pattern == .concrete {

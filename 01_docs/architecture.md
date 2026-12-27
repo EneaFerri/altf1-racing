@@ -52,6 +52,8 @@ between them, so motion is smooth at any refresh rate even though the Model tick
   steer, `CarView`), the driver's arms, the front tyres, the mirrors and the nose. All real
   geometry with normal depth, so it shows where the car points and how far lines, kerbs, walls and
   other cars really are; the same car the chase camera sees, nothing hidden or swapped.
+- **Lean** (`leanOf` in `CarView`, `CarPose.lean` on the Mac): the body rolls with the slide, scaled by how much the
+  car goes forwards: none in reverse, where the slip angle is near 180° without any slide.
 - **Wind lines** (`WindLines`): while the followed car is in a slipstream, ~14 thin white streaks
   flow outward along the sides of the screen (never across the car or the HUD). Attached to the
   camera in screen units, same in both views, hidden while looking back. Opacity is

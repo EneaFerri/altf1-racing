@@ -91,6 +91,8 @@ final class RaceRenderer {
     private var update: (any Cancellable)?
     private weak var view: ARView?
     private var frames = 0
+    /// When the next frame is due, where the quality limits them (`holdFrame`).
+    private var nextFrame = 0.0
     /// Towards the sun, or a night race's floodlights.
     private var sunDirection = SIMD3<Float>(0, 1, 0)
     private var night = false
@@ -165,7 +167,6 @@ final class RaceRenderer {
             shadowProjection: .automatic(maximumDistance: quality.shadowDistance), depthBias: 0.12)
         if #available(macOS 27.0, *) { shadow.cascades = .fixed(quality.shadowCascades, bias: 0.85) }
         sun.shadow = shadow
-        if ProcessInfo.processInfo.environment["ALTF1_PROBE"] == "noshadow" { sun.shadow = nil }
         anchor.addChild(sun)
         if night {
             let light = DirectionalLight()
@@ -204,9 +205,32 @@ final class RaceRenderer {
         view.scene.addAnchor(anchor)
 
         update = view.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
-            MainActor.assumeIsolated { self?.frame(event.deltaTime) }
+            MainActor.assumeIsolated {
+                self?.holdFrame()
+                self?.frame(event.deltaTime)
+            }
         }
         frame(0)
+    }
+
+    /// Holds back a frame that comes sooner than the quality's frame rate (`ARView` draws at the display's, and
+    /// on the Mac has no limit of its own). A Mac that is slower anyway never waits.
+    private func holdFrame() {
+        guard let rate = GraphicsQuality.current.frameRate else { return }
+        let now = CACurrentMediaTime()
+        // A little early is the display's own jitter, not a frame too many.
+        if nextFrame - now > 0.004 { Thread.sleep(forTimeInterval: nextFrame - now) }
+        nextFrame = max(nextFrame, now) + 1 / rate
+    }
+
+    /// Draws the scene at the quality's resolution, stretched to the screen's: the view goes back to its
+    /// own at every change of size.
+    private func scaleDrawing(_ view: ARView) {
+        guard let scale = GraphicsQuality.current.renderScale, let layer = view.layer as? CAMetalLayer,
+            scale < layer.contentsScale
+        else { return }
+        let size = CGSize(width: (layer.bounds.width * scale).rounded(), height: (layer.bounds.height * scale).rounded())
+        if layer.drawableSize != size { layer.drawableSize = size }
     }
 
     /// Paints the own pit box yellow where the session has it now (the web's `markPitBox`): online the
@@ -437,25 +461,7 @@ final class RaceRenderer {
             showWeather(stage, camera: camera)
         }
         frames += 1
-        if frames == 60, let view {
-            func dump(_ l: CALayer, _ d: Int) {
-                NSLog("PROBE %@ %@ scale %f size %@", String(repeating: " ", count: d), String(describing: type(of: l)), l.contentsScale, NSStringFromSize(l.bounds.size))
-                if let m = l as? CAMetalLayer { NSLog("PROBE drawable %@", NSStringFromSize(m.drawableSize)) }
-                for c in l.sublayers ?? [] { dump(c, d + 1) }
-            }
-            if let l = view.layer { dump(l, 0) }
-        }
-        if frames == 90, let view, let f = ProcessInfo.processInfo.environment["ALTF1_PROBE_SCALE"].flatMap(Double.init) {
-            func apply(_ l: CALayer) {
-                if let m = l as? CAMetalLayer {
-                    m.contentsScale = f
-                    m.drawableSize = CGSize(width: m.bounds.width * f, height: m.bounds.height * f)
-                    NSLog("PROBE set drawable %@", NSStringFromSize(m.drawableSize))
-                }
-                for c in l.sublayers ?? [] { apply(c) }
-            }
-            if let l = view.layer { apply(l) }
-        }
+        if let view { scaleDrawing(view) }
         #if DEBUG
             DevOptions.pressKeys(frame: frames)
             if let view { DevOptions.snapshotIfDue(view, frame: frames) }

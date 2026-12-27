@@ -418,7 +418,7 @@ function interpolateCar(prev: CarState, curr: CarState, alpha: number): CarPose 
     heading: lerpAngle(prev.heading, curr.heading, alpha),
     steer: prev.steer + (curr.steer - prev.steer) * alpha,
     forwardSpeed: dot(curr.velocity, forward(curr.heading)),
-    slip: slipAngle(prev) + (slipAngle(curr) - slipAngle(prev)) * alpha,
+    slip: lerpAngle(slipAngle(prev), slipAngle(curr), alpha),
     ...(curr.level && { level: curr.level }),
     ...(curr.damage && { damage: curr.damage }),
     ...(curr.damage && punctured(curr)),

@@ -6,7 +6,8 @@ import {
   gridSlot,
   headingOf,
   type KerbKind,
-  locateOnLoop,
+  laneBesideTrack,
+  laneSurfaceHeight,
   locateOnTrack,
   PIT_PARAMS,
   type Pose,
@@ -36,6 +37,7 @@ import {
   gravelSurface,
   kerbSurface,
   tyreWallSurface,
+  whiteArmcoSurface,
 } from './textures/track';
 import type { TrackTheme, WallStyle } from './themes/theme';
 
@@ -131,21 +133,32 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     verge: textured(theme.ground.surface(), theme.ground.tint),
     ...(theme.runoff && { paint: textured(theme.runoff.surface(), theme.runoff.tint) }),
     murals: (theme.murals ?? []).map((mural) => textured(mural.surface())),
+    ...(theme.pitLane && { lane: textured(asphaltSurface(theme.pitLane.floor)) }),
   };
   group.add(...createRoad(track, track, -1, () => true, theme, materials));
-  track.routes.forEach((road, route) => {
+  // A pit lane with a look of its own is drawn in every mode, not only in the Grand Prix.
+  const drivable = track.routes.some((road) => road.pit);
+  const whole = drivable || !theme.pitLane ? track : theme.pitLane.track();
+  whole.routes.forEach((road, route) => {
     const { from, to } = road.branch!;
-    // The pit lane isn't drawn where it lies on the track's asphalt: there it is the track.
-    const onTrack = (i: number): boolean => {
-      const s = road.samples[i]!;
-      const main = locateOnLoop(track, s.position);
-      return Math.abs(main.lateral) <= main.halfWidth;
-    };
     const onBranch = (i: number): boolean => {
       const d = road.samples[i]!.distance;
-      return d >= from && d <= to && !(road.pit && onTrack(i));
+      return d >= from && d <= to;
     };
-    group.add(...createRoad(track, road, route, onBranch, theme, materials));
+    // The pit lane is drawn only beside the track: on its asphalt it is the track.
+    const n = road.samples.length;
+    const beside = road.pit
+      ? road.samples.map((s, i) =>
+          onBranch(i) || onBranch((i - 1 + n) % n) ? laneBesideTrack(whole, road, s) : NOTHING,
+        )
+      : undefined;
+    const shown = (i: number): boolean => {
+      const [a, b] = beside?.[i] ?? NOTHING;
+      return b > a;
+    };
+    const include = (i: number): boolean =>
+      onBranch(i) && (!beside || shown(i) || shown((i + 1) % n));
+    group.add(...createRoad(whole, road, route, include, theme, materials, beside));
   });
   group.add(
     ...createWalls(track, theme.wallStyle(track)),
@@ -153,12 +166,12 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     ...createSectorGantries(track),
   );
   if (theme.gridBoxes) group.add(createGridBoxes(track));
-  const pitLane = track.routes.find((road) => road.pit);
-  if (pitLane) group.add(createPitMarkings(track, pitLane));
-  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint, murals } = materials;
+  const pitLane = whole.routes.find((road) => road.pit);
+  if (pitLane) group.add(createPitMarkings(whole, pitLane));
+  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint, murals, lane } = materials;
   return {
     object: group,
-    road: [asphalt, line, lowKerb, highKerb],
+    road: [asphalt, line, lowKerb, highKerb, ...(lane ? [lane] : [])],
     ground: [gravel, verge, ...(paint ? [paint] : []), ...murals],
   };
 }
@@ -245,11 +258,18 @@ interface RoadMaterials {
   readonly paint?: THREE.Material;
   /** The murals', one each (`TrackTheme.murals`). */
   readonly murals: readonly THREE.Material[];
+  /** The pit lane's own tarmac (`TrackTheme.pitLane`). */
+  readonly lane?: THREE.Material;
 }
+
+/** An empty strip (`laneBesideTrack`). */
+const NOTHING: readonly [number, number] = [0, 0];
 
 /**
  * Asphalt, edge lines, kerbs and run-offs of one road (`route`: -1 = main loop) over the segments
- * `include` picks. A branch's asphalt sits a hair lower, so the main road wins where they overlap.
+ * `include` picks. A branch's asphalt sits a hair lower, so the main road wins where they overlap;
+ * the pit lane's ends at the track's edge (`beside`: what shows of it at each sample), its lines
+ * where its own edges do.
  */
 function createRoad(
   track: Track,
@@ -258,15 +278,19 @@ function createRoad(
   include: (segment: number) => boolean,
   theme: TrackTheme,
   materials: RoadMaterials,
+  beside?: readonly (readonly [number, number])[],
 ): THREE.Mesh[] {
+  const height = beside
+    ? (s: TrackSample, offset: number): number => laneSurfaceHeight(track, s, offset)
+    : surfaceHeight;
   const meshes: THREE.Mesh[] = [
     ribbon(
       road,
-      (s) => [-s.halfWidth, s.halfWidth],
+      (s, i) => beside?.[i] ?? [-s.halfWidth, s.halfWidth],
       route < 0 ? Y_ASPHALT : Y_ASPHALT - 0.002,
-      materials.asphalt,
+      (beside && materials.lane) ?? materials.asphalt,
       ASPHALT_TILE,
-      { include, metresAcross: ASPHALT_TILE },
+      { include, metresAcross: ASPHALT_TILE, height },
     ),
   ];
   const kerbRepeat = theme.kerb.block * theme.kerb.colors.length; // one repeat = every colour
@@ -289,6 +313,18 @@ function createRoad(
       k * (s.halfWidth + road.kerbOutset),
     ];
     const lineAt = (s: TrackSample): number => s.halfWidth - theme.edgeLineInset;
+    /** Whether the pit lane's own edge is off the track at sample `i`. */
+    const edgeOut = (i: number): boolean => {
+      const [from, to] = beside![i]!;
+      const edge = k > 0 ? to : -from;
+      return to - from > EDGE_LINE_WIDTH && edge >= road.samples[i]!.halfWidth;
+    };
+    const lined = (i: number): boolean =>
+      beside
+        ? edgeOut(i) && edgeOut((i + 1) % road.samples.length)
+        : owns(i, k * (lineAt(road.samples[i]!) - 0.2));
+    // A pit lane with a look of its own has its lines from the props.
+    const painted = beside === undefined || materials.lane === undefined;
 
     if (info.bands) {
       meshes.push(...createRunoffBands(road, side, include, theme, materials));
@@ -297,7 +333,7 @@ function createRoad(
       const footing: Band = (s) => [k * s.halfWidth, k * (s.halfWidth + UNDER_WALL)];
       meshes.push(
         ribbon(road, footing, Y_RUNOFF, materials.verge, theme.ground.tile, {
-          include,
+          include: (i) => include(i) && lined(i),
           metresAcross: theme.ground.tile,
         }),
       );
@@ -309,7 +345,7 @@ function createRoad(
         Y_EDGE_LINE,
         materials.line,
         1,
-        { include: (i) => include(i) && owns(i, k * (lineAt(road.samples[i]!) - 0.2)) },
+        { include: (i) => painted && include(i) && lined(i), height },
       ),
       ribbon(road, kerbBand, Y_KERB, materials.lowKerb, kerbRepeat, { include: kerbIs('low') }),
       ribbon(road, kerbBand, Y_HIGH_KERB, materials.highKerb, 2, { include: kerbIs('high') }),
@@ -462,6 +498,12 @@ function createWalls(track: Track, styleOf: (index: number) => WallStyle): THREE
         CHAIN_REPEAT,
         CHAIN_REPEAT,
       ),
+    );
+  }
+  const white = indices('whiteArmco');
+  if (white.length > 0) {
+    meshes.push(
+      wallStrip(track, white, 0, ARMCO_HEIGHT, cutout(whiteArmcoSurface()), ARMCO_REPEAT),
     );
   }
   const concrete = indices('concrete');

@@ -1,9 +1,18 @@
 import type * as THREE from 'three';
 import type { Track, TrackSide, Vec2 } from '@altf1/shared';
+import type { PitLaneLook } from '../scenery/props/solids';
 import type { Surface } from '../textures/surface';
 
 /** How a stretch of wall is drawn (the physics wall is the same everywhere). */
-export type WallStyle = 'tyres' | 'concrete' | 'armco' | 'armcoFence';
+export type WallStyle =
+  | 'tyres'
+  | 'concrete'
+  | 'armco'
+  | 'armcoFence'
+  /** A guard rail painted white (Monaco's tunnel). */
+  | 'whiteArmco'
+  /** Not drawn: the open fronts of the garages (Monaco's). */
+  | 'open';
 
 /**
  * Everything that makes a track look the way it does: sky, light, ground, asphalt, kerbs, walls
@@ -74,6 +83,11 @@ export interface TrackTheme {
   }[];
   /** The asphalt's tint, when not the usual grey (Monza's, laid in 2024: darker). */
   readonly asphalt?: string;
+  /**
+   * A pit lane with a look of its own (Monaco's red one), its lines left to the circuit's props,
+   * drawn in every mode.
+   */
+  readonly pitLane?: PitLaneLook;
   /** Low-kerb colours (blocks in turn) and the length of one colour block (m). */
   readonly kerb: {
     readonly colors: readonly [string, string, ...string[]];

@@ -42,6 +42,10 @@ const MAX_WHEEL_STEER = 0.4;
 const STEERING_WHEEL_TURN = 1.2;
 /** Body roll per radian of slip. Purely cosmetic (~2° at full lock). */
 const ROLL_PER_SLIP = 0.1;
+
+/** The body's lean (rad) out of a slide of `slip` rad: none in reverse, where the slip is ±π. */
+export const leanOf = (slip: number): number => ROLL_PER_SLIP * slip * Math.max(0, Math.cos(slip));
+
 /** A fully flat tyre is drawn this much lower (share of its height). */
 const FLAT_SQUASH = 0.35;
 /** A punctured wheel's bare rim is this much of the tyre's width: inside its loose tread. */
@@ -209,7 +213,7 @@ export class CarView {
     this.object.position.set(pose.x, pose.y ?? 0, pose.z);
     // Euler order YXZ: roll (local Z) first, then pitch (local X), then yaw: the car leans to the
     // outside of the slide and noses up a climb. With no pitch it is the same as yaw then roll.
-    const roll = (pose.roll ?? 0) + pose.slip * ROLL_PER_SLIP;
+    const roll = (pose.roll ?? 0) + leanOf(pose.slip);
     this.object.rotation.set(pose.pitch ?? 0, pose.heading, roll, 'YXZ');
 
     // Steering right (+) turns the wheels clockwise seen from above (negative Y rotation), and the

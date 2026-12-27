@@ -33,6 +33,7 @@ extension: `01_tools/resolveTs.ts` (shared with the multiplayer server) lets Nod
 | `runoffs.ts`      | The first thirteen's real run-offs: bands and widths, side by side, in real metres       |
 | `runoffs2026.ts`  | The 2026 season's other twelve's                                                         |
 | `pitLane.ts`      | OSM's pit lane: the real one in order, and the drivable one in the layout (Phase 4)      |
+| `pitMouth.ts`     | Its entry and exit: peeling off the track's edge, as gently as there is room             |
 | `locate.ts`       | Real points on the real circuit: lap fraction, lateral offset, gap beyond the asphalt    |
 | `scenery.ts`      | OSM scenery (+ town layers, stadium) → `data/<id>.scenery.json` → `<id>Layout.ts`        |
 | `shops.ts`        | A town's shops (OSM) on the fronts of their buildings (Piacenza), used by `scenery.ts`   |
@@ -52,6 +53,8 @@ New since 2.4l, all optional but `runoffs`
 - `pitLaneWays`: the pit lane's OSM ways, where the relation gives them no pit lane role.
 - `pitLaneStep`: splits a lane OSM draws with few points; `pitLaneStart`: where it leaves the track.
 - `pitBoxesAtLine.shift`: the boxes centred that far past the line (Austin).
+- `pitMouthReach`, `pitBoxRow`, `pitGaragesInside`: how far the mouths may bend, the boxes in a row before the real garages,
+  the garages between the track and the lane (Monaco; [pitlane.md](../../01_docs/pitlane.md#monaco)).
 - `runoffs` (every circuit): the real run-offs, from `runoffs.ts` or `runoffs2026.ts` ([track.md](../../01_docs/track.md#real-run-offs)).
 - `sharpCorners[].push`: moves the corner's vertex out (m, game scale) where a tight arc needs room.
 - `traced`: the shape from `data/<id>.trace.json` (committed: the road's middle traced on aerial photographs, `[lat, lon]`
@@ -59,7 +62,8 @@ New since 2.4l, all optional but `runoffs`
 - `kerbBand`: where the kerbs lie across the road's edge, when not `KERB_BAND` (Jeddah's: the real ones' width).
 - `kerbStretches`: the real kerbs of each side, from and to in real metres, instead of both sides of every corner
   (Jeddah; [track.md](../../01_docs/track.md#real-kerbs)).
-- `oneTunnel`: OSM's tunnel ways joined into one (Monaco).
+- `tunnelsBuiltOver`: each tunnel where it lies on the game's lap, from its ends to what is built over it (Monaco).
+- `tunnelGallery`: the stretch of the last one open to the sea, its side and metres past the way in (Monaco).
 - `banking`: banked corners, in real metres (Zandvoort, Madrid).
 - `townHeight`: a town building's height when OSM has none.
 - `places`: where the circuit's own props stand (OSM way or `[lat, lon]`) → `<ID>_PLACES`.

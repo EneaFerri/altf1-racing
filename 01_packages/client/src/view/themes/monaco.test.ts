@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildTrack, locateOnTrack, MONACO, runoffAt } from '@altf1/shared';
 import { elevatedGround, gridHeightAt, SEA_FLOOR } from '../scenery/ground';
 import { clearance, insidePolygon } from '../scenery/placement';
-import { MONACO_CITY, MONACO_SEA, MONACO_TUNNEL } from './monacoLayout';
+import { MONACO_CITY, MONACO_SEA, MONACO_TUNNELS } from './monacoLayout';
 import { MONACO_THEME } from './monaco';
 
 // Monaco's town on the real land (Phase 3d): the ground the game draws, and what stands on it.
@@ -52,7 +52,7 @@ describe('Monaco on the real land', () => {
       if (b.base > 0) {
         // On the tunnel's roof: as high over the road as on flat Monaco.
         const road = locateOnTrack(track, b.points[0]!).height;
-        expect(MONACO_TUNNEL!.height + road).toBeGreaterThan(road + 6);
+        expect(MONACO_TUNNELS[1]!.height + road).toBeGreaterThan(road + 6);
         continue;
       }
       // As the theme stands it: from its lowest corner, at least a floor above its uphill side.

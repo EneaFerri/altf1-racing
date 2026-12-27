@@ -19,6 +19,9 @@ import { chain, type Point } from './geometry.ts';
 import { realLocator, type RealLocation } from './locate.ts';
 import { osmToProfile, type CircuitProfile, type RawScenery } from './openf1.ts';
 import { ownPitLane } from './ownPitLane.ts';
+import { pitMouth, wrapped } from './pitMouth.ts';
+
+export { wrapped };
 
 /** Pit lane: width (m, real), and the pit wall between it and the track's wall (m, game). */
 export const PIT_LANE_WIDTH = 12;
@@ -41,16 +44,20 @@ const BOX_ENDS = 0.15;
 /** Lane points this close to the control point it leaves or rejoins at are left out (m, game). */
 const NEAR_POINT = 3;
 /**
- * At the edge (`pitLaneAtEdge`): the lane joins the track this far along it from where it leaves
- * the main loop's point (m, game), and its points are kept at least this far apart (m, game).
+ * The real lane is parting from the track up to this far inside the real asphalt's edge, and clear
+ * of it from this far beyond (m, real).
  */
-const EDGE_LEAD = 30;
-const EDGE_SPACING = 4;
-/**
- * At the edge, the lane's points are smoothed this many times (entry, step behind the wall, exit),
- * unless the circuit asks for more (`pitLaneSmoothing`).
- */
-const EDGE_SMOOTHING = 4;
+const PARTING_GAP = -3;
+const CLEAR_GAP = 3;
+const CUT_LEAD = 30;
+/** A mouth may take up to this much of the lane beyond there, unless the circuit says (`pitMouthReach`; m, game). */
+const MOUTH_REACH = 110;
+/** …but it is over this long before a limit line round the boxes by the start line (m, game). */
+const LIMIT_LEAD = 10;
+/** The lane's points are kept at least this far apart (m, game). */
+const LANE_SPACING = 4;
+/** They are smoothed this many times, unless the circuit asks for more (`pitLaneSmoothing`). */
+const LANE_SMOOTHING = 4;
 /** A wall at least this far along the lap from the lane's point belongs to another stretch (m, game). */
 const OTHER_STRETCH = 60;
 /** Squeezed lane points keep this much more room (m): the lane between two of them cuts a bend. */
@@ -61,9 +68,6 @@ const RUNOFF_REACH = 12;
 const BESIDE_SHARE = 0.8;
 /** What smoothing the lane's points may still take off its room to the pit wall (m). */
 const SMOOTHING_MARGIN = 0.25;
-
-/** A lap fraction difference brought into (-0.5, 0.5]: the short way round the lap. */
-export const wrapped = (d: number): number => (((d % 1) + 1.5) % 1) - 0.5;
 
 /** The real pit lane: its points (real m) and where each is on the real circuit, in driving order. */
 export interface RealPitLane {
@@ -183,20 +187,25 @@ export function pitLaneOf(
   const sampleAt = (at: number) => track.samples[((Math.round(at * n) % n) + n) % n]!;
   const laneHalf = (PIT_LANE_WIDTH * circuit.scale) / 2;
   const elevated = definition.points[0]!.height !== undefined;
-  const smoothing = circuit.pitLaneSmoothing ?? EDGE_SMOOTHING;
+  const smoothing = circuit.pitLaneSmoothing ?? LANE_SMOOTHING;
   const outset = circuit.pitLaneOutset ?? 0;
 
-  /** How far the lane's edge at (x, z) is from the walls of every other stretch than `at`'s, beyond the pit wall. */
-  const room = (x: number, z: number, at: number): number => {
-    let clearance = Infinity;
-    for (const wall of track.walls) {
-      if (Math.abs(wrapped(wall.progress / track.length - at)) * track.length < OTHER_STRETCH) {
-        continue;
-      }
-      clearance = Math.min(clearance, segmentDistance({ x, z }, wall.a, wall.b) - laneHalf);
-    }
-    return clearance - PIT_WALL;
-  };
+  /** How far the lane's edge at (x, z) is from the nearest wall (`among` them). */
+  const wallGap = (x: number, z: number, among = (_progress: number): boolean => true): number =>
+    track.walls.reduce(
+      (gap, wall) =>
+        among(wall.progress)
+          ? Math.min(gap, segmentDistance({ x, z }, wall.a, wall.b) - laneHalf)
+          : gap,
+      Infinity,
+    );
+  /** The same from the walls of every other stretch than `at`'s, beyond the pit wall. */
+  const room = (x: number, z: number, at: number): number =>
+    wallGap(
+      x,
+      z,
+      (progress) => Math.abs(wrapped(progress / track.length - at)) * track.length >= OTHER_STRETCH,
+    ) - PIT_WALL;
   /**
    * The run-off on the lane's side round `at` (m): the widest within RUNOFF_REACH, so the lane
    * clears the wall as it steps out.
@@ -218,10 +227,8 @@ export function pitLaneOf(
     const r = { ...located, edgeGap: located.edgeGap + outset };
     const s = sampleAt(r.at);
     const beside = smoothstep(r.edgeGap / BESIDE_GAP);
-    // On the real asphalt: the real line over the game's width, or (at the edge) right beside it.
-    const onTrack = circuit.pitLaneAtEdge
-      ? Math.max(s.halfWidth + laneHalf, (Math.abs(r.lateral) * s.halfWidth) / r.halfWidth)
-      : (Math.abs(r.lateral) * s.halfWidth) / r.halfWidth;
+    // Nearer than that, down to right beside the track: its mouths take over from there.
+    const onTrack = s.halfWidth + laneHalf;
     const wall = s.halfWidth + runoff(r.at) + PIT_WALL + laneHalf;
     // Beyond the pit wall, where the real lane is.
     const extra = Math.max(0, s.halfWidth + r.edgeGap * circuit.scale - wall);
@@ -238,28 +245,24 @@ export function pitLaneOf(
     x: p.s.position.x + p.s.normal.x * real.side * offset,
     z: p.s.position.z + p.s.normal.z * real.side * offset,
   });
-  // At the edge: the real points that land on the same spot (Monaco's entry runs across the lap)
-  // thinned out, and the offsets smoothed along the lane, so its walls never fold where it steps
-  // from the track's edge to behind the pit wall.
-  let kept = placed;
-  if (circuit.pitLaneAtEdge) {
-    kept = placed.reduce<typeof placed>((list, p) => {
-      const last = list[list.length - 1];
-      const [a, b] = [last && at(last, last.base), at(p, p.base)];
-      return !a || Math.hypot(b.x - a.x, b.z - a.z) >= EDGE_SPACING ? [...list, p] : list;
-    }, []);
-    for (let k = 0; k < smoothing; k++) {
-      kept = kept.map((p, i) => {
-        const a = kept[i - 1];
-        const b = kept[i + 1];
-        if (!a || !b) return p;
-        return {
-          ...p,
-          floor: Math.max(p.least, (a.floor + 2 * p.floor + b.floor) / 4),
-          base: Math.max(p.least, (a.base + 2 * p.base + b.base) / 4),
-        };
-      });
-    }
+  // The real points that land on the same spot thinned out, and the offsets smoothed along the
+  // lane, so its walls never fold where it steps behind the pit wall.
+  let kept = placed.reduce<typeof placed>((list, p) => {
+    const last = list[list.length - 1];
+    const [a, b] = [last && at(last, last.base), at(p, p.base)];
+    return !a || Math.hypot(b.x - a.x, b.z - a.z) >= LANE_SPACING ? [...list, p] : list;
+  }, []);
+  for (let k = 0; k < smoothing; k++) {
+    kept = kept.map((p, i) => {
+      const a = kept[i - 1];
+      const b = kept[i + 1];
+      if (!a || !b) return p;
+      return {
+        ...p,
+        floor: Math.max(p.least, (a.floor + 2 * p.floor + b.floor) / 4),
+        base: Math.max(p.least, (a.base + 2 * p.base + b.base) / 4),
+      };
+    });
   }
   const spaced = kept.map((p) => {
     // Squeezed back towards its own track while another stretch is too close (not past the wall).
@@ -270,11 +273,11 @@ export function pitLaneOf(
       if (short >= 0) break;
       offset = Math.max(p.floor, offset + short);
     }
-    return { at: p.r.at, beside: p.r.edgeGap >= BESIDE_GAP, ...at(p, offset), height: p.s.height };
+    return { at: p.r.at, gap: p.r.edgeGap, ...at(p, offset) };
   });
-  // At the edge, the lane's points smoothed too (Monaco's turns away from La Rascasse tighter
-  // than its half-width), each only where it keeps its room from the other stretches.
-  for (let k = 0; circuit.pitLaneAtEdge && k < smoothing; k++) {
+  // The lane's points smoothed too (Monaco's turns away from La Rascasse tighter than its
+  // half-width), each only where it keeps its room from the other stretches.
+  for (let k = 0; k < smoothing; k++) {
     const before = spaced.map((p) => ({ x: p.x, z: p.z }));
     spaced.forEach((p, i) => {
       const a = before[i - 1];
@@ -288,14 +291,86 @@ export function pitLaneOf(
     });
   }
 
+  const atLine = circuit.pitBoxesAtLine;
+  const lineSpan = atLine ? (MAX_PLAYERS - 1) * atLine.spacing : 0;
+  /** Metres along `line` (the lane from either end) from its point `i` to where it passes the start line. */
+  const toLine = (line: readonly { x: number; z: number }[], i: number): number => {
+    const away = line.map((p) =>
+      Math.abs(wrapped(locateOnTrack(track, vec2(p.x, p.z)).distance / track.length)),
+    );
+    const crossing = away.indexOf(Math.min(...away));
+    return (
+      Math.sign(crossing - i) *
+      polylineLength(
+        line
+          .slice(Math.min(i, crossing), Math.max(i, crossing) + 1)
+          .map((p) => [p.x, p.z] as const),
+      )
+    );
+  };
+  /** Whether the lane is clear of the track's own wall there, behind it. */
+  const behindWall = (p: { x: number; z: number }): boolean => {
+    const { lateral, halfWidth, index } = locateOnTrack(track, vec2(p.x, p.z));
+    const wall = halfWidth + runoffAt(track, real.side > 0 ? 'right' : 'left', index);
+    return Math.abs(lateral) >= wall && wallGap(p.x, p.z) >= 0.95 * PIT_WALL;
+  };
+  // Its two mouths, drawn from the track inwards: where the real lane parts from the track's
+  // middle, and from where it is clear of it.
+  const withMouth = (
+    lane: readonly (typeof spaced)[number][],
+    way: 1 | -1,
+  ): (typeof spaced)[number][] => {
+    const located = way > 0 ? real.located : [...real.located].reverse();
+    const parted = located.findIndex((r) => r.edgeGap > PARTING_GAP);
+    const realAt = located[0]!.at;
+    // A lane cut short (`pitLaneStart`, `pitLaneEnd`) may part a little further in.
+    const parting = parted > 0 ? located[parted - 1]!.at : realAt + (way * CUT_LEAD) / track.length;
+    const realGap = (at: number): number => {
+      const k = located.findIndex((r) => way * wrapped(r.at - at) >= 0);
+      if (k < 0) return Infinity;
+      if (k === 0) return -Infinity;
+      const [a, b] = [located[k - 1]!, located[k]!];
+      const f = wrapped(at - a.at) / (wrapped(b.at - a.at) || 1);
+      return (a.edgeGap + (b.edgeGap - a.edgeGap) * f) * circuit.scale;
+    };
+    const out = lane.findIndex((p) => p.gap >= CLEAR_GAP);
+    // As far as it may reach along the lane, but never past a limit line by the start line.
+    let [last, reached] = [out, 0];
+    while (last + 2 < lane.length) {
+      const [a, b] = [lane[last]!, lane[last + 1]!];
+      reached += Math.hypot(b.x - a.x, b.z - a.z);
+      if (
+        reached > (circuit.pitMouthReach ?? MOUTH_REACH) ||
+        (atLine &&
+          toLine(lane, last + 1) <
+            lineSpan / 2 + atLine.margin + LIMIT_LEAD - way * (atLine.shift ?? 0))
+      )
+        break;
+      last++;
+    }
+    const fits = (p: { x: number; z: number }, at: number): boolean =>
+      room(p.x, p.z, at) >= SQUEEZE_MARGIN;
+    const options = {
+      track,
+      side: real.side,
+      way,
+      laneHalf,
+      realAt,
+      parting,
+      realGap,
+      out,
+      last,
+      fits,
+    };
+    return pitMouth(lane, options).map((p) => ({ gap: realGap(p.at) / circuit.scale, ...p }));
+  };
+  const entered = withMouth(spaced, 1);
+  const lane = withMouth([...entered].reverse(), -1).reverse();
+
   // The main-loop control points it leaves after and rejoins before; the points between them.
   const pointAt = definition.points.map((p) => locateOnTrack(track, p.at).distance / track.length);
   const atOf = (i: number): number => pointAt[i]!;
-  // At the edge it joins EDGE_LEAD m after its main-loop point (and as far before the other):
-  // the road turns into it gradually.
-  const lead = circuit.pitLaneAtEdge ? EDGE_LEAD / track.length : 0;
-  const firstAt = spaced[0]!.at - lead;
-  const lastAt = spaced[spaced.length - 1]!.at + lead;
+  const [firstAt, lastAt] = [lane[0]!.at, lane[lane.length - 1]!.at];
   const indices = definition.points.map((_, i) => i);
   const fromPoint = indices.reduce(
     (best, i) => {
@@ -316,7 +391,7 @@ export function pitLaneOf(
     return Math.hypot(p.x - at.x, p.z - at.z) < NEAR_POINT;
   };
   const span = wrapped(atOf(toPoint) - atOf(fromPoint));
-  const inside = spaced.filter((p) => {
+  const inside = lane.filter((p) => {
     const d = wrapped(p.at - atOf(fromPoint));
     return d > 0 && d < span && !near(p, fromPoint) && !near(p, toPoint);
   });
@@ -331,7 +406,7 @@ export function pitLaneOf(
   const heights =
     elevated && circuit.pitLaneMaxGrade !== undefined
       ? gentleHeights(track, definition, inside, along, fromPoint, toPoint, circuit.pitLaneMaxGrade)
-      : inside.map((p) => p.height);
+      : inside.map((p) => sampleAt(p.at).height);
   const width = round(2 * laneHalf, 1);
   const points: TrackPoint[] = inside.map((p, i) => ({
     at: vec2(round(p.x, 2), round(p.z, 2)),
@@ -340,15 +415,13 @@ export function pitLaneOf(
   }));
 
   // The speed-limited stretch: where the real lane runs fully beside the track.
-  const besideIndices = inside.flatMap((p, i) => (p.beside ? [i] : []));
+  const besideIndices = inside.flatMap((p, i) => (p.gap >= BESIDE_GAP && behindWall(p) ? [i] : []));
   if (besideIndices.length < 2) {
     throw new Error(`${circuit.name}: the pit lane is never beside the track`);
   }
   // At the start line instead (`pitBoxesAtLine`): the boxes close together round where the lane
   // passes it, the limit lines just beyond the first and last.
-  const atLine = circuit.pitBoxesAtLine;
   const line = atLine && alongAtLine(track, inside, along) + (atLine.shift ?? 0);
-  const lineSpan = atLine ? (MAX_PLAYERS - 1) * atLine.spacing : 0;
   const limit = atLine
     ? { from: line! - lineSpan / 2 - atLine.margin, to: line! + lineSpan / 2 + atLine.margin }
     : {
@@ -389,10 +462,13 @@ export function pitLaneOf(
   const [boxFrom, boxTo] = fromReal
     ? [Math.min(...garages), Math.max(...garages)]
     : [limit.from + BOX_ENDS * limitLength, limit.to - BOX_ENDS * limitLength];
+  const row = circuit.pitBoxRow;
   const boxes = Array.from({ length: MAX_PLAYERS }, (_, i) =>
-    atLine
-      ? round(line! - lineSpan / 2 + i * atLine.spacing, 1)
-      : round(boxFrom + ((i + 0.5) / MAX_PLAYERS) * (boxTo - boxFrom), 1),
+    row
+      ? round(alongAt(row.middle / profile.length) + (i - (MAX_PLAYERS - 1) / 2) * row.spacing, 1)
+      : atLine
+        ? round(line! - lineSpan / 2 + i * atLine.spacing, 1)
+        : round(boxFrom + ((i + 0.5) / MAX_PLAYERS) * (boxTo - boxFrom), 1),
   );
 
   // Checks: every ~2 m of the lane, its edge stays clear of every other stretch's wall.
@@ -407,6 +483,7 @@ export function pitLaneOf(
   return {
     definition: {
       side: real.side > 0 ? 'right' : 'left',
+      ...(circuit.pitGaragesInside && { garagesInside: true }),
       fromPoint,
       toPoint,
       points,
@@ -417,7 +494,13 @@ export function pitLaneOf(
     conflicts,
     length: polylineLength(inside.map((p) => [p.x, p.z] as const)),
     along,
-    boxesFrom: atLine ? 'start line' : fromReal ? 'pit buildings' : 'spread',
+    boxesFrom: row
+      ? 'pit buildings'
+      : atLine
+        ? 'start line'
+        : fromReal
+          ? 'pit buildings'
+          : 'spread',
   };
 }
 

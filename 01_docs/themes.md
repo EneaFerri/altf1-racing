@@ -231,20 +231,33 @@ pit lane on the inside of the main straight (entry before the last corner, exit 
 pit buildings, 8 woods. Only the GP circuit: the karting, motocross and old-chicane raceways around
 it are left out (owner's choice).
 
-## Monaco theme (`themes/monaco.ts`, step 9d.2a)
+## Monaco
 
-On the real land since 2.4b (Phase 3's Monaco v2 theme folded in: `groundHeight` from the generated
+(`themes/monaco.ts`, step 9d.2a.) On the real land since 2.4b (Phase 3's Monaco v2 theme folded in: `groundHeight` from the generated
 `monacoLand.ts`, green-grey slopes above the town): [elevation.md](elevation.md#terrain-and-town-3d-).
 
 A street circuit: bright Riviera sky, fog 500–2400 m, pale stone paving as the ground
 (`createPavingTexture`), red/white kerbs, guard rails with tall catch fences (`armcoFence`),
 tyres where there's gravel. From `themes/monacoLayout.ts` (generated): ~300 buildings with their
 real heights (towers up to 80 m), Port Hercule and the sea with 27 pontoons, 34 pools (the Rainier
-III stadium on the quay), ~150 palms, the tunnel along the sea under the Fairmont (two footprints
-on its roof), three grandstands placed by hand (B at the Casino, K at Tabac, T from the Piscine to
-La Rascasse: the owner wanted few), the pit lane along the start straight with its garages. Pines
+III stadium on the quay), ~150 palms, the tunnel (below), three grandstands placed by hand (B at the Casino, K at Tabac, T from the Piscine to
+La Rascasse: the owner wanted few), the pits ([pitlane.md](pitlane.md#monaco)). Pines
 in OSM's woods, no trees in the open. 9d.2b: yachts moored stern-to in Port Hercule, the Casino
 and the Chapelle Sainte-Dévote on their footprints, green-grey hills behind the town.
+
+**The tunnel** (2.4u, owner 2026-12-27: "correct the way in, on the real data"; `props/monacoTunnel.ts`, web and Mac).
+It was one tube from before Portier, with a plain concrete mouth. OpenStreetMap has two covered stretches, and photographs
+([Commons](https://commons.wikimedia.org/wiki/Category:Tunnel_Larvotto)) agree:
+
+- a short **passage** under a building before Portier (13 m), then the open right-hander onto the sea front;
+- the **tunnel**, its way in some 90 m past Portier, under the Fairmont's blank beige front with its terraces towards the sea and the
+  white sail-shaped wall on the hill's side. Inside: pale tiles on the right, warm and white lamps along both edges of a low
+  ceiling (5 m), white guard rails, and from 86 m in the left side open between columns to the harbour. Out under a
+  beam with the Grand Prix's board, a stone wall on the right.
+
+The generator puts each stretch where it lies on the game's lap (`tunnelsBuiltOver`: between its ends, under what is built over it),
+`tunnelGallery` is the open stretch. A tunnel with a `gallery` is drawn by the props, any other by `scenery/tunnel.ts`.
+Estimated: the ceiling's height, the lamps' spacing, the front's lettering.
 
 ## Mexico City theme (`themes/mexico.ts`, step 2.4a)
 

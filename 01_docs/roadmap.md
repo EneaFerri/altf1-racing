@@ -443,6 +443,14 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
 - 2.4s ✅ **The starting grids centred** (owner 2026-12-27: "on some tracks they are off-centre") — each box, and the
   car in it, in the middle of its half of the road, whatever its width: every circuit, web, server and Mac, protocol v29
   ([track.md](track.md)). Awaiting the owner's review.
+- 2.4t ✅ **Every pit lane's entry and exit** (owner 2026-12-27) — on all 26 circuits the lane peels off the track's edge and
+  comes back to it gently, no step, no grass, lines or kerbs across it; bots careful between its walls; web, server and
+  Mac, protocol v30 ([pitlane.md](pitlane.md#entry-and-exit)). Awaiting the owner's review.
+- 2.4u ✅ **Monaco's pits and tunnel as the real ones** (owner 2026-12-27) — the lane's red tarmac, the garages between the
+  straight and the lane, open to the harbour ([pitlane.md](pitlane.md#monaco)); the tunnel's way in where it is, some 90 m past
+  Portier under the Fairmont, the passage before the corner apart, the side open to the sea ([themes.md](themes.md#monaco));
+  web, server and Mac, protocol v31. With it, on every circuit: **a car no longer leans in reverse** (its slip was read as a
+  slide). Awaiting the owner's review.
 
 25 of the 26 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).
@@ -867,8 +875,10 @@ The app asks the GPU for everything, every frame: 120 Hz, full Retina, four shad
 - Q.0 ✅ (owner 2026-11-30: already cooler) **Play a Release build** — a second shared scheme, **AltF1 Play**
   (Release, no debugger, no Metal API validation or GPU frame capture); the README's players use it
   ([macos.md](macos.md)).
-- Q.1 (next) a 60 fps cap (Balanced) · Q.2 a render scale of ~0.75 (Balanced) · Q.3 two shadow
-  cascades to ~150 m (Balanced) · Q.4 the minimap and timing at ~30 Hz.
+- Q.1–Q.4 ✅ (owner 2026-12-27, awaiting the owner's review) **Light**, a third quality for less powerful Macs, nearly the same
+  picture: 60 fps, the scene at 0.75 of the screen's resolution, two shadow cascades to 150 m, a shorter crowd
+  ([macos.md](macos.md#performance-q-owner-2026-11-30-the-mac-runs-hot)). High and Balanced as they were; the minimap at 30 Hz in all
+  of them. To measure on a less powerful Mac.
 
 ## G — The web's graphics like the Mac's (owner, 2026-12-01)
 

@@ -7,6 +7,7 @@ import {
   locateOnTrack,
   MADRID,
   MELBOURNE,
+  MONACO,
   MONTREAL,
   MONZA,
   PIACENZA,
@@ -26,6 +27,7 @@ import { HUNGARORING_PROPS } from './hungaroring';
 import { JEDDAH_PROPS } from './jeddah';
 import { MADRID_PROPS } from './madrid';
 import { MELBOURNE_PROPS } from './melbourne';
+import { MONACO_PROPS } from './monaco';
 import { MONTREAL_PROPS } from './montreal';
 import { MONZA_PROPS } from './monza';
 import { PIACENZA_PROPS } from './piacenza';
@@ -40,6 +42,7 @@ import { ZANDVOORT_PROPS } from './zandvoort';
 
 const CIRCUITS: readonly (readonly [TrackDefinition, CircuitProps])[] = [
   [MONZA, MONZA_PROPS],
+  [MONACO, MONACO_PROPS],
   [JEDDAH, JEDDAH_PROPS],
   [MELBOURNE, MELBOURNE_PROPS],
   [SHANGHAI, SHANGHAI_PROPS],
@@ -58,6 +61,8 @@ const CIRCUITS: readonly (readonly [TrackDefinition, CircuitProps])[] = [
 
 /** Room a car needs under what crosses the road (m). */
 const HEADROOM = 4;
+/** Paint on the road, not something standing on it (m). */
+const PAINT = 0.05;
 /** More than any circuit's run-off widens along the lap (m). */
 const WIDEST_RUNOFF = 100;
 
@@ -133,7 +138,7 @@ function overRoad(track: Track, prop: Prop): string[] {
       if (clearance(road, p) >= -0.01) continue;
       const height = locateOnTrack(road, p).height;
       const over = prop.level === undefined ? y : prop.level + y - height;
-      if (over < 0 || over > HEADROOM) continue;
+      if (over < PAINT || over > HEADROOM) continue;
       const what = solid.kind === 'sign' ? `sign ${solid.text}` : solid.finish;
       hits.set(what, Math.min(over, hits.get(what) ?? Infinity));
     }

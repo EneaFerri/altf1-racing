@@ -129,24 +129,24 @@ The only circuit that crosses over itself: [track.md](track.md#crossings).
 
 ## Pit lanes
 
-Every one drivable (the Grand Prix), eight boxes by the line 20 m apart (Melbourne's 40 m), joined
-at the road's edge ([pitlane.md](pitlane.md)). The new options of the tool are in its
+Every one drivable (the Grand Prix), eight boxes by the line 20 m apart (Melbourne's 31 m), peeling
+off the road's edge ([pitlane.md](pitlane.md#entry-and-exit)). The new options of the tool are in its
 [README](../01_tools/openf1/README.md#options-of-the-2026-circuits).
 
 | Circuit     | Side  | Lane   | Limited (m along) | Limit (game) |
 | ----------- | ----- | ------ | ----------------- | ------------ |
-| Melbourne   | right | 640 m  | 92–548            | 66 km/h      |
-| Shanghai    | right | 864 m  | 256–515           | 75 km/h      |
-| Suzuka      | right | 860 m  | 162–423           | 72 km/h      |
-| Sakhir      | right | 824 m  | 134–393           | 78 km/h      |
-| Sepang      | right | 1046 m | 391–651           | 75 km/h      |
-| Montréal    | left  | 880 m  | 367–627           | 76 km/h      |
-| Spielberg   | right | 888 m  | 288–546           | 67 km/h      |
-| Hungaroring | right | 952 m  | 314–575           | 71 km/h      |
-| Zandvoort   | right | 536 m  | 142–403           | 69 km/h      |
-| Madrid      | right | 666 m  | 141–401           | 76 km/h      |
-| Austin      | left  | 580 m  | 90–350            | 73 km/h      |
-| Yas Marina  | right | 534 m  | 73–333            | 73 km/h      |
+| Melbourne   | right | 626 m  | 157–513           | 66 km/h      |
+| Shanghai    | right | 822 m  | 230–490           | 75 km/h      |
+| Suzuka      | right | 780 m  | 145–405           | 72 km/h      |
+| Sakhir      | right | 860 m  | 180–440           | 78 km/h      |
+| Sepang      | right | 1014 m | 351–611           | 75 km/h      |
+| Montréal    | left  | 830 m  | 346–606           | 76 km/h      |
+| Spielberg   | right | 858 m  | 280–540           | 67 km/h      |
+| Hungaroring | right | 874 m  | 274–534           | 71 km/h      |
+| Zandvoort   | right | 534 m  | 133–393           | 69 km/h      |
+| Madrid      | right | 656 m  | 125–385           | 76 km/h      |
+| Austin      | left  | 648 m  | 122–382           | 73 km/h      |
+| Yas Marina  | right | 556 m  | 97–357            | 73 km/h      |
 
 ## Look
 

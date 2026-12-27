@@ -17,8 +17,9 @@
     /// - `ALTF1_SNAPSHOTS=120,900`: save the view at those frames to the app's temporary folder.
     /// - `ALTF1_TOUR=<lap>[:<m>[:<m>]],…`: snapshots without the HUD from round the circuit, whatever
     ///   the car does: at that share of the lap (0…1), that high (default 2.6 m), looking down the
-    ///   road; with a third number, from that far to the road's right (− left), looking at it. Named
-    ///   after the circuit, so several circuits can be toured at once.
+    ///   road; with a third number, from that far to the road's right (− left), looking at it; with
+    ///   `pit` before it, at that share of the pit lane (a Grand Prix's). Named after the circuit, so
+    ///   several circuits can be toured at once.
     /// - `ALTF1_QUIT=1`: quit after the last snapshot.
     /// - `ALTF1_ONLINE=<address>,<nickname>,<practice|grandPrix>,<circuit name>`: join that server
     ///   and enter that room at launch (online, X.7).
@@ -30,8 +31,9 @@
     /// - `ALTF1_HUD=0`: snapshots of the 3D view alone.
     /// - `ALTF1_SAFETY_CAR=<m>`: the safety car drawn that far ahead of the followed car, its light
     ///   bar flashing (R.3: to see it without an online race).
-    /// - `ALTF1_QUALITY=high|balanced`: that graphics quality, whatever the start menu's (Q).
-    /// - `ALTF1_GPU=1`: print the GPU's time for the film pass, a mean every 120 frames (Q).
+    /// - `ALTF1_QUALITY=high|balanced|light`: that graphics quality, whatever the start menu's (Q).
+    /// - `ALTF1_GPU=1`: print the GPU's time for the film pass, the frames a second and the pixels drawn,
+    ///   every 120 frames (Q).
     /// - `ALTF1_YELLOW_FLAG=<m>`: a crash into the right-hand wall that far ahead of the player's
     ///   start: the yellow flag's post (R.2: to see it without a Grand Prix).
     ///
@@ -138,6 +140,7 @@
             private let lock = NSLock()
             private var sum = 0.0
             private var count = 0
+            private var since = CACurrentMediaTime()
 
             /// `film` (nil: the frame as it is drawn), its command buffer timed.
             func measuring(_ film: ((ARView.PostProcessContext) -> Void)?) -> (ARView.PostProcessContext) -> Void {
@@ -160,8 +163,9 @@
                 sum += seconds
                 count += 1
                 guard count == 120 else { return }
-                print(String(format: "GPU %.2f ms a frame at ", sum / 120 * 1000) + size)
-                (sum, count) = (0, 0)
+                let now = CACurrentMediaTime()
+                print(String(format: "GPU %.2f ms a frame, %.0f fps at ", sum / 120 * 1000, 120 / (now - since)) + size)
+                (sum, count, since) = (0, 0, now)
             }
         }
 
@@ -190,12 +194,13 @@
                 steer: max(-1, min(1, -error * 2.5)))
         }
 
-        /// `ALTF1_TOUR`'s stops: share of the lap, height, distance to the road's side.
-        private static let tour: [(lap: Double, height: Double, side: Double?)] =
+        /// `ALTF1_TOUR`'s stops: share of the lap (or of the pit lane), height, distance to the road's side.
+        private static let tour: [(lap: Double, height: Double, side: Double?, pit: Bool)] =
             (env["ALTF1_TOUR"] ?? "").split(separator: ",").compactMap { stop in
-                let parts = stop.split(separator: ":").compactMap { Double($0) }
+                let pit = stop.hasPrefix("pit")
+                let parts = stop.dropFirst(pit ? 3 : 0).split(separator: ":").compactMap { Double($0) }
                 guard let lap = parts.first else { return nil }
-                return (lap, parts.count > 1 ? parts[1] : 2.6, parts.count > 2 ? parts[2] : nil)
+                return (lap, parts.count > 1 ? parts[1] : 2.6, parts.count > 2 ? parts[2] : nil, pit)
             }
         /// The tour starts at this frame and moves on every so many (the shadows settle meanwhile).
         private static let tourStart = 120
@@ -205,10 +210,13 @@
         static func moveOnTour(_ camera: PerspectiveCamera, _ track: Track, frame: Int) {
             guard !tour.isEmpty else { return }
             let stop = tour[min(tour.count - 1, max(0, frame - tourStart) / tourStep)]
-            let n = track.samples.count
+            let lane = stop.pit ? track.routes.first(where: \.pit) : nil
+            let road = lane ?? track
+            let n = road.samples.count
             func sample(_ ahead: Double) -> TrackSample {
-                let i = Int(((stop.lap + ahead / track.length) * Double(n)).rounded(.down)) % n
-                return track.samples[(i + n) % n]
+                let from = lane?.branch.map { $0.from + stop.lap * ($0.to - $0.from) } ?? stop.lap * track.length
+                let i = Int(((from + ahead) / road.length * Double(n)).rounded(.down)) % n
+                return road.samples[(i + n) % n]
             }
             func world(_ p: Vec2, _ y: Double) -> SIMD3<Float> { SIMD3(Float(p.x), Float(y), Float(p.z)) }
             let here = sample(0)

@@ -61,6 +61,8 @@ public struct PitLaneDefinition: Codable, Hashable, Sendable {
 
     /// The side of the track it lies on.
     public var side: TrackSide
+    /// Its garages stand between it and the track, facing away from it (Monaco's); nil: beyond it.
+    public var garagesInside: Bool?
     /// Main-loop control points it leaves after and rejoins before.
     public var fromPoint: Int
     public var toPoint: Int
@@ -248,6 +250,8 @@ public struct PitLaneRules: Sendable {
     public var speedLimit: Double
     /// Each box, in order.
     public var boxes: [Double]
+    /// The side of the track the lane is on: 1 = right, −1 = left.
+    public var side: Double
     /// The garages' side of the lane: 1 = right of its driving direction, −1 = left.
     public var garageSide: Double
 }

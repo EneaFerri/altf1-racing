@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { runoffAt, type Track, type TrackSample } from '@altf1/shared';
+import { runoffAt, type Track, type TrackSample, type TrackSide } from '@altf1/shared';
 import { createConcreteTexture } from '../pixelTexture';
 import { surfaceBetween } from '../ribbon';
 
-// A road tunnel over the track (Monaco's, under the Fairmont): view only, the physics is unchanged.
+// A road tunnel over the track (Madrid's, the passage before Portier): view only, the physics is
+// unchanged.
 
 /** Inner height (m), and how far past the run-off the inner walls stand (m). */
 const INNER_HEIGHT = 6.5;
@@ -20,6 +21,11 @@ export interface TunnelSpan {
   readonly from: number;
   readonly to: number;
   readonly height: number;
+  /**
+   * The stretch open to the sea between columns on `side` (Monaco's): such a tunnel is drawn by the
+   * circuit's own props (`props/monacoTunnel.ts`).
+   */
+  readonly gallery?: { readonly side: TrackSide; readonly from: number; readonly to: number };
 }
 
 /**

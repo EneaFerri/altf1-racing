@@ -49,6 +49,7 @@ public func buildTrack(_ def: TrackDefinition, pitLane: Bool = false) throws -> 
     var track = main.track
     if routes.isEmpty { return try withCrossing(def, track) }
     let walls = outlineWalls(main.track, routes)
+    if let lane { openKerbs(&track, routes[routes.count - 1], lane.side) }
     track.walls = walls
     track.wallGrid = SegmentGrid(walls.map { ($0.a, $0.b) })
     track.routes = try routes.map { try withCrossing(def, $0) }
@@ -235,13 +236,15 @@ private func compilePitLane(
         let f = (m - metres[k]) / (gap != 0 ? gap : 1)
         return routeAt(k) + (routeAt(k + 1) - routeAt(k)) * f
     }
+    let side: Double = lane.side == .right ? 1 : -1
     let pitRules = PitLaneRules(
         limitFrom: toRoute(lane.limit.from),
         limitTo: toRoute(lane.limit.to),
         speedLimit: lane.speedLimit,
         boxes: lane.boxes.map(toRoute),
-        // The garages are beyond the lane, away from the track.
-        garageSide: lane.side == .right ? 1 : -1)
+        side: side,
+        // The garages are beyond the lane, away from the track, but for Monaco's.
+        garageSide: lane.garagesInside == true ? -side : side)
     func noKerbs(_ kerb: [KerbKind]) -> [KerbKind] {
         kerb.enumerated().map { i, k in onLane(i) ? .none : k }
     }
@@ -344,6 +347,18 @@ private func outlineWalls(_ main: Track, _ routes: [Track]) -> [WallSegment] {
         }
     }
     return walls
+}
+
+/// The track's kerbs left out where the pit lane opens onto it: nobody drives in over one.
+private func openKerbs(_ track: inout Track, _ lane: Track, _ side: TrackSide) {
+    let out: Double = side == .right ? 1 : -1
+    let n = track.samples.count
+    let open = track.samples.map { s in
+        let loc = locateOnLoop(lane, s.position + s.normal * (out * s.halfWidth))
+        return loc.distance >= lane.branch!.from && abs(loc.lateral) < loc.halfWidth
+    }
+    let cut = track.sides[side].kerb.enumerated().map { i, kerb in open[i] || open[(i + 1) % n] ? .none : kerb }
+    if side == .right { track.sides.right.kerb = cut } else { track.sides.left.kerb = cut }
 }
 
 /// One closed road: samples, kerbs, run-off and its own walls (`route`: −1 = main loop).

@@ -1,5 +1,13 @@
 import type * as THREE from 'three';
-import { dot, locateOnTrack, runoffAt, type Track, type TrackSide, type Vec2 } from '@altf1/shared';
+import {
+  dot,
+  locateOnTrack,
+  runoffAt,
+  type Track,
+  type TrackSide,
+  type Vec2,
+  type WallSegment,
+} from '@altf1/shared';
 import { createGrandstand, createPitBuilding, face, GRANDSTAND_REACH } from '../scenery/buildings';
 import { createBrakeBoards } from '../scenery/brakeBoards';
 import { createCityWalls, type CityWall } from '../scenery/cityWalls';
@@ -58,7 +66,7 @@ import { boxCorners, drape, liftInstances, lowestGround, type Ground } from '../
 import { createTunnel, type TunnelSpan } from '../scenery/tunnel';
 import { createYachts } from '../scenery/yachts';
 import { propsOf } from '../scenery/props';
-import type { CircuitProps } from '../scenery/props/solids';
+import type { CircuitProps, PitLaneLook } from '../scenery/props/solids';
 import { tonedGrassSurface } from '../textures/grounds';
 import { bandsSurface, crowdSurface } from '../textures/props';
 import type { Surface } from '../textures/surface';
@@ -228,7 +236,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     ...(wet ? { groundHeight: (track: Track) => withLakes(wet(track), lakes) } : {}),
     gridBoxes: true,
     ...(night ? { carLights: true } : {}),
-    wallStyle: (track) => wallsByPlace(track, scenery, barrier),
+    wallStyle: (track) => wallsByPlace(track, scenery, barrier, theme.pitLane),
     scenery: (track, ground) => [
       ...buildScenery(
         track,
@@ -238,7 +246,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         steppedStands,
         pitBuilding,
         backdrop,
-        { stadium, extra, crowd, tiledRoofs },
+        { stadium, extra, crowd, tiledRoofs, pitLane: theme.pitLane },
         ground,
         night !== undefined,
         wet ? lakes.map((ring) => ({ ring, level: lakeLevel(wet(track), ring) })) : [],
@@ -264,13 +272,16 @@ export function withProps(
   props: CircuitProps,
   look: Omit<
     RealCircuitLook,
-    'kerb' | 'runoff' | 'murals' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset'
+    'kerb' | 'runoff' | 'murals' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset' | 'pitLane'
   > & {
-    readonly ground: Pick<TrackTheme['ground'], 'margin' | 'tint' | 'lawns' | 'depth'> &
+    readonly ground: Pick<
+      TrackTheme['ground'],
+      'margin' | 'tint' | 'lawns' | 'depth' | 'highland'
+    > &
       Partial<Pick<TrackTheme['ground'], 'surface' | 'tile'>>;
   },
 ): RealCircuitLook {
-  const { paint, murals, grass, crowd } = props;
+  const { paint, murals, grass, crowd, pitLane } = props;
   const { ground, ...rest } = look;
   const surface = ground.surface ?? (() => tonedGrassSurface(grass!.dark, grass!.light));
   return {
@@ -297,6 +308,7 @@ export function withProps(
       })),
     }),
     ...(crowd && { crowd: crowdSurface(crowd.seat, crowd.shirts) }),
+    ...(pitLane && { pitLane }),
     extra: (track, height) => {
       const { objects, covers } = propsOf(props, track, height);
       return { objects, covers, clears: covers };
@@ -332,6 +344,7 @@ function wallsByPlace(
   track: Track,
   scenery: RealCircuitScenery,
   barrier: WallStyle,
+  pitLane?: PitLaneLook,
 ): (index: number) => WallStyle {
   const margin = CONCRETE_MARGIN / track.length;
   const concrete = [
@@ -341,15 +354,30 @@ function wallsByPlace(
   return (index) => {
     const wall = track.walls[index]!;
     // The pit lane's own walls (Grand Prix): its pit wall and the garages' side.
-    if (wall.route >= 0) return 'concrete';
+    if (wall.route >= 0) {
+      return pitLane ? laneWall(track.routes[wall.route]!, wall, pitLane) : 'concrete';
+    }
     // A right-hand wall faces left, towards the track.
     const side: TrackSide =
       dot(wall.normal, track.samples[wall.sample]!.normal) < 0 ? 'right' : 'left';
     const at = wall.progress / track.length;
+    // Across from a tunnel's open gallery: before its tiles, white and with no fence.
+    const tunnel = scenery.town?.tunnels?.find((t) => t.gallery && at >= t.from && at <= t.to);
+    if (tunnel && tunnel.gallery!.side !== side) return 'whiteArmco';
     if (concrete.some((s) => s.side === side && at >= s.from && at <= s.to)) return 'concrete';
     // Tyres where a car may arrive fast, else the circuit's barrier.
     return runoffAt(track, side, wall.sample) > TYRES_BEYOND ? 'tyres' : barrier;
   };
+}
+
+/** A wall of a pit lane with a look of its own: guard rails, none before its garages. */
+function laneWall(lane: Track, wall: WallSegment, { garages }: PitLaneLook): WallStyle {
+  const { boxes, garageSide } = lane.pitRules!;
+  const s = lane.samples[wall.sample]!;
+  const side = dot(wall.normal, s.normal) < 0 ? 1 : -1;
+  const before = Math.min(...boxes) - garages.before;
+  const after = Math.max(...boxes) + garages.after;
+  return side === garageSide && s.distance >= before && s.distance <= after ? 'open' : 'armco';
 }
 
 /**
@@ -397,7 +425,7 @@ function buildScenery(
   steppedStands: boolean,
   pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
-  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd' | 'tiledRoofs'>,
+  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd' | 'tiledRoofs' | 'pitLane'>,
   ground: Ground,
   night: boolean,
   lakes: readonly { readonly ring: readonly Vec2[]; readonly level: number }[],
@@ -480,10 +508,11 @@ function buildScenery(
     keepClear.push(cover(box));
   }
 
-  // The pit lane: drivable in the Grand Prix (drawn with the track), else scenery.
+  // The pit lane: drivable in the Grand Prix (drawn with the track, as one with a look of its own
+  // is in every mode), else scenery.
   const { pitLane } = scenery;
-  if (drivable) {
-    keepClear.push(...pitLaneFootprint(track, 4));
+  if (drivable || own.pitLane) {
+    keepClear.push(...pitLaneFootprint(drivable ? track : own.pitLane!.track(), 4));
   } else {
     objects.push(draped(createPitLane(track, pitLane.path, pitLane.width)));
     keepClear.push(...polylineFootprint(alongTrack(track, pitLane.path, 8), pitLane.width / 2 + 4));
@@ -594,7 +623,7 @@ function buildScenery(
     );
     if (town.hills) objects.push(createHills(track, town.sea));
     for (const span of town.tunnels ?? (town.tunnel ? [town.tunnel] : [])) {
-      objects.push(createTunnel(track, span));
+      if (!span.gallery) objects.push(createTunnel(track, span));
     }
     if (town.cityWalls) {
       objects.push(createCityWalls(track, town.cityWalls, elevated ? ground : undefined));

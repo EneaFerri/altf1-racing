@@ -62,6 +62,8 @@ export const BOT_DRIVER = {
   steerGain: 2.5,
   /** The target speed is read this many seconds ahead, to react before a braking point. */
   speedLookAheadTime: 0.25,
+  /** Share of a bend's speed kept in the pit lane, narrow and between walls. */
+  pitLaneCare: 0.4,
   /** Room kept between the racing line and the asphalt edge (m). */
   edgeMargin: 3,
   /** The racing line is relaxed towards the midpoint of the points this far before and after (m). */

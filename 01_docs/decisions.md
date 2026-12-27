@@ -1011,3 +1011,21 @@
 
 - The owner's decision. The target, its schemes, `AltF1iOS/` and every `#if os(...)` are gone, and the Mac's input is one
   `Keyboard` again. Git keeps it all (commit `2819beb`).
+
+## 2026-12-27 — The pit lanes' entries and exits (2.4t)
+
+- **Drawn, not traced**: OSM's few points and the wider game track gave steps and bulges. The real lane still says where
+  the entry and exit are; the curve between is the gentlest that fits, by one rule for every circuit
+  (`pitMouth`), so `pitLaneAtEdge`, a choice circuit by circuit, is gone.
+- **The kerbs cut in `buildTrack`, not in the views**: what is drawn and what the car feels stay the same.
+- **Bots slower in the lane's bends** rather than sharper mouths to slow them: a player keeps the gentle ones.
+
+## 2026-12-27 — Monaco's pits and tunnel, a Light quality (2.4u, Q)
+
+- **The garages' side apart from the lane's** (`pitRules.side`, `garageSide`): until now one number said both, true
+  everywhere but Monaco, whose garages stand between the straight and the lane.
+- **Monaco's pits and tunnel are props**, data both apps draw: one definition, no second one to keep in step in Swift. The
+  generic pit buildings and tunnel stay for the other circuits, untouched.
+- **A third quality, not a lighter Balanced**: the owner plays on Balanced, and its look must not change under them.
+- **Fewer pixels and frames before fewer things**: a scene without its trees or shadows is seen at once; three quarters of
+  a Retina screen's resolution hardly is.

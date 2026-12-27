@@ -7,8 +7,15 @@ import { paint, rgb, surface, type Surface, type SurfaceImage } from './surface'
  * Each `draw*` is pure (`size`: pixels across); the exports below are the cached textures.
  */
 
-/** Race asphalt: dark aggregate with light stones, fine bumps, smoother patches. One repeat: 8 m. */
-export function drawAsphalt(size: number): SurfaceImage {
+/** How light the race asphalt is on average (`drawAsphalt`): a tarmac of its own colour is as grainy. */
+const ASPHALT_TONE = 0.3;
+
+/**
+ * Race asphalt: dark aggregate with light stones, fine bumps, smoother patches; or a tarmac of
+ * `color` (Monaco's red pit lane). One repeat: 8 m.
+ */
+export function drawAsphalt(size: number, color?: string): SurfaceImage {
+  const tint = color ? rgb(color).map((c) => c / ASPHALT_TONE) : [1, 1, 1.02];
   const grain = field(size, (s, t) => fbm(s, t, 64, 4, 11));
   const stones = field(size, (s, t) => {
     const n = noise(s * 420, t * 420, 420, 7);
@@ -18,7 +25,7 @@ export function drawAsphalt(size: number): SurfaceImage {
   const albedo = paint(size, (x, y) => {
     const i = y * size + x;
     const lit = 0.25 + grain[i]! * 0.08 + (patches[i]! - 0.5) * 0.06 + stones[i]! * 0.2;
-    return [lit, lit, lit * 1.02];
+    return [lit * tint[0]!, lit * tint[1]!, lit * tint[2]!];
   });
   const height = grain.map((g, i) => g * 0.7 + stones[i]! * 0.6);
   return { size, albedo, normal: normalMap(size, (6 * size) / 1024, height) };
@@ -59,18 +66,22 @@ const ARMCO_BEAM = [0.47, 0.9] as const;
 /** The post at the start of each repeat, as a share of it. */
 const ARMCO_POST = 0.05;
 
+/** The beam's lightness: galvanised steel, or painted white. */
+const STEEL = 0.66;
+const WHITE = 0.86;
+
 /**
- * Galvanised steel guard rail on posts, see-through above and below it (alpha: draw with
+ * Galvanised steel guard rail on posts (`tone`: painted lighter), see-through above and below it (alpha: draw with
  * `alphaTest`): the beam's double wave brushed along it, a post every repeat. One repeat: 2.5 m.
  */
-export function drawArmco(size: number): SurfaceImage {
+export function drawArmco(size: number, tone = STEEL): SurfaceImage {
   const brushed = field(size, (s, t) => fbm(s * 0.05, t, 128, 3, 51));
   const [from, to] = ARMCO_BEAM;
   // The wave across the beam: two ridges, the light on their tops.
   const wave = (t: number): number => Math.cos(((t - from) / (to - from)) * Math.PI * 4);
   const albedo = paint(size, (x, y, s, t) => {
     if (t >= from && t <= to) {
-      const c = 0.66 + wave(t) * 0.1 + brushed[y * size + x]! * 0.12;
+      const c = tone + wave(t) * 0.1 + brushed[y * size + x]! * 0.12;
       return [c, c, c * 1.03];
     }
     if (s < ARMCO_POST && t < from) return [0.3, 0.31, 0.33];
@@ -137,11 +148,14 @@ export function drawChecker(size: number): SurfaceImage {
   return { size, albedo };
 }
 
-export const asphaltSurface = (): Surface => surface('asphalt', 1024, drawAsphalt);
+export const asphaltSurface = (color?: string): Surface =>
+  surface(`asphalt${color ?? ''}`, 1024, (size) => drawAsphalt(size, color));
 export const gravelSurface = (): Surface => surface('gravel', 1024, drawGravel);
 export const kerbSurface = (colors: readonly string[]): Surface =>
   surface(`kerb:${colors.join(',')}`, 512, (size) => drawKerb(colors, size));
-export const armcoSurface = (): Surface => surface('armco', 512, drawArmco);
+export const armcoSurface = (): Surface => surface('armco', 512, (size) => drawArmco(size));
+export const whiteArmcoSurface = (): Surface =>
+  surface('whiteArmco', 512, (size) => drawArmco(size, WHITE));
 export const tyreWallSurface = (): Surface => surface('tyreWall', 512, drawTyreWall);
 export const concreteSurface = (): Surface => surface('concrete', 256, drawConcrete);
 export const chainFenceSurface = (): Surface => surface('chainFence', 256, drawChainFence);

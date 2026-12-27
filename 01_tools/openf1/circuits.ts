@@ -288,14 +288,8 @@ export interface CircuitConfig {
   /** The real pit lane speed limit (km/h; default 80, Monaco's 60): Phase 4, see pitLane.ts. */
   readonly pitSpeedLimit?: number;
   /**
-   * The pit lane leaves and rejoins the track at its edge instead of following the real line across
-   * it (Monaco, owner's choice: its real entry leaves La Rascasse sideways and its exit crossed the
-   * whole start straight). See pitLane.ts.
-   */
-  readonly pitLaneAtEdge?: boolean;
-  /**
-   * At the edge: how many times the lane's points are smoothed (default 4); more where the real lane
-   * bends tighter than its walls allow (São Paulo's, round the inside of the Senna S).
+   * How many times the pit lane's points are smoothed (default 4); more where the real lane bends
+   * tighter than its walls allow (São Paulo's, round the inside of the Senna S).
    */
   readonly pitLaneSmoothing?: number;
   /**
@@ -325,14 +319,14 @@ export interface CircuitConfig {
   readonly pitLaneStep?: number;
   /**
    * OSM's lane is cut where it reaches this far along the lap (m, real, from the line), and rejoins
-   * the track's edge there (needs `pitLaneAtEdge`): Spa's real exit rounds La Source's inside to
+   * the track there: Spa's real exit rounds La Source's inside to
    * the run down to Eau Rouge, where the game's tighter hairpin leaves it no room. Default: the
    * whole lane.
    */
   readonly pitLaneEnd?: number;
   /**
    * The same at its start: OSM's lane is left out until this far along the lap (m, real, from the
-   * line), and leaves the track's edge there (Austin's rounds the inside of the last hairpin).
+   * line), and leaves the track there (Austin's rounds the inside of the last hairpin).
    */
   readonly pitLaneStart?: number;
   /**
@@ -346,6 +340,21 @@ export interface CircuitConfig {
     readonly margin: number;
     readonly shift?: number;
   };
+  /**
+   * How far beyond where the real lane is clear of the track its entry and exit may still bend (m,
+   * game; default 110). Less where the garages begin soon after them (Monaco's).
+   */
+  readonly pitMouthReach?: number;
+  /**
+   * The boxes `spacing` m apart (game), their middle beside this many metres along the lap (real), in
+   * front of the real garages (Monaco's); the limit lines stay where the lane is beside the track.
+   */
+  readonly pitBoxRow?: { readonly middle: number; readonly spacing: number };
+  /**
+   * The garages stand between the track and the lane, facing away from the track (Monaco's, facing the
+   * harbour), drawn by the circuit's own props: none in the scenery.
+   */
+  readonly pitGaragesInside?: boolean;
   /**
    * Where the garages are a row of boxes: they stand only from `from` to `to` (m, real, along the
    * profile's centreline from the line; may wrap over it), as the real pit building (Jeddah's, along
@@ -371,8 +380,20 @@ export interface CircuitConfig {
    * tunnel, from OSM (Monaco). See 01_docs/themes.md.
    */
   readonly town?: boolean;
-  /** Its OSM tunnel ways are one tunnel, whatever lies between them (Monaco). */
-  readonly oneTunnel?: boolean;
+  /**
+   * The buildings over its several tunnels stand on their roofs (Monaco's Fairmont); left out: none
+   * stands there (Madrid's, under the motorway).
+   */
+  readonly tunnelsBuiltOver?: boolean;
+  /**
+   * The tunnel open to the sea between columns on `side`, tiled across from it, its lamps along both
+   * edges (Monaco's): from and to so many metres past its way in (game).
+   */
+  readonly tunnelGallery?: {
+    readonly side: 'left' | 'right';
+    readonly from: number;
+    readonly to: number;
+  };
   /** Grandstands placed by hand where OSM has none. */
   readonly stands?: readonly HandStand[];
   /**
@@ -527,9 +548,17 @@ const MONACO: CircuitConfig = {
   runoffs: RUNOFFS.monaco,
   kerbs: 'corners',
   town: true,
-  oneTunnel: true,
+  // Two: a passage under a building before Portier, and the tunnel proper, in under the Fairmont's
+  // corner and out by the harbour (OSM; photographs).
+  tunnelsBuiltOver: true,
+  tunnelGallery: { side: 'left', from: 86, to: 366 },
   pitSpeedLimit: 60,
-  pitLaneAtEdge: true,
+  // The FIA's plan of the 2024 pits: the garages between the start straight and the lane, facing the
+  // harbour (props/monaco.ts).
+  pitMouthReach: 20,
+  pitLaneStep: 8,
+  pitBoxRow: { middle: 3080, spacing: 20 },
+  pitGaragesInside: true,
   // Phase 3: its real heights (01_docs/elevation.md). The harbour front (Tabac, Piscine) on its
   // quay, 2–3 m above the sea (owner's choice); the median fit put it at 8.5 m, the DEM's coast
   // cells mixing road and sea.
@@ -747,8 +776,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     lowestHeight: 2.5,
     kerbs: 'corners',
     pitSpeedLimit: 60,
-    // Its real exit runs into turns 1–2: joined at the track's edge, as Monaco's (no folded walls).
-    pitLaneAtEdge: true,
     town: true,
     townReach: 700,
     // Temporary stands (not in OSM), on the side the city leaves free: the pits are on the left of
@@ -812,9 +839,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     dem: 'srtm30m',
     datum: 589,
     kerbs: 'corners',
-    // Its real lane steps sideways after the entry and exits inside the turn 1 hairpin: joined at
-    // the track's edge, as Monaco's and Singapore's (no folded walls).
-    pitLaneAtEdge: true,
     pitGarages: { from: 5900, to: 180 },
     // The Strip's hotels and casinos, their towers up to ~200 m.
     town: true,
@@ -891,8 +915,7 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     elevation: true,
     dem: 'srtm30m',
     // The real lane runs on round the inside of the Senna S and Curva do Sol: its tight bend
-    // there folded the walls; smoothed and joined at the track's edge, as Monaco's.
-    pitLaneAtEdge: true,
+    // there folded the walls: smoothed.
     pitLaneSmoothing: 16,
     // Owner (2026-11-18): the lane's heights stepped and plunged (30%), and its limiter ran 1 km.
     pitLaneMaxGrade: 0.05,
@@ -944,7 +967,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
     runoffs: RUNOFFS.baku,
     kerbs: 'corners',
     pitSpeedLimit: 60,
-    pitLaneAtEdge: true,
     // OSM draws the lane on Neftchilar Avenue 5–10 m from the track's middle: behind its wall.
     pitLaneOutset: 10,
     sharpCorners: [
@@ -1181,7 +1203,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
         [5584, 5654],
       ],
     },
-    pitLaneAtEdge: true,
     pitLaneOutset: 3.2,
     // The pit building runs along the start straight, not round the lane's exit into turn 1.
     pitGarages: { from: 5958, to: 250 },
@@ -1242,7 +1263,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 4997, span: 43, radius: 23, place: 'turn 16 (exit)' },
     ],
     kerbs: 'corners',
-    pitLaneAtEdge: true,
     pitLaneOutset: 5,
     pitLaneSmoothing: 24,
     // The boxes by the line and the limiter round them: with its wide run-offs, the lane's ends
@@ -1306,7 +1326,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 6745, span: 40, radius: 23, place: 'the Bus Stop (turn 19)' },
     ],
     kerbs: 'corners',
-    pitLaneAtEdge: true,
     // Its real exit rounds La Source's inside to the run down to Eau Rouge: no room for it inside
     // the game's tighter hairpin, so it rejoins on the inside of the braking zone.
     pitLaneEnd: 290,
@@ -1360,7 +1379,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       { at: 5577, span: 40, radius: 27, place: 'Club (turn 17)' },
     ],
     kerbs: 'corners',
-    pitLaneAtEdge: true,
     // Its real entry goes straight on at Vale and cuts across the inside of Club.
     pitLaneFollow: 400,
     pitBuildingsByLane: true,
@@ -1423,7 +1441,6 @@ export const CIRCUITS: readonly CircuitConfig[] = [
       place: 'turns 14–15, over the southbound access ramp',
       source: 'autosport.com: "rising 11 feet to cross the Southbound access ramp"',
     },
-    pitLaneAtEdge: true,
     pitLaneSmoothing: 16,
     // The boxes along the start straight, by the line, and the limiter round them: else it runs
     // to the lane's very end, at turn 2.

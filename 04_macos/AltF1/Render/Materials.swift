@@ -11,6 +11,8 @@ struct RaceMaterials {
     /// The road's dusty shoulder.
     let verge: CustomMaterial
     let steel: CustomMaterial
+    /// A guard rail painted white (Monaco's tunnel).
+    let whiteSteel: PhysicallyBasedMaterial
     let concrete: CustomMaterial
     let board: CustomMaterial
     let checker: PhysicallyBasedMaterial
@@ -45,6 +47,7 @@ struct RaceMaterials {
         self.wire = wire
 
         belt = Self.plain(0.2, roughness: 0.8)
+        whiteSteel = Self.plain(0.86, roughness: 0.45)
         rubber = Self.plain(0.13, roughness: 0.85)
         post = Self.plain(0.42, roughness: 0.4, metallic: 0.8)
     }

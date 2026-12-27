@@ -23,10 +23,9 @@ final class Crowd {
     private nonisolated static let pitch: Float = 0.56
     private nonisolated static let kinds = 5
     private nonisolated static let aisle: Float = 0.55
-    /// The stands in blocks this wide (m), all their limbs nearer than `closeUp`, none past `sight`.
+    /// The stands in blocks this wide (m), all their limbs nearer than `reach.closeUp`, none past `reach.sight`.
     private nonisolated static let block: Float = 36
-    private static let closeUp: Float = 65
-    private static let sight: Float = 420
+    private let reach = GraphicsQuality.current.crowdReach
 
     init(_ rows: [SeatRow], _ material: (String?) async throws -> CustomMaterial) async throws {
         root.name = "crowd"
@@ -68,8 +67,8 @@ final class Crowd {
     func show(from camera: SIMD3<Float>) {
         for (near, far, middle) in blocks {
             let away = simd_distance(middle, camera)
-            for entity in near where entity.isEnabled != (away < Self.closeUp) { entity.isEnabled.toggle() }
-            let distant = away >= Self.closeUp && away < Self.sight
+            for entity in near where entity.isEnabled != (away < reach.closeUp) { entity.isEnabled.toggle() }
+            let distant = away >= reach.closeUp && away < reach.sight
             for entity in far where entity.isEnabled != distant { entity.isEnabled.toggle() }
         }
     }

@@ -179,6 +179,7 @@ const lines = [
     ? [
         `  pitLane: {`,
         `    side: '${pit.definition.side}',`,
+        ...(pit.definition.garagesInside ? [`    garagesInside: true,`] : []),
         `    fromPoint: ${pit.definition.fromPoint},`,
         `    toPoint: ${pit.definition.toPoint},`,
         `    limit: { from: ${pit.definition.limit.from}, to: ${pit.definition.limit.to} },`,

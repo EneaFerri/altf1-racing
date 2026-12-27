@@ -47,6 +47,34 @@ public func surfaceHeight(_ s: TrackSample, _ lateral: Double) -> Double {
     s.height + bankRise(s, lateral)
 }
 
+/// How much of the pit lane `lane` lies beside the track at its sample `s`: from and to across it (m,
+/// + = right), cut at the edge of the track's asphalt where the two meet; nothing (from = to) where
+/// the lane is all on it.
+public func laneBesideTrack(_ track: Track, _ lane: Track, _ s: TrackSample) -> (from: Double, to: Double) {
+    let main = locateOnLoop(track, s.position)
+    if abs(main.lateral) >= main.halfWidth + s.halfWidth { return (-s.halfWidth, s.halfWidth) }
+    let out = lane.pitRules!.side
+    let across = (main.halfWidth - out * main.lateral) / max(0.5, s.tangent.dot(main.tangent))
+    let edge = max(-s.halfWidth, min(s.halfWidth, across))
+    return out > 0 ? (edge, s.halfWidth) : (-s.halfWidth, -edge)
+}
+
+/// Height of the pit lane's surface at its sample `s`, `lateral` m right of its middle, as it is drawn:
+/// the track's and its run-off's own where it crosses them aslant, on a slope.
+public func laneSurfaceHeight(_ track: Track, _ s: TrackSample, _ lateral: Double) -> Double {
+    let middle = locateOnLoop(track, s.position)
+    let runoff = runoffAt(track, middle.lateral >= 0 ? .right : .left, middle.index)
+    let own = surfaceHeight(s, lateral)
+    if abs(middle.lateral) - s.halfWidth > middle.halfWidth + runoff { return own }
+    let main = locateOnLoop(track, s.position + s.normal * lateral)
+    // Not another stretch's, on the lane's other side.
+    let along = abs(main.distance - middle.distance)
+    return min(along, track.length - along) < laneCrossing ? main.height : own
+}
+
+/// A pit lane crosses the track's run-off beside this much of the lap at most, from edge to edge (m).
+private let laneCrossing = 40.0
+
 /// Where `p` is on the track: the closest centreline point of the road it is most inside (main
 /// loop, or a branch), with progress measured along the main loop. On the main loop's asphalt the
 /// pit lane never wins: where they meet, the track is the track.

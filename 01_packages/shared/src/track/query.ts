@@ -94,6 +94,43 @@ export function routeProgress(span: BranchSpan, d: number): number {
   return wrap(span.mainFrom + ((d - span.from) / (span.to - span.from)) * mainSpan);
 }
 
+/**
+ * How much of the pit lane `lane` lies beside the track at its sample `s`: from and to across it (m,
+ * positive = right), cut at the edge of the track's asphalt where the two meet; nothing (from = to)
+ * where the lane is all on it.
+ */
+export function laneBesideTrack(
+  track: Track,
+  lane: Track,
+  s: TrackSample,
+): readonly [number, number] {
+  const main = locateOnLoop(track, s.position);
+  if (Math.abs(main.lateral) >= main.halfWidth + s.halfWidth) return [-s.halfWidth, s.halfWidth];
+  const out = lane.pitRules!.side;
+  const across =
+    (main.halfWidth - out * main.lateral) / Math.max(0.5, dot(s.tangent, main.tangent));
+  const edge = Math.max(-s.halfWidth, Math.min(s.halfWidth, across));
+  return out > 0 ? [edge, s.halfWidth] : [-s.halfWidth, -edge];
+}
+
+/**
+ * Height of the pit lane's surface at its sample `s`, `lateral` m right of its middle, as it is
+ * drawn: the track's and its run-off's own where it crosses them aslant, on a slope.
+ */
+export function laneSurfaceHeight(track: Track, s: TrackSample, lateral: number): number {
+  const middle = locateOnLoop(track, s.position);
+  const runoff = runoffAt(track, middle.lateral >= 0 ? 'right' : 'left', middle.index);
+  const own = surfaceHeight(s, lateral);
+  if (Math.abs(middle.lateral) - s.halfWidth > middle.halfWidth + runoff) return own;
+  const main = locateOnLoop(track, add(s.position, scale(s.normal, lateral)));
+  // Not another stretch's, on the lane's other side.
+  const along = Math.abs(main.distance - middle.distance);
+  return Math.min(along, track.length - along) < LANE_CROSSING ? main.height : own;
+}
+
+/** A pit lane crosses the track's run-off beside this much of the lap at most, from edge to edge (m). */
+const LANE_CROSSING = 40;
+
 /** The road `route` of `track` (-1 = the main loop itself). */
 export function roadOf(track: Track, route: number): Track {
   return route < 0 ? track : track.routes[route]!;

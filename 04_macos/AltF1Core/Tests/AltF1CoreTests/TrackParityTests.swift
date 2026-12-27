@@ -53,7 +53,7 @@ import Testing
         if let r = track.pitRules {
             out["pitRules"] = [
                 "limitFrom": r.limitFrom, "limitTo": r.limitTo, "speedLimit": r.speedLimit,
-                "boxes": r.boxes, "garageSide": r.garageSide,
+                "boxes": r.boxes, "side": r.side, "garageSide": r.garageSide,
             ]
         }
         return out

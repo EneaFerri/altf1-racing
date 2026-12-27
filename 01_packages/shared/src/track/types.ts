@@ -42,6 +42,8 @@ export interface TrackBranch {
 export interface PitLaneDefinition {
   /** The side of the track it lies on. */
   readonly side: TrackSide;
+  /** Its garages stand between it and the track, facing away from it (Monaco's); left out: beyond it. */
+  readonly garagesInside?: boolean;
   /** Main-loop control points it leaves after and rejoins before. */
   readonly fromPoint: number;
   readonly toPoint: number;
@@ -215,6 +217,8 @@ export interface PitLaneRules {
   readonly speedLimit: number;
   /** Each box, in order. */
   readonly boxes: readonly number[];
+  /** The side of the track the lane is on: 1 = right, −1 = left. */
+  readonly side: 1 | -1;
   /** The garages' side of the lane: 1 = right of its driving direction, −1 = left. */
   readonly garageSide: 1 | -1;
 }

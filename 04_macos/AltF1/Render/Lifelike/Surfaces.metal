@@ -112,7 +112,8 @@ static void soak(thread float3 &colour, thread float &rough, thread float3 &norm
         float crumb = float(grain.sample(tiled, m / 2.9 + 0.4).a) * float(grain.sample(tiled, turned(m, 1.3) / 3.7).r);
         colour *= 1 - outside * smoothstep(0.34, 0.5, crumb) * 0.75;
     } else {
-        // The pit lane: evenly worn by everything that rolls through it.
+        // The pit lane, its tarmac tinted: evenly worn by everything that rolls through it.
+        colour *= float3(params.material_constants().base_color_tint());
         rubber = (exp(-pow((abs(m.x) - 0.85) / 0.45, 2.0)) * 0.3 + 0.08) * (0.6 + long_.b * 0.7);
     }
 

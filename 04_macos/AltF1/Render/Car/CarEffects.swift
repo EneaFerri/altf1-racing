@@ -67,7 +67,8 @@ final class CarEffects {
             spark(.tip(k), hangs ? rough * drags * 420 : 0, at: SIMD3(k == 0 ? -0.78 : 0.78, 0.02, -2.3), towards: back, size: SIMD3(0.16, 0.02, 0.2))
         }
 
-        let slide = max(0, abs(pose.slip) - 0.13) / 0.2
+        // Sideways only: in reverse the slip is ±π, and the tyres don't smoke.
+        let slide = max(0, abs(sin(pose.slip)) - 0.13) / 0.2
         let time = Float(frameSeconds)
         mist.throwUp(
             .smoke, rate: paved && !wet && speed > 9 ? Float(min(1, slide)) * 60 : 0, behind: pose, colour: SIMD3(repeating: 0.8),

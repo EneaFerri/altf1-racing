@@ -478,10 +478,10 @@ describe.each(GP_TRACKS.map((d) => [d.name, d] as const))(
       const pits = buildTrack(def, { pitLane: true });
       const lane = pits.routes.findIndex((route) => route.pit);
       const road = pits.routes[lane]!;
-      const { garageSide } = road.pitRules!;
+      const { side } = road.pitRules!;
       const { from, to } = road.branch!;
       const pitCtx: SimContext = { ...ctx, track: pits };
-      const wallSide = -garageSide; // the pit wall: the lane's side towards the track
+      const wallSide = -side; // the pit wall: the lane's side towards the track
       let scraped = 0;
       // Along the lane, away from its ramps (where it leaves and rejoins the track).
       const spots = road.samples.filter((s) => s.distance > from + 100 && s.distance < to - 100);

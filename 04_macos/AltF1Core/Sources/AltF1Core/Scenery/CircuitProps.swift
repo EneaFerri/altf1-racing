@@ -79,6 +79,18 @@ public struct CircuitProps: Decodable, Sendable {
         public var shirts: [String]
     }
 
+    /// A pit lane with a look of its own (Monaco's): `floor` its tarmac, its lines among the props,
+    /// guard rails along it, and no wall drawn before the garages, from `before` m before the first box
+    /// to `after` m past the last.
+    public struct PitLaneLook: Decodable, Sendable {
+        public struct Garages: Decodable, Sendable {
+            public var before: Double
+            public var after: Double
+        }
+        public var floor: String
+        public var garages: Garages
+    }
+
     public var finishes: [String: Finish]
     public var kerbs: [String]
     /// The length of a kerb's block (m); nil: 1.5.
@@ -87,6 +99,7 @@ public struct CircuitProps: Decodable, Sendable {
     public var murals: [Mural]?
     public var grass: Grass?
     public var crowd: Crowd?
+    public var pitLane: PitLaneLook?
     public var props: [Prop]
     /// Ground they cover: no tree, plain building, stand or pit building there.
     public var covers: [[Vec2]]

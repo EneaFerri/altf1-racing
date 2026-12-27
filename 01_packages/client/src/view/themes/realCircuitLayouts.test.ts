@@ -86,7 +86,7 @@ import {
   MONACO_POOLS,
   MONACO_SEA,
   MONACO_STANDS,
-  MONACO_TUNNEL,
+  MONACO_TUNNELS,
   MONACO_WOODS,
 } from './monacoLayout';
 import {
@@ -504,7 +504,8 @@ describe.each(CIRCUITS.map((c) => [c.definition.name, c] as const))(
         expect(clearance(track, p)).toBeGreaterThan(scenery.pitLane.width / 2);
         expect(Math.sign(locateOnTrack(track, p).lateral)).toBe(side);
       }
-      expect(scenery.pitBuildings.length).toBeGreaterThan(0);
+      // Monaco's garages are its props' (props/monacoPits.ts).
+      expect(scenery.pitBuildings.length > 0).toBe(definition !== MONACO);
       for (const building of scenery.pitBuildings) {
         const box = footprintBox(track, building);
         expect(clearance(track, box.front)).toBeGreaterThan(scenery.pitLane.width);
@@ -563,15 +564,16 @@ describe('Monaco town (generated from OpenStreetMap)', () => {
   const track = buildTrack(MONACO);
   const atOf = (p: { x: number; z: number }): number =>
     locateOnTrack(track, p).distance / track.length;
+  const [passage, tunnel] = MONACO_TUNNELS;
   const inTunnel = (at: number): boolean =>
-    !!MONACO_TUNNEL && at >= MONACO_TUNNEL.from && at <= MONACO_TUNNEL.to;
+    MONACO_TUNNELS.some((t) => at >= t.from - 0.006 && at <= t.to + 0.006);
 
   it('has its town: hundreds of buildings with real heights, a few on the tunnel roof', () => {
     expect(MONACO_CITY.length).toBeGreaterThan(200);
     expect(Math.max(...MONACO_CITY.map((b) => b.height))).toBeGreaterThan(50);
     const onRoof = MONACO_CITY.filter((b) => b.base > 0);
     expect(onRoof.length).toBeGreaterThan(0);
-    for (const b of onRoof) expect(b.base).toBe(MONACO_TUNNEL!.height);
+    for (const b of onRoof) expect(b.base).toBe(tunnel!.height);
   });
 
   it('keeps every building beyond the walls, except those standing on the tunnel', () => {
@@ -584,10 +586,17 @@ describe('Monaco town (generated from OpenStreetMap)', () => {
     }
   });
 
-  it('has the tunnel where it really is, under the Fairmont along the sea (~1.35–1.8 km of 3.3)', () => {
-    expect(MONACO_TUNNEL!.from).toBeGreaterThan(0.38);
-    expect(MONACO_TUNNEL!.to).toBeLessThan(0.6);
-    expect(MONACO_TUNNEL!.to - MONACO_TUNNEL!.from).toBeGreaterThan(0.1);
+  it('has the tunnel where it really is, in under the Fairmont past Portier, out by the harbour', () => {
+    expect(MONACO_TUNNELS).toHaveLength(2);
+    // Portier in the open: the passage ends as the bend begins, the tunnel starts well past it.
+    const portier = track.samples
+      .filter((s) => s.distance > 0.4 * track.length && s.distance < 0.45 * track.length)
+      .reduce((a, b) => (Math.abs(b.curvature) > Math.abs(a.curvature) ? b : a));
+    const apex = portier.distance / track.length;
+    expect(passage!.to).toBeLessThan(apex + 0.002);
+    expect((tunnel!.from - apex) * track.length).toBeGreaterThan(80);
+    expect(tunnel!.to).toBeCloseTo(0.555, 2);
+    expect(tunnel!.gallery!.side).toBe('left');
   });
 
   it('never puts the sea, islands, piers or pools on the track, nor palms', () => {

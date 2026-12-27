@@ -39,14 +39,9 @@ ambiguous.
    (entry and exit ramps) it blends smoothly. Where another stretch would then be too close (the
    lane's edge nearer than the pit wall + 0.5 m to its wall), it is squeezed back towards its own
    track, never past its pit wall: Monaco's, by the Piscine.
-   **At the edge** (`pitLaneAtEdge` in `circuits.ts`: Monaco, owner's choice after trying it):
-   instead of following the real line across the track, the entry and exit run right beside its
-   edge, and join it 30 m along from the main loop's point, so the road turns into them gradually
-   (Monaco's real entry leaves La Rascasse sideways, and its exit crossed the whole start
-   straight). There the points landing on the same spot are thinned out (4 m apart), the lane's
-   offsets smoothed along it (no step from the edge to behind the pit wall), then its points too
-   wherever that keeps its room from the other stretches: its walls never fold back.
-4. **Limit lines**: where the real lane is fully beside the track.
+   The points are then smoothed along the lane, and its entry and exit drawn anew:
+   [below](#entry-and-exit).
+4. **Limit lines**: where the real lane is fully beside the track and the game's is behind its pit wall.
 5. **Boxes**: spread evenly over the real pit buildings beside the lane (OSM, within 80 m, at least
    12 m long), else (a town circuit, or none mapped) over the limited stretch but 15% at each end.
 6. **Width**: the real 12 m × scale, like the decorative lane.
@@ -59,7 +54,7 @@ ambiguous.
    positions on the track), and the limit lines `margin` m before the first and after the last,
    instead of 4–5.
 9. **Cut short** (`pitLaneEnd`, Spa-Francorchamps: 290 m): OSM's lane is cut where it reaches that
-   far along the lap and rejoins the track's edge there (with `pitLaneAtEdge`). Spa's real exit
+   far along the lap and rejoins the track there. Spa's real exit
    rounds La Source's inside to the run down to Eau Rouge: a U-turn tighter than the lane's own
    width inside the game's tighter hairpin (its walls folded), so it rejoins on the inside of La
    Source's braking zone instead.
@@ -75,19 +70,45 @@ where it leaves and rejoins green, the start line black. Tested in
 `track/layouts/index.test.ts`: entry/exit points, limit and boxes in order, the lane clear of every
 wall between its limit lines, no pit lane on the imaginary tracks.
 
+<a id="entry-and-exit"></a>
+
+### Entry and exit (2.4t)
+
+Owner, 2026-12-27: "fix the pit lanes of every track, the entry and the exit". The lane used to leave from the
+track's middle with a step sideways, bulged out and came back; its lines hung over the track, wedges of grass
+and the kerbs lay across its mouths. Now every circuit's are drawn by `pitMouth` (`01_tools/openf1/pitMouth.ts`),
+the exit as an entry driven backwards:
+
+- **Peeling off the edge**: the lane's outer edge leaves the track's flush with it, the rest of its width still on
+  the asphalt; before that it runs along the track, from its middle to the edge (progress and the bots' line stay
+  smooth).
+- **As gently as there is room**: of all the curves leaving the track within 90 m of the real place and
+  joining the lane further on, the one bending least, never sharper than a car takes, not too long nor far from
+  the real lane, not out of a corner, and clear of the other stretches and the pit wall.
+- **Kerbs** stop at the mouths (`openKerbs` in `buildTrack`: only with the pit lane, so for the physics too).
+- **Drawn from the track's edge out** (`laneBesideTrack`, web and Mac): the asphalt starts where the track's ends, the
+  lane's lines where its own edges are off the track, whose white line runs on across the mouth; on a slope the
+  lane lies on the track's own surface and run-off there (`laneSurfaceHeight`).
+
+Tightest bends, before → after: Monza's entry 12 → 135 m, Zandvoort 31 → 125 and 24 → 74, Spa 5 → 26 and 44 → 93,
+Yas Marina 5 → 23 and 33 → 99, Monaco 15 → 24 and 34 → 98, Montréal's exit 9 → 34. Still tight, for want of room:
+Baku's exit (18 m), Hungaroring's (20 m) and Singapore's (24 m) entries. São Paulo's 9 m is mid-lane, round the Senna S.
+The limited stretch is shorter where the lane now takes longer to get behind its wall (Melbourne 456 → 356 m, Barcelona
+636 → 596, Jeddah 624 → 600, Monza 418 → 398, Mexico City 426 → 408).
+
 ### Results
 
-| Circuit     | Lane   | Limited stretch (m along) | Limit (game) | Boxes along       | Notes                                                                                                                                                 |
-| ----------- | ------ | ------------------------- | ------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Monza       | 615 m  | 112–530                   | 71 km/h      | the pit buildings | Over the line, along the main straight                                                                                                                |
-| Barcelona   | 950 m  | 90–727                    | 74 km/h      | the pit buildings | Exit up the inside of turn 1; last box there                                                                                                          |
-| Monaco      | 359 m  | 44–340                    | 64 km/h      | spread (town)     | From the inside of La Rascasse, between the start straight and the Piscine (squeezed), back just after the line; at the edge                          |
-| Mexico City | 745 m  | 135–562                   | 76 km/h      | spread            | From the Peraltada, along the main straight; OSM maps only the paddock                                                                                |
-| Singapore   | 759 m  | 231–721                   | 58 km/h      | spread            | Inside the start straight, from before the last corner to turns 1–2; joined at the edge (`pitLaneAtEdge`)                                             |
-| Las Vegas   | 432 m  | 80–438                    | 74 km/h      | spread            | Inside the pit straight, into the turn 1 hairpin; joined at the edge (`pitLaneAtEdge`)                                                                |
-| São Paulo   | 1231 m | 299–539                   | 75 km/h      | at the line, 20 m | From the Subida dos Boxes, along the start straight, round the inside of the Senna S and Curva do Sol; at the edge, smoothed 16× (`pitLaneSmoothing`) |
+| Circuit     | Lane   | Limited stretch (m along) | Limit (game) | Boxes along       | Notes                                                                                                                                    |
+| ----------- | ------ | ------------------------- | ------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Monza       | 692 m  | 140–537                   | 71 km/h      | the pit buildings | Over the line, along the main straight                                                                                                   |
+| Barcelona   | 986 m  | 119–716                   | 74 km/h      | the pit buildings | Exit up the inside of turn 1; last box there                                                                                             |
+| Monaco      | 456 m  | 56–368                    | 64 km/h      | 20 m apart        | From La Rascasse, along the harbour, the garages between it and the start straight ([below](#monaco)), back just after the line          |
+| Mexico City | 816 m  | 171–578                   | 76 km/h      | spread            | From the Peraltada, along the main straight; OSM maps only the paddock                                                                   |
+| Singapore   | 794 m  | 211–701                   | 58 km/h      | spread            | Inside the start straight, from before the last corner to turns 1–2                                                                      |
+| Las Vegas   | 564 m  | 125–483                   | 74 km/h      | spread            | Inside the pit straight, into the turn 1 hairpin                                                                                         |
+| São Paulo   | 1292 m | 299–539                   | 75 km/h      | at the line, 20 m | From the Subida dos Boxes, along the start straight, round the inside of the Senna S and Curva do Sol, smoothed 16× (`pitLaneSmoothing`) |
 
-(Today's, since 2.4p.) The twelve circuits of 2.4l: [circuits2026.md](circuits2026.md#pit-lanes). The tool
+(Today's, since 2.4t.) The twelve circuits of 2.4l: [circuits2026.md](circuits2026.md#pit-lanes). The tool
 keeps the lane clear of the wall beside it, however wide the run-off is there
 (`least` in `pitLane.ts`). Where the garages would stand against a corner's walls, `pitGarages` keeps them
 along the start straight only (Las Vegas, São Paulo, Jeddah, Montréal).
@@ -136,9 +157,9 @@ branches', `Track.pit` true), like a branch (01_docs/track.md#branches-forks-and
   outline, as with branches: the track's wall opens where the lane leaves and rejoins it.
 - **The track stays the track**: on the main loop's asphalt the pit lane never wins
   (`locateOnTrack`), so where they meet the surface, timing and edge lines are the track's; the
-  view doesn't draw the lane's asphalt where its centre is on the track either. No piece of the
-  pit lane on the track.
-- **No kerbs**; its width is the pit lane's (11–14 m: below the branches' minimum, checked apart).
+  view draws only what of the lane lies beyond the track's edge
+  ([entry and exit](#entry-and-exit)).
+- **No kerbs**, nor the track's across its mouths; its width is the pit lane's (11–14 m: below the branches' minimum, checked apart).
 - **Only the Grand Prix builds it**: the server's Grand Prix rooms
   (`new Room(definition, { pitLane: true })` in `GameServer`) and the client's `OnlineGame` in that
   mode. Free practice and single player build the track as before (tested: the main
@@ -146,7 +167,7 @@ branches', `Track.pit` true), like a branch (01_docs/track.md#branches-forks-and
 - **The bot never takes it** (`buildBotPlan` picks a shortcut that isn't the pit lane).
 - **The view**: drawn with the track like a branch (asphalt, edge lines, its walls in concrete,
   heights on Monaco); the decorative lane behind the wall is left out, and a pit building that
-  would stand on the drivable lane too (one garage box at Monaco).
+  would stand on the drivable lane too. Monaco's lane, with a look of its own, is drawn in every mode.
 - **Tried in single player (dev only)**: F2 → Pit lane (Grand Prix) → "drivable (reloads)", or
   `?pitlane` in the URL; the page goes back to the start screen, choose the circuit again.
 
@@ -157,6 +178,25 @@ enters it. Measured (that drive): Monza 43 s in the lane at 15 m/s, Barcelona 66
 Mexico City 50 s.
 
 The speed limit and the stop in the box: next section.
+
+### Monaco
+
+(2.4u, owner 2026-12-27: "look at how the real pit lane is made and make it the same: the red floor, and
+towards the harbour".) After the
+[FIA's plan of the 2024 pits](https://www.fia.com/sites/default/files/decision-document/2024%20Monaco%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map,%20Pit%20Lane%20Drawing%20and%20Red%20Zone.pdf)
+and photographs:
+
+- **The garages on the island** between the start straight and the lane, their backs to the straight, **open to
+  the harbour**: `garagesInside` in the layout, so `pitRules.garageSide` (where the boxes and crews are) is
+  the opposite of `pitRules.side` (where the lane is from the track). Every other circuit has them on the
+  lane's far side.
+- **The lane** runs along the Quai Albert 1er from La Rascasse, boxes 20 m apart in front of their garages
+  (`pitBoxRow`), its mouths shorter (`pitMouthReach`), the garages starting soon after the entry.
+- **The look** (`props/monacoPits.ts`, web and Mac): red tarmac (`CircuitProps.pitLane.floor`), a grey apron before the
+  doors, yellow edges and two rows of dashes for the fast lane, guard rails (no wall before the garages), the
+  red walkway and the quay's wall on the harbour's side, race control at the entry, eight garages with glass
+  boxes over them, two gantries, a round tower. Drawn in every mode, not only in the Grand Prix.
+- **Estimated**: the buildings' sizes and lettering, and the red's exact tone (photographs differ).
 
 ## Pit stop (4g)
 

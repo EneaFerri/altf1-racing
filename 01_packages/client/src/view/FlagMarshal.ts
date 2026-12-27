@@ -60,12 +60,12 @@ export class FlagMarshal {
     ]);
     podium.position.y = PODIUM.height / 2;
     this.object.add(podium, this.sprite);
-    // At the line, on the side away from the pit lane (its route's garages are on that side).
+    // At the line, on the side away from the pit lane (its route's `side`).
     const n = track.samples.length;
     const at = spot ? Math.round((spot.progress / track.length) * n) : 0;
     const index = ((at % n) + n) % n;
     const line = track.samples[index]!;
-    const pitSide = track.routes.find((road) => road.pit)?.pitRules?.garageSide ?? 1;
+    const pitSide = track.routes.find((road) => road.pit)?.pitRules?.side ?? 1;
     const side = spot?.side ?? -pitSide;
     const runoff = runoffAt(track, side > 0 ? 'right' : 'left', index);
     const offset = side * (line.halfWidth + Math.min(BESIDE, runoff / 2));

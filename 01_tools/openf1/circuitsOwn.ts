@@ -232,7 +232,6 @@ export const OWN_CIRCUITS: readonly CircuitConfig[] = [
     // Its real heights (EU-DEM).
     elevation: true,
     pitSpeedLimit: 60,
-    pitLaneAtEdge: true,
     pitBoxesAtLine: { spacing: 16, margin: 40 },
     // In front of the public gardens.
     pitGarages: { from: 7925, to: 70 },

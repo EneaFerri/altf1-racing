@@ -45,7 +45,7 @@ There is no OpenF1 lap, so no pole to fit a scale to: `CircuitConfig.ownLap` (`0
 2. `ownLap.ts piacenza`: the trace → the profile and centreline the other tools read.
 3. `scenery.ts piacenza [--fetch]`, `layout.ts`, `terrain.ts`: as for every circuit. The heights are the
    land's under the road (`landRoad` in `elevation.ts`), smoothed: no car measured them.
-4. The pit lane (`ownPitLane.ts`): 413 m on the left of the Facsal, 8 m beyond the asphalt, 60 km/h.
+4. The pit lane (`ownPitLane.ts`): 504 m on the left of the Facsal, 8 m beyond the asphalt, 60 km/h.
 
 `calibrate.ts` and `difficulty.ts` need a pole and refuse this circuit.
 

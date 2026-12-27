@@ -84,6 +84,7 @@ export function buildTrack(def: TrackDefinition, options: BuildOptions = {}): Tr
   const walls = outlineWalls(main.track, routes);
   return withCrossing(def, {
     ...main.track,
+    sides: lane ? openKerbs(main.track, routes[routes.length - 1]!, lane.side) : main.track.sides,
     walls,
     wallGrid: new SegmentGrid(walls.map((w) => [w.a, w.b] as const)),
     routes: routes.map((road) => withCrossing(def, road)),
@@ -303,13 +304,15 @@ function compilePitLane(
     const f = (m - metres[k]!) / (metres[k + 1]! - metres[k]! || 1);
     return routeAt(k) + (routeAt(k + 1) - routeAt(k)) * f;
   };
+  const side = lane.side === 'right' ? 1 : -1;
   const pitRules: PitLaneRules = {
     limitFrom: toRoute(lane.limit.from),
     limitTo: toRoute(lane.limit.to),
     speedLimit: lane.speedLimit,
     boxes: lane.boxes.map(toRoute),
-    // The garages are beyond the lane, away from the track.
-    garageSide: lane.side === 'right' ? 1 : -1,
+    side,
+    // The garages are beyond the lane, away from the track, but for Monaco's.
+    garageSide: lane.garagesInside ? (-side as 1 | -1) : side,
   };
   const noKerbs = (kerb: readonly KerbKind[]): KerbKind[] =>
     kerb.map((k, i) => (onLane(i) ? 'none' : k));
@@ -422,6 +425,18 @@ function outlineWalls(main: Track, routes: readonly Track[]): WallSegment[] {
     }
   });
   return walls;
+}
+
+/** The track's sides, their kerbs left out where the pit lane opens onto it: nobody drives in over one. */
+function openKerbs(main: Track, lane: Track, side: TrackSide): Track['sides'] {
+  const out = side === 'right' ? 1 : -1;
+  const n = main.samples.length;
+  const open = main.samples.map((s) => {
+    const loc = locateOnLoop(lane, add(s.position, scale(s.normal, out * s.halfWidth)));
+    return loc.distance >= lane.branch!.from && Math.abs(loc.lateral) < loc.halfWidth;
+  });
+  const kerb = main.sides[side].kerb.map((k, i) => (open[i] || open[(i + 1) % n] ? 'none' : k));
+  return { ...main.sides, [side]: { ...main.sides[side], kerb } };
 }
 
 /** One closed road: samples, kerbs, run-off and its own walls (`route`: -1 = main loop). */

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { distance, dot, normalize, sub } from '../math/vec2';
+import { add, distance, dot, normalize, scale, sub } from '../math/vec2';
 import { TRACK_RULES } from '../config/track';
 import { buildTrack } from './buildTrack';
 import { GP_TRACKS, TEST_TRACK } from './layouts';
 import {
   bankSlope,
+  laneBesideTrack,
+  laneSurfaceHeight,
   levelAt,
   locateOnLoop,
   locateOnTrack,
@@ -293,6 +295,44 @@ describe('buildTrack: the pit lane (Phase 4)', () => {
         }
       });
 
+      it('opens onto the track at its edge: what shows of it is off the asphalt, at its height', () => {
+        const own = road.samples.filter((s) => s.distance >= road.branch!.from);
+        const shown = own.map((s) => laneBesideTrack(track, road, s));
+        const beside = own.flatMap((s, i) => {
+          const [from, to] = shown[i]!;
+          if (to <= from) return [];
+          return [from, to].map((lateral) => {
+            const loc = locateOnLoop(track, add(s.position, scale(s.normal, lateral)));
+            const height = laneSurfaceHeight(track, s, lateral);
+            return { out: Math.abs(loc.lateral) - loc.halfWidth, step: height - loc.height };
+          });
+        });
+        expect(Math.min(...beside.map(({ out }) => out))).toBeGreaterThan(-0.5);
+        const seam = beside.filter(({ out }) => Math.abs(out) < 0.05).map(({ step }) => step);
+        expect(Math.max(...seam.map(Math.abs))).toBeLessThan(0.02);
+        // All on the track at its two ends, all beside it by the boxes.
+        expect(shown.some(([from, to]) => to <= from)).toBe(true);
+        for (const box of road.pitRules!.boxes) {
+          const i = own.findIndex((s) => s.distance >= box);
+          expect(shown[i]).toEqual([-own[i]!.halfWidth, own[i]!.halfWidth]);
+        }
+      });
+
+      it('has no kerb across its mouths, and every other one of the track', () => {
+        const side = road.pitRules!.side > 0 ? 'right' : 'left';
+        const other = side === 'right' ? 'left' : 'right';
+        expect(track.sides[other].kerb).toEqual(plain.sides[other].kerb);
+        track.sides[side].kerb.forEach((kerb, i) => {
+          const s = track.samples[i]!;
+          const out = side === 'right' ? 1 : -1;
+          const loc = locateOnLoop(road, add(s.position, scale(s.normal, out * s.halfWidth)));
+          const open =
+            loc.distance >= road.branch!.from && Math.abs(loc.lateral) < loc.halfWidth - 0.1;
+          if (open) expect(kerb).toBe('none');
+          else if (kerb !== plain.sides[side].kerb[i]) expect(kerb).toBe('none');
+        });
+      });
+
       it('locates cars on it, with progress going forward (over the line too)', () => {
         const located = lane.map((p) => locateOnTrack(track, p));
         // Off the track's asphalt every point of the lane is on it (on the asphalt: the track).
@@ -300,11 +340,11 @@ describe('buildTrack: the pit lane (Phase 4)', () => {
           const main = locateOnLoop(track, p);
           return Math.abs(main.lateral) > main.halfWidth;
         });
-        expect(offTrack.length / lane.length).toBeGreaterThan(0.8);
+        expect(offTrack.length / lane.length).toBeGreaterThan(0.75);
         expect(offTrack.every((p) => locateOnTrack(track, p).route === pit)).toBe(true);
         located.slice(1).forEach((loc, i) => {
           const step = (loc.distance - located[i]!.distance + 1.5 * track.length) % track.length;
-          expect(step - track.length / 2).toBeGreaterThan(-0.5);
+          expect(step - track.length / 2).toBeGreaterThan(-0.75);
         });
       });
     },

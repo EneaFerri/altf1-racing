@@ -8,6 +8,10 @@ enum WallStyle: Sendable {
     case armco
     /// A guard rail with a tall catch fence on it (a street circuit: Monaco).
     case armcoFence
+    /// A guard rail painted white (Monaco's tunnel).
+    case whiteArmco
+    /// Not drawn: the open fronts of the garages (Monaco's).
+    case open
     /// Concrete with a fence on top (by the stands and the pits).
     case concrete
     /// A street circuit's wall (Singapore's, Baku's, Jeddah's, Las Vegas's, all round the lap): solid concrete blocks with their
@@ -155,12 +159,11 @@ struct CircuitLook: Sendable {
         case "monaco":
             // Riviera stone paving, stone pines and cypresses, date palms along the promenades, guard
             // rails with catch fences, the hills of the Alpes-Maritimes behind the town, green slopes
-            // above it.
+            // above it; the pits and the tunnel the web's props.
             CircuitLook(
                 ground: .paving, trees: [.init(.pine, 0.55), .init(.italianCypress, 0.2), .init(.plane, 0.25)], planted: [.init(.datePalm, 1)],
-                parkTrees: 0, barrier: .armcoFence, hills: true, highland: 75, night: false,
-                air: RaceAir(bearing: 228, height: 61, cover: 0.3),
-                pitBuilding: PitBuilding(floors: 2, cladding: 0xE9E6DE, band: 0xC8102E))
+                parkTrees: 0, barrier: .armcoFence, hills: true, highland: 75, night: false, props: true,
+                air: RaceAir(bearing: 228, height: 61, cover: 0.3))
         case "monza":
             // The Parco di Monza: oaks, hornbeams and planes up to the guard rails, the old high-speed
             // oval's banked concrete among them, a late summer's haze over the plain.

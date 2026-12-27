@@ -161,7 +161,7 @@ nonisolated enum SceneryGeometry {
         addGround(&parts, grid, look)
         if let lawns = scenery.lawns { addLawns(&parts, grid, lawns) }
 
-        parts.wallStyles = wallStyles(track, scenery, look.barrier)
+        parts.wallStyles = wallStyles(track, scenery, look.barrier, props?.pitLane)
         var keepClear: [Circle] = []
         addStands(&parts, track, scenery, look, ground, &keepClear)
         let lane = PitScenery.clearance(pitLane)
@@ -169,7 +169,7 @@ nonisolated enum SceneryGeometry {
             // The boxes' own garages stand along the lane: OSM's pit buildings there give way.
             scenery.pitBuildings.removeAll { PitScenery.blocks(footprintBox(track, $0).corners, lane) }
         }
-        addPit(&parts, track, scenery, look, ground, &keepClear, lane: pitLane.routes.first(where: \.pit))
+        addPit(&parts, track, scenery, look, ground, &keepClear, lane: pitLane.routes.first(where: \.pit), ownLane: props?.pitLane != nil)
         if let stadiums = scenery.stadiums {
             if case .miami = look.landmarks {
                 for outline in stadiums {
@@ -232,7 +232,7 @@ nonisolated enum SceneryGeometry {
             parts[.lake].polygon(open(ring), y: Float(level - 0.15), tile: 12)
         }
         if look.skyline { addSkyline(&parts, track, scenery.surroundings?.north ?? Vec2(0, -1), land) }
-        for tunnel in scenery.tunnels ?? [] { addTunnel(&parts, track, tunnel) }
+        for tunnel in scenery.tunnels ?? [] where tunnel.gallery == nil { addTunnel(&parts, track, tunnel) }
         if let tunnel = scenery.tunnel { addTunnel(&parts, track, tunnel) }
         if let props { addProps(&parts, props, ground) }
         if look.hills { addHills(&parts, track, sea) }
@@ -368,7 +368,7 @@ nonisolated enum SceneryGeometry {
 
     /// Concrete by the stands and the pit lane, tyres beyond a wide run-off, else the circuit's
     /// barrier; a street circuit's walls (Jeddah's) all round the lap, by the stands too.
-    static func wallStyles(_ track: Track, _ scenery: CircuitScenery, _ barrier: WallStyle) -> [WallStyle] {
+    static func wallStyles(_ track: Track, _ scenery: CircuitScenery, _ barrier: WallStyle, _ pitLane: CircuitProps.PitLaneLook?) -> [WallStyle] {
         let margin = 15 / track.length
         func stretches(_ spots: [TrackSpot]) -> [(TrackSide, Double, Double)] {
             let side: TrackSide = spots[0].gap >= 0 ? .right : .left
@@ -384,14 +384,27 @@ nonisolated enum SceneryGeometry {
         }
         let concrete = scenery.stands.flatMap { stretches($0.footprint) } + stretches(scenery.pitLane.path)
         return track.walls.map { wall in
-            if wall.route >= 0 { return .concrete }
+            if wall.route >= 0 { return pitLane.map { laneWall(track.routes[wall.route], wall, $0.garages) } ?? .concrete }
             let side: TrackSide = wall.normal.dot(track.samples[wall.sample].normal) < 0 ? .right : .left
             let wide = runoffAt(track, side, wall.sample) > tyresBeyond
             if case .streetWall = barrier { return wide ? .tyres : barrier }
             let at = wall.progress / track.length
+            // Across from a tunnel's open gallery: before its tiles, white and with no fence.
+            if let tunnel = scenery.tunnels?.first(where: { $0.gallery != nil && at >= $0.from && at <= $0.to }), tunnel.gallery!.side != side {
+                return .whiteArmco
+            }
             if concrete.contains(where: { $0.0 == side && at >= $0.1 && at <= $0.2 }) { return .concrete }
             return wide ? .tyres : barrier
         }
+    }
+
+    /// A wall of a pit lane with a look of its own: guard rails, none before its garages.
+    private static func laneWall(_ lane: Track, _ wall: WallSegment, _ garages: CircuitProps.PitLaneLook.Garages) -> WallStyle {
+        let rules = lane.pitRules!
+        let s = lane.samples[wall.sample]
+        let side: Double = wall.normal.dot(s.normal) < 0 ? 1 : -1
+        let row = (rules.boxes.min()! - garages.before)...(rules.boxes.max()! + garages.after)
+        return side == rules.garageSide && row.contains(s.distance) ? .open : .armco
     }
 
     // MARK: Stands and pits
@@ -445,10 +458,11 @@ nonisolated enum SceneryGeometry {
         }
     }
 
-    /// The pit buildings (garages facing the lane) and, outside the Grand Prix, the pit lane itself.
+    /// The pit buildings (garages facing the lane) and, outside the Grand Prix, the pit lane itself
+    /// (`ownLane`: one with a look of its own, Monaco's).
     private static func addPit(
         _ parts: inout SceneryParts, _ track: Track, _ scenery: CircuitScenery, _ look: CircuitLook,
-        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle], lane: Track?
+        _ ground: (Vec2) -> Double, _ keepClear: inout [Circle], lane: Track?, ownLane: Bool
     ) {
         let drivable = track.routes.contains(where: \.pit)
         let onLane = pitLaneFootprint(track, margin: 1)
@@ -474,7 +488,7 @@ nonisolated enum SceneryGeometry {
         } else {
             let path = alongTrack(track, scenery.pitLane.path, step: 8)
             if let lane {
-                addLane(&parts[.pitLane], track, lane)
+                addLane(&parts[.pitLane], track, lane, cut: ownLane)
                 let drawn = lane.samples.filter { $0.distance >= lane.branch?.from ?? 0 }
                 keepClear += polylineFootprint(drawn.map(\.position), r: (drawn.map(\.halfWidth).max() ?? 0) + 4, step: 4)
             }
@@ -483,20 +497,30 @@ nonisolated enum SceneryGeometry {
     }
 
     /// The real pit lane where it isn't the track itself, at its own heights.
-    private static func addLane(_ builder: inout MeshBuilder, _ track: Track, _ lane: Track) {
+    /// `cut`: only what lies beside the track, cut at its edge (a lane in its own colour shows on it).
+    private static func addLane(_ builder: inout MeshBuilder, _ track: Track, _ lane: Track, cut: Bool) {
         guard let branch = lane.branch else { return }
         let up = SIMD3<Float>(0, 1, 0)
         for (a, b) in zip(lane.samples, lane.samples.dropFirst()) where a.distance >= branch.from && b.distance <= branch.to {
-            let main = locateOnLoop(track, a.position)
-            guard abs(main.lateral) > main.halfWidth else { continue }
-            func at(_ s: TrackSample, _ k: Double) -> SIMD3<Float> {
-                let p = s.position + s.normal * (k * s.halfWidth)
-                return SIMD3(Float(p.x), Float(s.height) + 0.018, Float(p.z))
+            func across(_ s: TrackSample) -> (from: Double, to: Double) {
+                cut ? laneBesideTrack(track, lane, s) : (-s.halfWidth, s.halfWidth)
+            }
+            let (atA, atB) = (across(a), across(b))
+            if cut {
+                guard atA.to > atA.from || atB.to > atB.from else { continue }
+            } else {
+                let main = locateOnLoop(track, a.position)
+                guard abs(main.lateral) > main.halfWidth else { continue }
+            }
+            func at(_ s: TrackSample, _ side: Double) -> SIMD3<Float> {
+                let p = s.position + s.normal * side
+                let y = cut ? laneSurfaceHeight(track, s, side) : s.height
+                return SIMD3(Float(p.x), Float(y) + 0.018, Float(p.z))
             }
             let wide = Float(a.halfWidth * 2) / 8
             let (from, to) = (Float(a.distance) / 8, Float(b.distance) / 8)
             builder.quad(
-                at(a, -1), at(a, 1), at(b, -1), at(b, 1), normals: up, up,
+                at(a, atA.from), at(a, atA.to), at(b, atB.from), at(b, atB.to), normals: up, up,
                 uv: SIMD2(0, from), SIMD2(wide, from), SIMD2(0, to), SIMD2(wide, to))
         }
     }

@@ -120,16 +120,32 @@ validation and GPU frame capture on by default; `DevOptions` work) for developme
 Measured with Activity Monitor's GPU History and
 `sudo powermetrics --samplers gpu_power,cpu_power -i 1000` on the same lap.
 
-What still costs the most in any build (the next steps, Q.1–Q.4 in the roadmap): the frame is
-drawn at the display's rate (120 Hz on ProMotion) at full Retina resolution, the sun's shadows in
-four cascades out to 300 m, and the minimap (`TimelineView(.animation)`) and the Liquid Glass
-panels redrawn every frame.
+**Quality** (`App/GraphicsQuality.swift`, on the start screen, kept on this Mac):
+
+|                             | High              | Balanced          | Light                      |
+| --------------------------- | ----------------- | ----------------- | -------------------------- |
+| Scene's resolution          | the screen's      | the screen's      | 1.5 pixels a point (not 2) |
+| Frames a second             | the display's     | the display's     | 60 at most                 |
+| Sun's shadows               | 300 m, 3 cascades | 150 m, 2 cascades | 150 m, 2 cascades          |
+| Film pass                   | all of it         | haze and grade    | haze and grade             |
+| Grass blades a tuft         | 170               | 80                | 50                         |
+| Crowd: with limbs, drawn at | 65 m, 420 m       | 65 m, 420 m       | 40 m, 300 m                |
+| Sky's cube map              | 2048              | 1024              | 1024                       |
+
+**Light** (owner 2026-12-27: "hardly any difference, still very high quality", for Macs a little less powerful): the same
+surfaces, trees, cars, light and scenery. The scene is drawn on 56% of the pixels (2036 × 1334 instead of
+2714 × 1778 in a full window on a 14-inch MacBook Pro) and stretched to the screen's; the HUD stays at the screen's own
+resolution. With the frame limit that is 72% fewer pixels a second on a 120 Hz display, 44% fewer at 60 Hz. `ARView` has no frame
+limit that works on the Mac (`__preferredFrameRate` changes nothing), so `RaceRenderer.holdFrame` makes a frame that comes
+too soon wait; a Mac already slower than that never waits. Measured on an M5 Pro driving itself round Monaco:
+113–118 fps on Balanced, 59–60 on Light. The GPU's use read 77% on High and on Balanced, and 74% on Light before the limit
+worked: a GPU with less to do lowers its clock, so that reading says little. **Not yet measured on a less powerful Mac.**
 
 ## Film
 
 (X.9) `RaceFilm` finishes every frame RealityKit draws, on every circuit, like a camera would
 (`ARView.renderCallbacks.postProcess`, compute shaders on the scene's colour and depth, before the
-HUD). Balanced: haze that thickens with distance (warmer towards the sun) and the grade. High adds
+HUD). Balanced and Light: haze that thickens with distance (warmer towards the sun) and the grade. High adds
 contact shade where surfaces meet, bloom and **motion blur** (from the camera's own movement between
 two frames; whatever is inside a car's box keeps still, the box leaning with the road's slope, so the
 cars stay sharp and the road runs under them).
@@ -516,7 +532,7 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v29): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v31): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up
@@ -647,8 +663,9 @@ person at the keys: `ALTF1_START=<id>` (straight into that circuit's Test), `ALT
 `ALTF1_TEAM=<id>`, `ALTF1_WEATHER=rain|variable`, `ALTF1_WETNESS=<0…1>`, `ALTF1_GP=200:confirm,260:start1,…`: the GP's keys at those
 frames), `ALTF1_CAMERA=orbit:<deg>:<m>:<m>` (look at the car from round it), `ALTF1_TELEMETRY=1`,
 `ALTF1_TYRES=soft|medium|intermediate|wet`, `ALTF1_HUD=0`, the [damage's](#damage),
-`ALTF1_QUALITY=high|balanced`, `ALTF1_GPU=1` (the GPU's milliseconds for the film pass, printed), `ALTF1_QUIT=1`, `ALTF1_TOUR=<lap>[:<m>[:<m>]],…` (snapshots without the HUD round the circuit: the
-share of the lap, the height, and to look across the road the distance to its right, − left). A
+`ALTF1_QUALITY=high|balanced|light`, `ALTF1_GPU=1` (the GPU's milliseconds for the film pass, the frames a second and the pixels drawn, printed), `ALTF1_QUIT=1`, `ALTF1_TOUR=<lap>[:<m>[:<m>]],…` (snapshots without the HUD round the circuit: the
+share of the lap, the height, and to look across the road the distance to its right, − left; `pit` before it: of the
+pit lane, in a Grand Prix). A
 snapshot is the 3D view with the HUD drawn over it by `ImageRenderer` (true layout and numbers,
 flatter glass). Run the built binary directly:
 

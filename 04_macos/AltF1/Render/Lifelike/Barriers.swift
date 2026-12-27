@@ -6,7 +6,7 @@ import simd
 /// posts, concrete slabs with bevelled tops, tyre walls behind their belt, debris fences on posts with
 /// their cables. The inner face stands on the physics wall.
 nonisolated struct Barriers: Sendable {
-    enum Part { case steel, post, concrete, belt, tyres, wire, board }
+    enum Part { case steel, whiteSteel, post, concrete, belt, tyres, wire, board }
 
     /// Meshes by part, in stretches of the lap (RealityKit skips those out of view).
     private(set) var meshes: [Part: [Int: MeshBuilder]] = [:]
@@ -55,6 +55,8 @@ nonisolated struct Barriers: Sendable {
             if wall.route < 0, boarded[side == .right ? 1 : 0][wall.sample] { boards(s) }
             switch styles[index] {
             case .armco: rails(s, top: 1.02)
+            case .whiteArmco: rails(s, top: 1.02, .whiteSteel)
+            case .open: break
             case .armcoFence:
                 rails(s, top: 1.02)
                 fence(s, from: 1.05, to: 3.9)
@@ -138,8 +140,8 @@ nonisolated struct Barriers: Sendable {
         SIMD2(0.05, 0.078), SIMD2(0.105, 0.078), SIMD2(0.128, 0.03), SIMD2(0.155, 0.012),
     ]
 
-    private mutating func rails(_ s: Segment, top: Float) {
-        edit(.steel, s.key) { mesh in
+    private mutating func rails(_ s: Segment, top: Float, _ part: Part = .steel) {
+        edit(part, s.key) { mesh in
             for rail in 0..<3 {
                 let middle = top - 0.155 - Float(rail) * 0.328
                 for k in 1..<Self.beam.count {

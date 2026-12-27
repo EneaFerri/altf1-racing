@@ -30,9 +30,11 @@ import Testing
 
     @Test func monacosSceneryLoadsAndStandsBesideTheTrack() throws {
         let (scenery, land) = try CircuitCatalog.scenery("monaco")
-        #expect(scenery.city?.count == 326)
+        #expect(scenery.city?.count == 327)
         #expect(scenery.city?.contains { $0.landmark == "casino" } == true)
-        #expect(scenery.tunnel != nil)
+        // The passage before Portier, and the tunnel, open to the harbour on its left.
+        #expect(scenery.tunnels?.count == 2 && scenery.tunnels?.first?.gallery == nil)
+        #expect(scenery.tunnels?.last?.gallery?.side == .left)
         let track = try buildTrack(CircuitCatalog.definition("monaco"))
         for stand in scenery.stands {
             for box in standPieces(track, stand.footprint, Reach(back: 10.4, roof: 3), pieceLength: 15) {
@@ -73,13 +75,15 @@ extension SceneryTests {
         }
     }
 
-    /// The circuits with props of their own (Monza, Jeddah and the 2026 season's twelve): every solid's
+    /// The circuits with props of their own (Monza, Monaco, Jeddah and the 2026 season's twelve): every solid's
     /// finish is there, and nothing but the other older ones goes without. Jeddah's are only paint.
     @Test func propsDecodeWithTheirFinishes() throws {
         let entries = try CircuitCatalog.entries()
-        let plain = entries.prefix(13).filter { !["monza", "jeddah"].contains($0.id) }
-        #expect(try plain.count == 11 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
-        // Its kerbs' short blocks of green, white and red.
+        let plain = entries.prefix(13).filter { !["monza", "monaco", "jeddah"].contains($0.id) }
+        #expect(try plain.count == 10 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
+        // Monaco's pit lane: red tarmac, open before its garages.
+        #expect(try CircuitCatalog.props("monaco")?.pitLane?.garages.before == 60)
+        // Monza's kerbs' short blocks of green, white and red.
         #expect(try CircuitCatalog.props("monza")?.kerbBlock == 1.9)
         // Jeddah's run-offs: each mural along its own stretch, its bands from the road outwards.
         let murals = try #require(try CircuitCatalog.props("jeddah")?.murals)

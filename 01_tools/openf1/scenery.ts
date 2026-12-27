@@ -117,6 +117,8 @@ const LANDMARK_REACH = 40;
 const TUNNEL_TOP = 8;
 /** Tunnel ways whose ends are this near are one tunnel (m, real). */
 const TUNNEL_JOIN = 5;
+/** A building with a corner beside the road this far past a tunnel's ends is still over it (m). */
+const TUNNEL_REACH = 8;
 /** Town: the sea is drawn this far around the track (m, game) and kept this far beyond the wall. */
 const SEA_REACH = 700;
 const SEA_GAP = 2;
@@ -662,7 +664,11 @@ function writeLayout(): void {
         .filter((ps) => ps.every(nearLane) && length(ps) / 2 >= MIN_STAND)
         .map((ps) => place(ps, (circuit.pitBuildingsByLane ? outerBeside(ps) : laneOuter) + 2))
         .filter((spots): spots is Spot[] => spots !== null && Math.sign(spots[0]![1]) === laneSide);
-  const pitBuildings = osmPitBuildings.length > 0 ? osmPitBuildings : garages();
+  const pitBuildings = circuit.pitGaragesInside
+    ? []
+    : osmPitBuildings.length > 0
+      ? osmPitBuildings
+      : garages();
 
   // Stadiums: their outlines, real and in game coordinates (the bowl is placed by the client).
   // In the order of circuits.ts.
@@ -821,13 +827,25 @@ function writeLayout(): void {
     (OVAL_WIDTH * circuit.scale) / 2,
   );
 
-  // Several tunnels (Madrid's two under the motorway): each one's span, no buildings on their roofs.
-  // Monaco's is one, with its gallery open to the sea between two ways.
+  // Several tunnels (Madrid's two under the motorway, Monaco's): each one's span; those built over
+  // where the road goes under their buildings in the game, its bends being its own.
   const tunnelWays = joined(raw.features.filter((f) => f.kind === 'tunnel').map(real));
-  const tunnels =
-    tunnelWays.length > 1 && !circuit.oneTunnel
-      ? tunnelWays.map((ps) => tunnelSpan(ps, relative)!)
-      : [];
+  const inGame = (p: Point): { readonly at: number } => {
+    const [x, z] = toWorld(p);
+    return { at: locateOnTrack(track, vec2(x, z)).distance / track.length };
+  };
+  const tunnelSpans = tunnelWays
+    .map((ps) => tunnelSpan(ps, circuit.tunnelsBuiltOver ? inGame : relative)!)
+    .sort((a, b) => a.from - b.from);
+  const tunnels = tunnelSpans.length > 1 ? tunnelSpans : [];
+  const builtOver = tunnels.length === 0 || circuit.tunnelsBuiltOver ? tunnelSpans : [];
+  /** The stretch of `t` open to the sea, if it is that tunnel. */
+  const galleryOf = (t: TunnelSpan): string => {
+    const open = circuit.tunnelGallery;
+    if (!open || (t.to - t.from) * track.length < open.to) return '';
+    const at = (d: number): number => round(t.from + d / track.length, 5);
+    return `, gallery: { side: '${open.side}', from: ${at(open.from)}, to: ${at(open.to)} }`;
+  };
   const town = circuit.town
     ? townLayers(
         raw,
@@ -842,7 +860,7 @@ function writeLayout(): void {
           .map((f) => f.map((spot) => fromSpot(track, spot)))
           .concat(circuit.tightPlaces ? [] : footprints),
         (PIT_LANE_WIDTH * circuit.scale) / 2 + GARAGE_DEPTH * circuit.scale + 2,
-        tunnels.length > 0 ? null : tunnelSpan(tunnelWays.flat(), relative),
+        builtOver,
         circuit.landmarks ?? [],
         circuit.townReach !== undefined ? circuit.townReach * circuit.scale : CITY_REACH,
         palmRowSpots(circuit.palmRows ?? [], profile.length),
@@ -919,13 +937,20 @@ function writeLayout(): void {
       : []),
     ...(tunnels.length > 0
       ? [
-          `/** Its tunnels: the lap fractions each covers (driving order), and its roof's top (m). */`,
+          `/** Its tunnels: the lap fractions each covers (driving order), and its roof's top (m)${circuit.tunnelGallery ? '; the stretch open to the sea' : ''}. */`,
           `export const ${circuit.constName}_TUNNELS: readonly {`,
           `  readonly from: number;`,
           `  readonly to: number;`,
           `  readonly height: number;`,
+          ...(circuit.tunnelGallery
+            ? [
+                `  readonly gallery?: { readonly side: 'left' | 'right'; readonly from: number; readonly to: number };`,
+              ]
+            : []),
           `}[] = [`,
-          ...tunnels.map((t) => `  { from: ${t.from}, to: ${t.to}, height: ${TUNNEL_TOP} },`),
+          ...tunnels.map(
+            (t) => `  { from: ${t.from}, to: ${t.to}, height: ${TUNNEL_TOP}${galleryOf(t)} },`,
+          ),
           `];`,
           ``,
         ]
@@ -1181,11 +1206,17 @@ function joined(ways: readonly Point[][]): Point[][] {
   }, []);
 }
 
-/** The tunnel's lap fractions [from, to] (driving order), from its real points; null without one. */
+/** The lap fractions a tunnel covers, in driving order. */
+interface TunnelSpan {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The tunnel's lap fractions, from its real points; null without one. */
 function tunnelSpan(
   points: readonly Point[],
   relative: (p: Point) => { readonly at: number },
-): { from: number; to: number } | null {
+): TunnelSpan | null {
   if (points.length === 0) return null;
   const ats = points.map((p) => relative(p).at).sort((a, b) => a - b);
   // The span is the circle minus its widest gap between consecutive points.
@@ -1198,6 +1229,12 @@ function tunnelSpan(
     }
   }
   return { from: round(ats[(gapAfter + 1) % ats.length]!, 5), to: round(ats[gapAfter]!, 5) };
+}
+
+/** Whether lap fraction `at` is in `tunnel`, or within `reach` (a fraction) of its ends. */
+function within({ from, to }: TunnelSpan, at: number, reach: number): boolean {
+  const [first, last] = [from - reach, to + reach];
+  return from <= to ? at >= first && at <= last : at >= first || at <= last;
 }
 
 interface Town {
@@ -1213,13 +1250,14 @@ interface Town {
   readonly piers: { points: Point[]; area: boolean }[];
   readonly pools: Point[][];
   readonly palms: Point[];
-  readonly tunnel: { from: number; to: number } | null;
+  /** Its only tunnel; null with none, or with several (`tunnels`, apart). */
+  readonly tunnel: TunnelSpan | null;
 }
 
 /**
  * A town circuit's layers in game coordinates. Buildings within `reach`, pushed out to `cityGap`
  * beyond the wall (the street canyon stays); dropped where they straddle the track, except over
- * the tunnel (they stand on its roof) and where they'd stand on the stands, pits or pit lane
+ * the `tunnels` (they stand on their roofs) and where they'd stand on the stands, pits or pit lane
  * (`occupied` footprints, plus `laneReach` around their points) or on a `tight` one. The sea from the coastline
  * (OSM: land on the left) and the inland water, kept SEA_GAP beyond the wall; piers, pools and
  * trees clear of it.
@@ -1230,7 +1268,7 @@ function townLayers(
   toWorld: (p: readonly [number, number]) => Point,
   occupied: readonly Point[][],
   laneReach: number,
-  tunnel: { from: number; to: number } | null,
+  tunnels: readonly TunnelSpan[],
   landmarks: readonly Landmark[],
   reach: number,
   palmSpots: readonly Spot[],
@@ -1242,13 +1280,8 @@ function townLayers(
 ): Town {
   const world = (f: SceneryFeature): Point[] => f.points.map((p) => toWorld(p));
   const loc = ([x, z]: Point) => locateOnTrack(track, vec2(x, z));
-  const inTunnel = (distance: number): boolean => {
-    if (!tunnel) return false;
-    const at = distance / track.length;
-    return tunnel.from <= tunnel.to
-      ? at >= tunnel.from && at <= tunnel.to
-      : at >= tunnel.from || at <= tunnel.to;
-  };
+  const inTunnel = (distance: number): boolean =>
+    tunnels.some((t) => within(t, distance / track.length, TUNNEL_REACH / track.length));
   /** Moves `p` out along the track's normal until it is `gap` beyond the wall. */
   const pushOut = (p: Point, gap: number): Point => {
     const l = loc(p);
@@ -1439,7 +1472,7 @@ function townLayers(
     piers,
     pools,
     palms: [...palms, ...rowPalms],
-    tunnel,
+    tunnel: tunnels.length === 1 ? tunnels[0]! : null,
   };
 }
 

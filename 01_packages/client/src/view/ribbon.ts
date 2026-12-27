@@ -18,7 +18,7 @@ const BANKED_PIECES = 8;
  * Strip along the track within `band`, `y` above the road (each sample at its own height: 0 on a
  * flat track; tilted with it in a banked corner). V runs along the track (`metresPerRepeat` per repeat);
  * U spans the strip 0..1, or world metres / `metresAcross` when given (from the road's edge with
- * `fromEdge`). `include(i)` picks segments.
+ * `fromEdge`). `include(i)` picks segments; `height`: the surface's, if not the road's own.
  */
 export function ribbon(
   track: Track,
@@ -30,10 +30,12 @@ export function ribbon(
     include = () => true,
     metresAcross,
     fromEdge = false,
+    height = surfaceHeight,
   }: {
     include?: (segment: number) => boolean;
     metresAcross?: number;
     fromEdge?: boolean;
+    height?: (s: TrackSample, offset: number) => number;
   } = {},
 ): THREE.Mesh {
   const positions: number[] = [];
@@ -48,7 +50,7 @@ export function ribbon(
     const vB = (i + 1 === n ? track.length : b.distance) / metresPerRepeat;
     const corner = (s: TrackSample, offset: number): [number, number, number] => [
       s.position.x + s.normal.x * offset,
-      y + surfaceHeight(s, offset),
+      y + height(s, offset),
       s.position.z + s.normal.z * offset,
     ];
     const [aFrom, aTo] = band(a, i, i);

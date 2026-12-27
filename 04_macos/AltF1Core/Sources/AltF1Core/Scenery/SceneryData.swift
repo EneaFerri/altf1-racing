@@ -53,6 +53,14 @@ public struct TunnelSpan: Codable, Hashable, Sendable {
     public var from: Double
     public var to: Double
     public var height: Double
+    /// The stretch open to the sea on `side` (Monaco's): such a tunnel is drawn by the circuit's props.
+    public var gallery: Gallery?
+
+    public struct Gallery: Codable, Hashable, Sendable {
+        public var side: TrackSide
+        public var from: Double
+        public var to: Double
+    }
 }
 
 /// The land round an elevated circuit (`<id>Land.ts`): heights on a grid, m above sea level.
@@ -90,7 +98,7 @@ public struct CircuitScenery: Codable, Sendable {
     public var pools: [[Vec2]]?
     public var palms: [Vec2]?
     public var tunnel: TunnelSpan?
-    /// More than one tunnel (Madrid's two under the motorway); then `tunnel` is nil.
+    /// More than one tunnel (Madrid's two under the motorway, Monaco's); then `tunnel` is nil.
     public var tunnels: [TunnelSpan]?
     /// A park circuit's surroundings (São Paulo, Mexico City): the town's buildings round the park
     /// (some domed), its lakes, and north (for far scenery placed by compass).

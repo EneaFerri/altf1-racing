@@ -401,9 +401,8 @@ Marina Bay Street Circuit, the 2023 layout (a straight where turns 16–19 were,
 `Singapore carbon.png`). Shape from OSM relation 421263; target: the 2025 pole, 1:29.158 (car #63,
 OpenF1 session 9892). Anticlockwise; `lineDirection` 95 (up the start straight). Run-off 3 m (a
 street circuit, guard rails). OSM gives its pit lane the role `pitlane` (the tool read only
-`pit_lane`, so it was taken for the track: both are accepted now). The pit lane joins at the
-track's edge (`pitLaneAtEdge`: its real exit runs into turns 1–2 and the walls folded), limit 60
-km/h as in reality. The game's limits moved 24 stations (> 1 m), mostly the turn 13 hairpin (real
+`pit_lane`, so it was taken for the track: both are accepted now). The pit lane peels off
+the track's edge ([pitlane.md](pitlane.md#entry-and-exit)), limit 60 km/h as in reality. The game's limits moved 24 stations (> 1 m), mostly the turn 13 hairpin (real
 radius ~13 m).
 
 | Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
@@ -423,8 +422,8 @@ Las Vegas Strip Circuit. Shape from OSM relation 16696508; target: the **2024** 
 pace; owner's choice; `year: 2024` in `circuits.ts`). Anticlockwise; `lineDirection` 140 (the
 start line on the pit straight's last stretch, up-left into the turn 1 hairpin, as in the owner's
 `Las Vegas carbon.png`). Real widths × 1.4 (owner: the new default). Run-off 3 m (a street
-circuit). The pit lane (on the left, 426 m) joins at the track's edge (`pitLaneAtEdge`: the real
-lane steps sideways after the entry and exits inside the hairpin). The game's limits moved 8
+circuit). The pit lane (on the left, 564 m) peels off the track's edge
+([pitlane.md](pitlane.md#entry-and-exit)). The game's limits moved 8
 stations.
 
 | Lap (s)   | Lap    | S1    | S2    | S3    | Walls | Off |
@@ -645,11 +644,11 @@ as braking does, on every circuit. A trial (not kept) capping the tyres' lateral
 (4.6 g) made the never-braking lap +7.9 s and La Source 71 km/h by itself, but the bots then
 touched the walls (to be re-tuned) and every circuit would change: the owner's call.
 
-The pit lane (on the right, between the start straight and the run down to Eau Rouge, 559 m):
+The pit lane (on the right, between the start straight and the run down to Eau Rouge, 638 m):
 the real one rounds La Source's inside, a U-turn tighter than its own width in the game's tighter
 hairpin (its walls folded). So it is cut where it reaches La Source's braking zone
 (`pitLaneEnd: 290`, a new opt-in option of the tool: [pitlane.md](pitlane.md)) and rejoins the
-track's edge there, on the inside, limited; joined at the edge (`pitLaneAtEdge`), the boxes by the
+track's edge there, on the inside; the boxes by the
 line and the limiter round them (`pitBoxesAtLine`: its last point would otherwise be its
 limiter's end). Scenery: OSM's grandstands (the F1's main one, Raidillon's, …; not its "Tribune
 RX", a 180 m deep outline of the rallycross's spectator bank: `notStands`), the pit buildings, 74

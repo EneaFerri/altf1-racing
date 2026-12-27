@@ -13,6 +13,8 @@ struct CarPose {
     var forwardSpeed: Double
     /// Slip angle (rad): leans the body outwards in slides.
     var slip: Double
+    /// How far the body leans with its slip (rad of slip): none in reverse, where it is ±π.
+    var lean: Double { slip * max(0, cos(slip)) }
     /// Nose-up angle from the slope along the heading (rad; 0 on a flat track).
     var pitch: Double = 0
     /// Lean from a banked corner's tilt, right side up (rad; 0 on a level road).
@@ -34,7 +36,7 @@ struct CarPose {
         heading = lerpAngle(prev.heading, curr.heading, alpha)
         steer = prev.steer + (curr.steer - prev.steer) * alpha
         forwardSpeed = curr.velocity.dot(.forward(curr.heading))
-        slip = slipAngle(prev) + (slipAngle(curr) - slipAngle(prev)) * alpha
+        slip = lerpAngle(slipAngle(prev), slipAngle(curr), alpha)
         slipstream = curr.slipstream
         velocity = curr.velocity
         damage = curr.damage
@@ -379,7 +381,7 @@ final class CarEntity {
         root.orientation =
             simd_quatf(angle: Float(pose.heading), axis: SIMD3(0, 1, 0))
             * simd_quatf(angle: Float(pose.pitch) + sag.pitch, axis: SIMD3(1, 0, 0))
-            * simd_quatf(angle: Float(pose.roll) + Float(pose.slip) * Self.rollPerSlip + sag.roll, axis: SIMD3(0, 0, 1))
+            * simd_quatf(angle: Float(pose.roll) + Float(pose.lean) * Self.rollPerSlip + sag.roll, axis: SIMD3(0, 0, 1))
         steeringWheel.orientation = simd_quatf(angle: -Float(pose.steer) * Self.maxWheelTurn, axis: SIMD3(0, 0, 1))
         spin -= Float(pose.forwardSpeed * frameSeconds) / CarWheels.front.radius
         spin = spin.truncatingRemainder(dividingBy: 2 * .pi)

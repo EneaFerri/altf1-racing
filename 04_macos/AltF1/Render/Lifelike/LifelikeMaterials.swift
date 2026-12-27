@@ -106,12 +106,12 @@ struct LifelikeMaterials {
     private var dark: Float { look.dusk ? 0.55 : look.night ? 0.32 : 1 }
 
     /// The track's own materials.
-    func track() async throws -> RaceMaterials {
+    func track(laneFloor: String? = nil) async throws -> RaceMaterials {
         var verge = try Self.surface("vergeSurface", textures.asphalt, tint: dust * dark)
         verge.blending = .transparent(opacity: 1.0)
         return try await RaceMaterials(
             asphalt: Self.surface("roadSurface", textures.asphalt, tint: dust, SIMD4(lapLength, look.asphalt, 0, 0), custom: lap),
-            laneAsphalt: lane(),
+            laneAsphalt: lane(laneFloor),
             line: Self.surface("paintSurface", textures.asphalt, tint: SIMD3(repeating: 0.48)),
             gravel: Self.surface("looseSurface", textures.gravel, tint: SIMD3(0.5, 0.42, 0.31) * (look.night ? 0.55 : 1), SIMD4(1.9, 1, 0, 0)),
             verge: verge,
@@ -120,9 +120,10 @@ struct LifelikeMaterials {
             board: Self.surface("boardSurface", textures.concrete, tint: .one, SIMD4(look.night ? 0.45 : 0, 0, 0, 0), custom: boards))
     }
 
-    /// The pit lane's asphalt: worn evenly, no racing line.
-    func lane() throws -> CustomMaterial {
-        try Self.surface("roadSurface", textures.asphalt, tint: dust, SIMD4(0, 0.085, 0, 0))
+    /// The pit lane's asphalt: worn evenly, no racing line; or its own tarmac (Monaco's red `floor`).
+    func lane(_ floor: String? = nil) throws -> CustomMaterial {
+        guard let floor else { return try Self.surface("roadSurface", textures.asphalt, tint: .one, SIMD4(0, 0.085, 0, 0)) }
+        return try Self.surface("roadSurface", textures.asphalt, tint: Self.linear(PropsTextures.rgb(floor)), SIMD4(0, 1, 0, 0))
     }
 
     /// The circuit's ground, on the world's own grid: grass in its own tones, or sand.

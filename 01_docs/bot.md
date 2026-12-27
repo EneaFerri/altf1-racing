@@ -179,7 +179,9 @@ built with its pit lane (`buildTrack(…, { pitLane: true })`) and the race's pi
 - **The pit plan** (`buildPitPlan`, `ai/plan.ts`): the same racing line and speed profile, on the
   pit lane's route, with two more limits: `speedLimit` − 0.5 m/s between the limit lines, and half
   `PIT_PARAMS.boxSpeed` over the last metres before its box, so it is slow enough there for the
-  stop to begin by itself (`sim/pit.ts`: held, then released as new). The braking pass makes it
+  stop to begin by itself (`sim/pit.ts`: held, then released as new), and under `boxSpeed` still just
+  past it, should it have come in too fast. In the lane it takes the bends at `BOT_DRIVER.pitLaneCare` (0.4)
+  of their speed: narrow, with walls either side, and its gentle mouths (2.4t) invited it in flat out. The braking pass makes it
   slow down in time for both, like for a corner.
 - **When** (`ai/pitPlan.ts`): `pitSchedule(raceLaps)` spreads the `requiredStops` evenly, stop `j`
   due once `floor(j · laps / (stops + 1))` laps are done (5 laps: after lap 2; 8 laps: 2 and 5;
@@ -192,8 +194,10 @@ built with its pit lane (`buildTrack(…, { pitLane: true })`) and the race's pi
 
 Measured (`ai/pitPlan.test.ts`): a Hard bot over 5 laps stops on lap 2 and finishes on every
 circuit, without touching a wall or resetting; three Hard bots in a row (boxes 7, 0, 3) pitting
-on the same lap all stop once and finish, at most grazing the lane's wall while getting round a
+on the same lap (Monza, Singapore, São Paulo) all stop once and finish, at most grazing the lane's wall while getting round a
 car in its box.
+
+Tried in 2.4t: every level alone in each of the 8 boxes of all 26 circuits stops once, no wall touched (624 of 624).
 
 ## Limits (for now)
 

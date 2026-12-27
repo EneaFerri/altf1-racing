@@ -144,6 +144,18 @@ export interface Mural extends Omit<RunoffPaint, 'atKerbs'> {
   readonly to: number;
 }
 
+/**
+ * A pit lane with a look of its own (Monaco's): `floor` its tarmac, its lines painted by the props,
+ * guard rails along it, and no wall drawn before the garages, from `before` m before the first box
+ * to `after` m past the last.
+ */
+export interface PitLaneLook {
+  readonly floor: string;
+  readonly garages: { readonly before: number; readonly after: number };
+  /** The circuit with its lane: the web draws it in every mode, as the Mac does (not exported). */
+  readonly track: () => Track;
+}
+
 /** Everything a circuit adds to its OSM scenery: its colours, and its props on its `track`. */
 export interface CircuitProps {
   readonly finishes: Readonly<Record<string, Finish>>;
@@ -157,6 +169,7 @@ export interface CircuitProps {
   readonly grass?: { readonly dark: string; readonly light: string };
   /** The grandstands' spectators, when not the usual ones (Zandvoort's orange). */
   readonly crowd?: { readonly seat: string; readonly shirts: readonly string[] };
+  readonly pitLane?: PitLaneLook;
   readonly build: (track: Track) => {
     readonly props: readonly Prop[];
     /** Ground they cover: no tree, no plain building there. */

@@ -179,7 +179,7 @@ enum TrackMesh {
         for (builder, mural) in zip(murals, scenery.murals) { ground.append(try builder.entity(mural.material, name: "mural")) }
         for (builder, kerb) in zip(kerbs, scenery.kerbs) { ground.append(try builder.entity(kerb.material, name: "kerbs")) }
         for (route, road) in track.routes.enumerated() {
-            ground += try routeRoad(track, road, route, m)
+            ground += try routeRoad(track, road, route, m, lined: scenery.laneLines)
         }
         if let lane = track.routes.first(where: \.pit) {
             ground += try pitMarkings(track, lane, m)
@@ -275,7 +275,8 @@ enum TrackMesh {
     /// run-off); `across` counts from the road's edge with `fromEdge`.
     private static func ribbonAt(
         _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil, fromEdge: Bool = false,
-        include: (Int) -> Bool = { _ in true }, _ band: (TrackSample, Int, _ segment: Int) -> (Double, Double)
+        height: (TrackSample, Double) -> Double = surfaceHeight, include: (Int) -> Bool = { _ in true },
+        _ band: (TrackSample, Int, _ segment: Int) -> (Double, Double)
     ) {
         let samples = track.samples
         let n = samples.count
@@ -288,7 +289,7 @@ enum TrackMesh {
             let (b0, b1) = band(b, (i + 1) % n, i)
             func corner(_ s: TrackSample, _ offset: Double) -> SIMD3<Float> {
                 SIMD3(
-                    Float(s.position.x + s.normal.x * offset), y + Float(surfaceHeight(s, offset)),
+                    Float(s.position.x + s.normal.x * offset), y + Float(height(s, offset)),
                     Float(s.position.z + s.normal.z * offset))
             }
             let columns = a.bank == 0 && b.bank == 0 ? 1 : bankedColumns
@@ -308,26 +309,41 @@ enum TrackMesh {
     }
 
     /// A route's own road (a branch, the pit lane) where it leaves the main loop: asphalt and edge
-    /// lines, a hair lower so the main road wins where they overlap. The pit lane isn't drawn where
-    /// it lies on the track's asphalt: there it is the track.
-    private static func routeRoad(_ track: Track, _ road: Track, _ route: Int, _ m: RaceMaterials) throws -> [ModelEntity] {
+    /// lines, a hair lower so the main road wins where they overlap. The pit lane is drawn only
+    /// beside the track, its lines where its own edges are off it: on its asphalt it is the track.
+    /// `lined`: a pit lane's edges painted white here; else its lines are the circuit's props.
+    private static func routeRoad(_ track: Track, _ road: Track, _ route: Int, _ m: RaceMaterials, lined: Bool) throws -> [ModelEntity] {
         guard let branch = road.branch else { return [] }
-        let include: (Int) -> Bool = { i in
+        let n = road.samples.count
+        let onBranch = road.samples.map { $0.distance >= branch.from && $0.distance <= branch.to }
+        let shown = (0..<n).map { i -> (from: Double, to: Double) in
             let s = road.samples[i]
-            guard s.distance >= branch.from && s.distance <= branch.to else { return false }
-            if !road.pit { return true }
-            let main = locateOnLoop(track, s.position)
-            return abs(main.lateral) > main.halfWidth
+            if !onBranch[i] && !onBranch[(i + n - 1) % n] { return (0, 0) }
+            return road.pit ? laneBesideTrack(track, road, s) : (-s.halfWidth, s.halfWidth)
         }
+        func height(_ s: TrackSample, _ lateral: Double) -> Double {
+            road.pit ? laneSurfaceHeight(track, s, lateral) : surfaceHeight(s, lateral)
+        }
+        func include(_ i: Int) -> Bool {
+            let (a, b) = (shown[i], shown[(i + 1) % n])
+            return onBranch[i] && (a.to > a.from || b.to > b.from)
+        }
+        let line = 0.3
         var asphalt = MeshBuilder()
         var lines = MeshBuilder()
-        ribbon(road, &asphalt, y: yAsphalt - 0.002, tile: asphaltTile, across: asphaltTile, include: include) { s in
-            (-s.halfWidth, s.halfWidth)
-        }
-        for k: Double in [-1, 1] {
-            ribbon(road, &lines, y: yEdgeLine - 0.002, tile: 1, include: include) { s in
-                (k * (s.halfWidth - 0.3), k * s.halfWidth)
+        ribbonAt(
+            road, &asphalt, y: yAsphalt - 0.002, tile: asphaltTile, across: asphaltTile, height: height, include: include
+        ) { _, i, _ in shown[i] }
+        for k: Double in [-1, 1] where lined || !road.pit {
+            /// Whether the road's own edge is off the track at sample `i`.
+            func edgeOut(_ i: Int) -> Bool {
+                let (from, to) = shown[i]
+                return to - from > line && (k > 0 ? to : -from) >= road.samples[i].halfWidth
             }
+            ribbonAt(
+                road, &lines, y: yEdgeLine - 0.002, tile: 1, height: height,
+                include: { onBranch[$0] && edgeOut($0) && edgeOut(($0 + 1) % n) }
+            ) { s, _, _ in (k * (s.halfWidth - line), k * s.halfWidth) }
         }
         let surface = road.pit ? m.laneAsphalt : m.asphalt
         return [try asphalt.entity(surface, name: "route\(route)"), try lines.entity(m.line, name: "routeLines\(route)")]
@@ -400,6 +416,7 @@ enum TrackMesh {
             let material: any RealityKit.Material =
                 switch part {
                 case .steel: m.steel
+                case .whiteSteel: m.whiteSteel
                 case .post: m.post
                 case .concrete: m.concrete
                 case .belt: m.belt

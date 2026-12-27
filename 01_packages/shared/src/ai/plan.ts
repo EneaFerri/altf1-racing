@@ -78,8 +78,10 @@ export function buildPitPlan(
   const at = rules.boxes[box % rules.boxes.length]!;
   const car = wet ? wetPlanCar(player, wet) : player;
   return planRoad(road, car, bot, slope, ({ distance: d }) => {
-    // Just before the box: slow enough for the stop to begin.
-    if (d >= at - pit.boxReach + PIT_STOP_MARGIN && d <= at) return pit.boxSpeed / 2;
+    // Just before the box: slow enough for the stop to begin; if it still hasn't, just after it too.
+    const reach = pit.boxReach - PIT_STOP_MARGIN;
+    if (d >= at - reach && d <= at) return pit.boxSpeed / 2;
+    if (d > at && d <= at + reach) return pit.boxSpeed - PIT_LIMIT_MARGIN;
     if (d >= rules.limitFrom && d <= rules.limitTo) return rules.speedLimit - PIT_LIMIT_MARGIN;
     return Infinity;
   });
@@ -87,7 +89,7 @@ export function buildPitPlan(
 
 /** The bot aims to be this far (m) inside its box's reach when it gets slow enough to stop. */
 const PIT_STOP_MARGIN = 1;
-/** The bot keeps this much (m/s) under the pit lane's speed limit. */
+/** The bot keeps this much (m/s) under the pit lane's speed limit, and its box's. */
 const PIT_LIMIT_MARGIN = 0.5;
 
 /**
@@ -131,9 +133,12 @@ function planRoad(
   const curvature = line.map((_, i) => lineCurvature(line, i, at));
   const speed = curvature.map((k, i) => {
     // A banked corner holds the car: it turns harder towards the low side (`slopeUnder`).
-    const tilt = slope.bankTurn * -bankSlope(track.samples[i]!, lateral[i]!) * Math.sign(k);
-    const turning = cornerSpeed(Math.abs(k), car, bot, 1 + tilt);
-    return Math.min(topSpeed, turning, cap ? cap(track.samples[i]!) : Infinity);
+    const s = track.samples[i]!;
+    const tilt = slope.bankTurn * -bankSlope(s, lateral[i]!) * Math.sign(k);
+    // The pit lane has walls either side: no cutting its bends.
+    const care = track.pit && s.distance >= track.branch!.from ? BOT_DRIVER.pitLaneCare : 1;
+    const turning = cornerSpeed(Math.abs(k), car, bot, (1 + tilt) * care);
+    return Math.min(topSpeed, turning, cap ? cap(s) : Infinity);
   });
 
   // Braking: going backwards round the loop (twice, so the start line wraps), no point may need
