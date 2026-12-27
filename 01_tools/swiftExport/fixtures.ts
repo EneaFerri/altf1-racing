@@ -32,6 +32,7 @@ import {
   type BotMemory,
   type BotPlan,
   buildTrack,
+  crashSide,
   checkNickname,
   COLLISION_PARAMS,
   CAR_PARAMS,
@@ -55,7 +56,6 @@ import {
   SAFETY_CAR_PARAMS,
   TICK_RATE,
   stepYellowFlags,
-  debrisLayout,
   type YellowFlag,
   SafetyCarDelta,
   safetyCarPlans,
@@ -813,8 +813,8 @@ writeFileSync(join(OUT, 'bot-plans.json'), JSON.stringify(plans));
 }
 
 /**
- * Debris and yellow flags (R.2) on Monza: wall hits of every strength by two cars (and a car not in
- * the GP) over 20 s, the flags after each tick that had one, and every flag's debris.
+ * Yellow flags (R.2) on Monza: wall hits of every strength by two cars (and a car not in
+ * the GP) over 20 s, the flags after each tick that had one, and the side of every crash.
  */
 {
   const track = buildTrack(byName('Monza'), { pitLane: true });
@@ -854,9 +854,9 @@ writeFileSync(join(OUT, 'bot-plans.json'), JSON.stringify(plans));
   const all = new Map<string, YellowFlag>();
   for (const step of steps as { after: YellowFlag[] }[])
     for (const f of step.after) all.set(`${f.carId}@${f.since}`, f);
-  const debris = [...all.values()].map((flag) => ({ flag, pieces: debrisLayout(track, flag) }));
-  writeFileSync(join(OUT, 'flags.json'), JSON.stringify({ circuit: 'Monza', steps, debris }));
-  console.log(`flags: ${steps.length} steps, ${debris.length} crashes`);
+  const crashes = [...all.values()].map((flag) => ({ flag, side: crashSide(track, flag) }));
+  writeFileSync(join(OUT, 'flags.json'), JSON.stringify({ circuit: 'Monza', steps, crashes }));
+  console.log(`flags: ${steps.length} steps, ${crashes.length} crashes`);
 }
 
 /**

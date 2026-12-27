@@ -25,12 +25,8 @@ struct RaceSkies {
     }
 
     private static func environment(_ image: CGImage) async throws -> EnvironmentResource {
-        if #available(macOS 27.0, iOS 27.0, *) {
-            #if os(macOS)
-                let quality = EnvironmentResource.CreateOptions.SamplingQuality.high
-            #else
-                let quality = EnvironmentResource.CreateOptions.SamplingQuality.normal  // iOS has no .high
-            #endif
+        if #available(macOS 27.0, *) {
+            let quality = EnvironmentResource.CreateOptions.SamplingQuality.high
             return try await EnvironmentResource(
                 equirectangular: image, options: .init(samplingQuality: quality, specularCubeDimension: 512))
         }
@@ -52,38 +48,21 @@ struct RaceViewport {
     }
 
     private func makeView(_ coordinator: RaceRenderer) -> ARView {
-        #if os(macOS)
-            let view = ARView(frame: .zero)
-        #else
-            // iOS (I.1): the scene alone, as on the Mac; no camera feed, no AR session.
-            let view = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
-        #endif
+        let view = ARView(frame: .zero)
         coordinator.attach(to: view, skies: skies, scenery: scenery)
         return view
     }
 }
 
-#if os(macOS)
-    extension RaceViewport: NSViewRepresentable {
-        func makeNSView(context: Context) -> ARView { makeView(context.coordinator) }
+extension RaceViewport: NSViewRepresentable {
+    func makeNSView(context: Context) -> ARView { makeView(context.coordinator) }
 
-        func updateNSView(_ view: ARView, context: Context) {}
+    func updateNSView(_ view: ARView, context: Context) {}
 
-        static func dismantleNSView(_ view: ARView, coordinator: RaceRenderer) {
-            coordinator.detach()
-        }
+    static func dismantleNSView(_ view: ARView, coordinator: RaceRenderer) {
+        coordinator.detach()
     }
-#else
-    extension RaceViewport: UIViewRepresentable {
-        func makeUIView(context: Context) -> ARView { makeView(context.coordinator) }
-
-        func updateUIView(_ view: ARView, context: Context) {}
-
-        static func dismantleUIView(_ view: ARView, coordinator: RaceRenderer) {
-            coordinator.detach()
-        }
-    }
-#endif
+}
 
 /// Builds the scene (track, car, ghost, sun, sky, camera) and draws every frame: advances the
 /// session's loop, poses the cars and the camera between the last two ticks, feeds the HUD.
@@ -94,8 +73,8 @@ final class RaceRenderer {
     private let anchor = AnchorEntity(world: .zero)
     /// One car entity per car on track, created when it first appears.
     private var cars: [CarId: CarEntity] = [:]
-    /// Crashes' debris and the yellow flags' posts (a Grand Prix, R.2).
-    private let trackDebris = TrackDebrisEntity()
+    /// The yellow flags' posts (a Grand Prix, R.2).
+    private let flagPosts = YellowFlagPosts()
     /// The safety car, while it is on the track (an online Grand Prix).
     private var safetyCar: SafetyCarEntity?
     /// Time trial's ghost, made the first time there is one to show.
@@ -177,14 +156,14 @@ final class RaceRenderer {
         view.environment.lighting.intensityExponent = night ? 1.2 : Self.skyLight
         sun.light.intensity = night ? 9000 : Self.sunLight
         sun.light.color =
-            night ? PlatformColor(red: 0.9, green: 0.94, blue: 1, alpha: 1) : PlatformColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
+            night ? NSColor(red: 0.9, green: 0.94, blue: 1, alpha: 1) : NSColor(red: 1, green: 0.96, blue: 0.9, alpha: 1)
         // Shadows fitted to the camera: sharp near it, softer far off (cascades), so that buildings,
         // stands and trees shade the road wherever they stand. High: everywhere in view (300 m, four
         // cascades); Balanced: 150 m, two (each cascade draws the scene once more, from the sun).
         let quality = GraphicsQuality.current
         var shadow = DirectionalLightComponent.Shadow(
             shadowProjection: .automatic(maximumDistance: quality.shadowDistance), depthBias: 0.12)
-        if #available(macOS 27.0, iOS 27.0, *) { shadow.cascades = .fixed(quality.shadowCascades, bias: 0.85) }
+        if #available(macOS 27.0, *) { shadow.cascades = .fixed(quality.shadowCascades, bias: 0.85) }
         sun.shadow = shadow
         if ProcessInfo.processInfo.environment["ALTF1_PROBE"] == "noshadow" { sun.shadow = nil }
         anchor.addChild(sun)
@@ -217,9 +196,9 @@ final class RaceRenderer {
         }
         anchor.addChild(debris.root)
         anchor.addChild(mist.entity)
-        anchor.addChild(trackDebris.root)
+        anchor.addChild(flagPosts.root)
         anchor.addChild(cameraRig.camera)
-        if #available(macOS 27.0, iOS 27.0, *) {
+        if #available(macOS 27.0, *) {
             cameraRig.camera.components.set(ToneMappingComponent(exposure: 0.15))
         }
         view.scene.addAnchor(anchor)
@@ -290,7 +269,7 @@ final class RaceRenderer {
         var material = UnlitMaterial(applyPostProcessToneMap: true)
         // A shade darker: drawn on the dome the overcast sky comes out a little brighter than as the
         // skybox that takes its place (measured: ~4%).
-        material.color = .init(tint: PlatformColor(white: 0.96, alpha: 1), texture: .init(texture))
+        material.color = .init(tint: NSColor(white: 0.96, alpha: 1), texture: .init(texture))
         material.blending = .transparent(opacity: .init(floatLiteral: opacity))
         return material
     }
@@ -347,7 +326,7 @@ final class RaceRenderer {
     }
 
     private func frame(_ deltaTime: Double) {
-        let (alpha, seconds) = session.advance(session.controls.paused ? 0 : deltaTime)
+        let (alpha, seconds) = session.advance(deltaTime)
         markOwnBox()
         var stage = session.weatherStage
         #if DEBUG
@@ -402,8 +381,8 @@ final class RaceRenderer {
                 flags = [dev]
             }
         #endif
-        trackDebris.show(flags, session.track) { [session] id in session.livery(id).body }
-        trackDebris.update(seconds)
+        flagPosts.show(flags, session.track)
+        flagPosts.update(seconds)
         for id in cars.keys where poses[id] == nil {
             cars.removeValue(forKey: id)?.root.removeFromParent()
         }
@@ -427,7 +406,7 @@ final class RaceRenderer {
         if let player = state.car(session.playerId) {
             debug.update(state, car: player, input: session.lastInput, now: now)
         }
-        cameraRig.update(pose, frameSeconds: seconds, lookBack: session.controls.lookBack, ground: followedGround)
+        cameraRig.update(pose, frameSeconds: seconds, lookBack: session.keyboard.lookBack, ground: followedGround)
         #if DEBUG
             DevOptions.moveOnTour(cameraRig.camera, session.track, frame: frames)
         #endif
@@ -438,9 +417,9 @@ final class RaceRenderer {
         crowd?.show(from: eye)
         if let film {
             // A change of camera, or looking back, is a cut: nothing smears across it.
-            let cut = filmedMode != cameraRig.mode || filmedBack != session.controls.lookBack
+            let cut = filmedMode != cameraRig.mode || filmedBack != session.keyboard.lookBack
             filmedMode = cameraRig.mode
-            filmedBack = session.controls.lookBack
+            filmedBack = session.keyboard.lookBack
             film.aim(
                 cameraRig.camera.transformMatrix(relativeTo: nil),
                 cars: poses.values.map {
@@ -458,27 +437,25 @@ final class RaceRenderer {
             showWeather(stage, camera: camera)
         }
         frames += 1
-        #if os(macOS)
-            if frames == 60, let view {
-                func dump(_ l: CALayer, _ d: Int) {
-                    NSLog("PROBE %@ %@ scale %f size %@", String(repeating: " ", count: d), String(describing: type(of: l)), l.contentsScale, NSStringFromSize(l.bounds.size))
-                    if let m = l as? CAMetalLayer { NSLog("PROBE drawable %@", NSStringFromSize(m.drawableSize)) }
-                    for c in l.sublayers ?? [] { dump(c, d + 1) }
-                }
-                if let l = view.layer { dump(l, 0) }
+        if frames == 60, let view {
+            func dump(_ l: CALayer, _ d: Int) {
+                NSLog("PROBE %@ %@ scale %f size %@", String(repeating: " ", count: d), String(describing: type(of: l)), l.contentsScale, NSStringFromSize(l.bounds.size))
+                if let m = l as? CAMetalLayer { NSLog("PROBE drawable %@", NSStringFromSize(m.drawableSize)) }
+                for c in l.sublayers ?? [] { dump(c, d + 1) }
             }
-            if frames == 90, let view, let f = ProcessInfo.processInfo.environment["ALTF1_PROBE_SCALE"].flatMap(Double.init) {
-                func apply(_ l: CALayer) {
-                    if let m = l as? CAMetalLayer {
-                        m.contentsScale = f
-                        m.drawableSize = CGSize(width: m.bounds.width * f, height: m.bounds.height * f)
-                        NSLog("PROBE set drawable %@", NSStringFromSize(m.drawableSize))
-                    }
-                    for c in l.sublayers ?? [] { apply(c) }
+            if let l = view.layer { dump(l, 0) }
+        }
+        if frames == 90, let view, let f = ProcessInfo.processInfo.environment["ALTF1_PROBE_SCALE"].flatMap(Double.init) {
+            func apply(_ l: CALayer) {
+                if let m = l as? CAMetalLayer {
+                    m.contentsScale = f
+                    m.drawableSize = CGSize(width: m.bounds.width * f, height: m.bounds.height * f)
+                    NSLog("PROBE set drawable %@", NSStringFromSize(m.drawableSize))
                 }
-                if let l = view.layer { apply(l) }
+                for c in l.sublayers ?? [] { apply(c) }
             }
-        #endif
+            if let l = view.layer { apply(l) }
+        }
         #if DEBUG
             DevOptions.pressKeys(frame: frames)
             if let view { DevOptions.snapshotIfDue(view, frame: frames) }

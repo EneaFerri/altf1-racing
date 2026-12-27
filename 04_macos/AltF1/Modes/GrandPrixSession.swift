@@ -18,7 +18,7 @@ final class GrandPrixSession: RaceSession {
     let seats: [Seat]
     let weather: Weather
     @ObservationIgnored let room: OfflineRoom
-    @ObservationIgnored let controls = RaceControls()
+    @ObservationIgnored let keyboard = Keyboard()
     /// The player's car's sound; silent on the results.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let squad: BotSquad
@@ -181,7 +181,7 @@ final class GrandPrixSession: RaceSession {
         case (.choice(4), .grid): customLaps = customLaps ?? GrandPrixRules.customLapsStart
         // On track, stopped in the box: 1 softs, 2 mediums, 3 intermediates, 4 full wets.
         case (.choice(let n), .qualifying), (.choice(let n), .race):
-            if (1...4).contains(n) { controls.chooseCompound(TyreCompound.allCases[n - 1]) }
+            if (1...4).contains(n) { keyboard.chooseCompound(TyreCompound.allCases[n - 1]) }
         case (.lapsDown, .grid): customLaps = customLaps.map { max(GrandPrixRules.customLapsMin, $0 - 1) }
         case (.lapsUp, .grid): customLaps = customLaps.map { min(GrandPrixRules.customLapsMax, $0 + 1) }
         default: break
@@ -210,7 +210,7 @@ final class GrandPrixSession: RaceSession {
     /// One fixed tick: the player's and the bots' inputs move the race, then the GP reads it.
     private func tick() {
         var inputs = squad.inputs(room.state, held: room.held, weather: room.sim.weather, tyres: room.sim.tyres)
-        var input = controls.sample(room.state.car(Self.playerId))
+        var input = keyboard.sample()
         #if DEBUG
             if DevOptions.autopilot, let car = room.state.car(Self.playerId) { input = DevOptions.drive(car, track) }
         #endif

@@ -75,9 +75,11 @@ Never place them by hand.
   2. kerb or high kerb in the kerb band, if that side has one there;
   3. asphalt up to the edge;
   4. beyond the edge, the side's run-off (grass, gravel or asphalt: `runoffKindAt`).
-- `gridSlot(track, slot)`: staggered starting grid, 10 m + 8 m per slot behind the line, two columns 4 m either side of the centreline.
+- `gridSlot(track, slot)`: staggered starting grid, 10 m + 8 m per slot behind the line, each in the middle of its
+  half of the road, however wide it is there (owner, 2026-12-27: with fixed 4 m columns the boxes ran over the edge of
+  Piacenza and onto Monza's and Monaco's edge lines).
   The real circuits paint `GRID_SLOTS` (20) of them ([themes.md](themes.md#theme-system)); a test
-  checks that every box lies on asphalt at Monza, Barcelona and Monaco.
+  checks on every circuit that each box is centred, on asphalt and clear of the edge lines.
 
 `math/SegmentGrid.ts` is a generic uniform grid over segments (10 m cells). Queries return sorted
 indices, so results never depend on insertion order (determinism).

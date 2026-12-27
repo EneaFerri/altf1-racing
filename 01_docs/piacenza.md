@@ -3,7 +3,7 @@
 Owner (2026-12-25): "a new circuit: PIACENZA. Look at the town's map and make a fine circuit through
 the Corso, Piazza Cavalli, the Liceo Gioia, the walls, the hospital, the Facsal, and reproduce the
 surroundings just as the real ones". The first circuit of our own: a lap that has never been raced, on
-the town's real streets, in its real size (scale 1). Web, server, Mac and iOS.
+the town's real streets, in its real size (scale 1). Web, server and Mac.
 
 Owner (2026-12-26): "put in significant things: on the Corso all the shops, before Piazza Cavalli the front
 of Astrua and Bardini, the porticoes of Viale Risorgimento, the Osteria della Balera on the right in its

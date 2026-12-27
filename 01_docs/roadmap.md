@@ -396,28 +396,28 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
 - 2.4m **Real heights on every circuit** (owner 2026-12-23: "check all the new circuits' altitude,
   verify and apply every height to every circuit"): the thirteen that were still flat too, checked
   against Formula 1's own figures where there are any; the lap times stay within 0.4% of the poles;
-  pit lanes level with the road; the far mountains real ranges; every mode, web, Mac and iOS, protocol
+  pit lanes level with the road; the far mountains real ranges; every mode, web and Mac, protocol
   v20 ([elevation.md](elevation.md#every-circuit-2-4m)). Awaiting the owner's review.
 
 - 2.4n **Zandvoort's banking and a hard Monza** (owner 2026-12-24: "add the banking where it is in
   reality", "Monza must be far more complicated; colour the kerbs, make it far more realistic"): turns 3 and
   13–14 tilted as the real ones (4.5–19°, 15–18°) in the model and both apps ([track.md](track.md#banking));
   Monza at nearly its real width, every corner at the pole's speed, gravel and escape roads, tricolour kerbs,
-  the stands, podium and boards ([circuits.md](circuits.md#monza-layoutsmonzats-step-9b)). Web, server, Mac and
-  iOS, protocol v21. Awaiting the owner's review.
+  the stands, podium and boards ([circuits.md](circuits.md#monza-layoutsmonzats-step-9b)). Web, server and
+  Mac, protocol v21. Awaiting the owner's review.
 
 - 2.4o **The twelve new circuits as hard as the real ones** (owner 2026-12-24: "the corners aren't taken flat
   out in reality"; "check the real run-offs and copy them, the walls close where they are"; "Madrid's banked
   corner"): real widths, every corner the pole lifts for made tight enough, checked by a new tool
   (`difficulty.ts`: no lap without lifting on any of them); the real run-offs, side by side (`runoffs`);
-  La Monumental tilted 13.5°, wall and stands right outside it. Poles within 0.2%. Web, server, Mac and iOS,
+  La Monumental tilted 13.5°, wall and stands right outside it. Poles within 0.2%. Web, server and Mac,
   protocol v22 ([circuits2026.md](circuits2026.md#as-hard-as-the-real-ones)). Awaiting the owner's review.
 
 - 2.4p **The first thirteen circuits as the real ones too** (owner 2026-12-24: "fix the run-offs and the walls on
   all the old tracks too; make everything match reality"): the real widths, the real run-offs and walls side by
   side from aerial photographs, concrete walls in Baku, Las Vegas and Singapore, every corner the pole lifts for
   made tight enough (no lap without lifting on any of them), poles within 0.3%. The old run-off options are
-  gone. Web, server, Mac and iOS, protocol v23 ([circuits.md](circuits.md#as-the-real-ones-24p)). Awaiting the
+  gone. Web, server and Mac, protocol v23 ([circuits.md](circuits.md#as-the-real-ones-24p)). Awaiting the
   owner's review.
 
 - 2.4q ✅ **Jeddah's real shape** (owner 2026-12-24: "the chicanes and the last corner aren't as precise as in
@@ -426,20 +426,23 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   curve; then (owner: "widen the track a little, so that the walls mark it out: exactly as in reality") the road
   out to the walls; then (owner: "it isn't that narrow, in the fast corners it is much wider: it must be the same")
   the real kerbs instead of the rule's on both sides of every corner, the edges read again (12.5 m on average) and
-  the run-offs painted as the real murals; scale 0.934, Hard bot 87.30 s (the pole 87.29). Web, server, Mac and
-  iOS, protocol v26
+  the run-offs painted as the real murals; scale 0.934, Hard bot 87.30 s (the pole 87.29). Web, server and
+  Mac, protocol v26
   ([circuits.md](circuits.md#jeddah-as-the-real-one)). Awaiting the owner's review.
 
 - 2.4r ✅ **Piacenza** (owner 2026-12-25: "a fine circuit through the Corso, Piazza Cavalli, the Liceo Gioia, the
   walls, the hospital, the Facsal, the surroundings just as the real ones"): the first circuit of our own, 7.67 km on
   the town's real streets in their real size, with its real heights; every house on its footprint under
   tiled roofs, the monuments, the Farnese walls over their moats, the Facsal's planes; the pit lane on the Facsal.
-  Hard bot 123.3 s. New options are opt-in: every other circuit unchanged. Web, server, Mac and iOS, protocol v27
+  Hard bot 123.3 s. New options are opt-in: every other circuit unchanged. Web, server and Mac, protocol v27
   ([piacenza.md](piacenza.md)).
   r.2 ✅ (owner 2026-12-26: "all the shops, Astrua and Bardini, the porticoes, the Osteria della Balera; everything
   there is in reality"): a new lap, 8.00 km, through Via Taverna, Piazza Borgo, Via Croce and Via San Giovanni, out beside Astrua
-  onto the Corso; 374 shops by their real names, the four landmarks and Santa Brigida, on web, Mac and iOS.
+  onto the Corso; 374 shops by their real names, the four landmarks and Santa Brigida, on web and Mac.
   Hard bot 146.8 s; protocol v28. Awaiting the owner's review.
+- 2.4s ✅ **The starting grids centred** (owner 2026-12-27: "on some tracks they are off-centre") — each box, and the
+  car in it, in the middle of its half of the road, whatever its width: every circuit, web, server and Mac, protocol v29
+  ([track.md](track.md)). Awaiting the owner's review.
 
 25 of the 26 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).
@@ -796,17 +799,24 @@ online on the same Node server. One step at a time, each awaiting the owner's re
   possible, the car too", with the photos of Ferrari's 2026 car; awaiting the owner's review) **One look
   everywhere** — the lifelike look on the thirteen older circuits, the plain one removed; Monza's and
   Las Vegas' scenery; the rain on the new surfaces; spray, smoke and dust redone (`Mist`); **the 2026
-  car** ([macos.md](macos.md#car)), on the Mac and iOS only (owner: not on the web).
+  car** ([macos.md](macos.md#car)), on the Mac only (owner: not on the web).
 - X.11 (owner 2026-12-24: "it must reproduce reality faithfully: shapes, every detail, the tyres; study sizes and
   proportions"; awaiting the owner's review) **The 2026 car to measure** — bodywork, wings, wheels and tyres
-  redrawn on the FIA's 2026 sizes and on photos of the car ([macos.md](macos.md#car)), Mac and iOS only.
+  redrawn on the FIA's 2026 sizes and on photos of the car ([macos.md](macos.md#car)), Mac only.
 - X.12 (owner 2026-12-24: "widen the rear tyres, add the Ferrari's sponsors, the real treads of the intermediates
-  and full wets, extremely realistic damage"; awaiting the owner's review), Mac and iOS only:
+  and full wets, extremely realistic damage"; awaiting the owner's review), Mac only:
   **the Ferrari's race livery** with its marks ([macos.md](macos.md#livery)), rear tyres 430 mm wide, race rims,
   squarer mirrors, the wets' treads traced from the owner's photos, Pirelli's sidewalls; **damage redone**
   ([macos.md](macos.md#damage)): the bodywork bends, tears and flies off in its own pieces on the side that was
   hit, dents and scrapes, bent wheels, sparks, dust, steam, better debris, a jolt of the camera. The rules are
   unchanged.
+- X.13 (owner 2026-12-27: "model the car identical to the real one" in Blender, "at worst we go back"; awaiting the
+  owner's review), Mac only: **the SF-26 modelled in Blender** ([macos.md](macos.md#car), `01_tools/carModel`) from
+  measurements on six launch photos; the livery's edges and marks placed again on it; a real helmet with its visor
+  (owner 2026-12-27). Every team drives the same shape, as before.
+- X.14 (owner 2026-12-27; awaiting the owner's review), Mac only: **the real pieces on the ground**: the wings,
+  endplates and boards break bit by bit, and what lies on the road after a crash is what the car has lost; the yellow
+  flag's random blocks are gone ([macos.md](macos.md#damage)). The web keeps its own debris.
 
 ## R — Race incidents (owner, 2026-11-24)
 
@@ -897,19 +907,10 @@ Off on the start screen, M in the race, the device's own volume ([audio.md](audi
   samples: `audio.json`), the AVAudioEngine player (paused in the menus and while hidden), every
   mode, the Sound row on the start screen, M with a badge.
 
-## I — iOS app (owner, 2026-12-10)
+## I — iOS app (owner, 2026-12-10; removed 2026-12-27)
 
-The macOS app on iPhone and iPad, following Apple's Human Interface Guidelines, steering with the
-gyroscope, from the same Swift code ([ios.md](ios.md)).
-
-- I.1 ✅ (awaiting the owner's test on an iPhone) **The iOS target and its controls** — the AltF1 iOS
-  target on the Mac's sources and `AltF1Core` (schemes AltF1 iOS and AltF1 iOS Play), every mode
-  (Time trial, Test, the Grand Prix, online); tilt steering (Core Motion, no calibration, three
-  sensitivities) or touch steering; the screen's halves as pedals; pause, camera, look back,
-  reset; the Grand Prix's buttons; menus with Back buttons; a condensed HUD on the iPhone; ambient
-  sound. The input split into `RaceControls` (shared) and the Mac's `Keyboard`.
-- I.2 game controllers and the iPad's keyboard · I.3 haptics · I.4 performance on real devices,
-  the app icon.
+The macOS app on iPhone and iPad, its first step done, then dropped by the owner ("leave iOS alone, delete it
+completely"). Its last version is in git, commit `2819beb`.
 
 ## Later
 

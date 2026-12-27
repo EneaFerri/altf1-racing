@@ -32,15 +32,6 @@ struct RaceScreen: View {
                 RaceViewport(session: session, skies: skies, cameraRig: cameraRig, hud: hud, debug: debug, scenery: scenery)
                     .ignoresSafeArea()
                 overlay(session)
-                #if os(iOS)
-                    TouchControls(
-                        controls: session.controls, audio: session.audio, pauses: true,
-                        menu: mode == .test
-                            ? [
-                                TouchAction(title: "Bot: next level") { session.controls.onAction(.cycleBot) },
-                                TouchAction(title: "Telemetry") { session.controls.onAction(.toggleDebug) },
-                            ] : [])
-                #endif
             } else {
                 MenuBackdrop()
                 loading
@@ -48,7 +39,7 @@ struct RaceScreen: View {
         }
         .task { await load() }
         .onDisappear {
-            session?.controls.stop()
+            session?.keyboard.stop()
             session?.audio.stop()
         }
     }
@@ -107,16 +98,14 @@ struct RaceScreen: View {
                 Spacer()
                 HStack(alignment: .bottom) {
                     Spacer()
-                    #if os(macOS)
-                        Text(keys)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .glassEffect(.regular, in: .capsule)
-                        SoundBadge(audio: session.audio)
-                        Spacer()
-                    #endif
+                    Text(keys)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .capsule)
+                    SoundBadge(audio: session.audio)
+                    Spacer()
                     speed(session)
                 }
             }
@@ -124,12 +113,10 @@ struct RaceScreen: View {
         .padding(20)
     }
 
-    #if os(macOS)
-        private var keys: String {
-            let bot = mode == .test ? " · B bot" : ""
-            return "WASD drive · Space brake · R reset · V camera · Z look back\(bot) · F3 telemetry · Esc menu"
-        }
-    #endif
+    private var keys: String {
+        let bot = mode == .test ? " · B bot" : ""
+        return "WASD drive · Space brake · R reset · V camera · Z look back\(bot) · F3 telemetry · Esc menu"
+    }
 
     private func speed(_ session: DriveSession) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -150,7 +137,7 @@ struct RaceScreen: View {
             let session = try DriveSession(circuit: circuit, mode: mode)
             let scenery = try await CircuitSceneryBuilder.build(session.track, circuitId: circuit.id)
             let skies = try await RaceSkies.load(scenery.look)
-            session.controls.onAction = { [cameraRig, debug] action in
+            session.keyboard.onAction = { [cameraRig, debug] action in
                 switch action {
                 case .toggleCamera: cameraRig.toggle()
                 case .toggleDebug: debug.toggle()
@@ -160,7 +147,7 @@ struct RaceScreen: View {
                 case .confirm, .choice, .lapsDown, .lapsUp: break  // the Grand Prix's keys
                 }
             }
-            session.controls.start()
+            session.keyboard.start()
             #if DEBUG
                 if DevOptions.firstPerson { cameraRig.toggle() }
                 DevOptions.overlay = { size in

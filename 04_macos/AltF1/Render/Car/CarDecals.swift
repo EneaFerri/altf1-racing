@@ -123,33 +123,33 @@ enum CarDecals {
         var regions: [Region] = []
 
         // The nose from above, read from ahead of the car.
-        regions.append(Region(finish: .body, u: -right, v: back, frame: box(-0.18...0.18, -2.88 ... -1.22), density: 1000, takes: { p, n in
+        regions.append(Region(finish: .body, u: -right, v: back, frame: box(-0.19...0.19, -2.88 ... -1.22), density: 1000, takes: { p, n in
             p.z < -1.2 && n.y > 0.55
         }, draw: { c in
-            CarMark.ferrari.draw(c, at: at(0, -2.8), size: size(0.03, 0.04))
-            CarMark.uniCreditBall.draw(c, at: at(0, -2.55), size: size(0.088, 0.088))
-            CarMark.uniCreditWord.draw(c, at: at(0, -2.625), size: size(0.176, 0.05))
-            CarMark.genesys.draw(c, at: at(0, -2.46), size: size(0.185, 0.03))
-            CarMark.pirelli.draw(c, at: at(0, -2.38), size: size(0.2, 0.044))
-            CarMark.whoop.draw(c, at: at(0, -2.295), size: size(0.2, 0.031))
-            CarMark.bingX.draw(c, at: at(0, -2.205), size: size(0.19, 0.045))
-            CarMark.ibm.draw(c, at: at(0, -2.095), size: size(0.16, 0.066))
-            CarMark.shell.draw(c, at: at(0, -1.91), size: size(0.235, 0.2))
-            CarMark.zyn.draw(c, at: at(0, -1.462), size: size(0.27, 0.09))
-            CarMark.bitdefender.draw(c, at: at(0, -1.3), size: size(0.3, 0.045))
+            CarMark.ferrari.draw(c, at: at(0, -2.813), size: size(0.03, 0.04))
+            CarMark.uniCreditBall.draw(c, at: at(0, -2.562), size: size(0.088, 0.088))
+            CarMark.uniCreditWord.draw(c, at: at(0, -2.628), size: size(0.176, 0.05))
+            CarMark.genesys.draw(c, at: at(0, -2.46), size: size(0.182, 0.03))
+            CarMark.pirelli.draw(c, at: at(0, -2.375), size: size(0.2, 0.044))
+            CarMark.whoop.draw(c, at: at(0, -2.287), size: size(0.193, 0.031))
+            CarMark.bingX.draw(c, at: at(0, -2.198), size: size(0.186, 0.045))
+            CarMark.ibm.draw(c, at: at(0, -2.093), size: size(0.156, 0.062))
+            CarMark.shell.draw(c, at: at(0, -1.915), size: size(0.236, 0.208))
+            CarMark.zyn.draw(c, at: at(0, -1.462), size: size(0.272, 0.092))
+            CarMark.bitdefender.draw(c, at: at(0, -1.308), size: size(0.3, 0.047))
         }))
         // Ahead of the cockpit, read from inside it; the halo's pillar splits it.
         regions.append(Region(finish: .body, u: right, v: -back, frame: box(-0.2...0.2, 0.64...1.05), density: 1000, takes: { p, n in
-            p.z < -0.62 && p.z > -1.05 && n.y > 0.55
+            p.z < -0.7 && p.z > -1.05 && n.y > 0.55
         }, draw: { c in
-            CarMark.peroniUpright.draw(c, at: at(0, 0.848), size: size(0.31, 0.05), ink: CarMark.black)
-            CarMark.text("NASTRO  AZZURRO").draw(c, at: at(0, 0.802), size: size(0.32, 0.018), ink: CarMark.black)
-            CarMark.zeroPercent.draw(c, at: at(0.005, 0.763), size: size(0.14, 0.036), ink: CarMark.black)
+            CarMark.peroniUpright.draw(c, at: at(0, 0.838), size: size(0.305, 0.05), ink: CarMark.black)
+            CarMark.text("NASTRO  AZZURRO").draw(c, at: at(0, 0.79), size: size(0.28, 0.018), ink: CarMark.black)
+            CarMark.zeroPercent.draw(c, at: at(0.003, 0.753), size: size(0.127, 0.034), ink: CarMark.black)
         }))
         // The small badge over the driver's head, seen from ahead.
-        regions.append(Region(finish: .body, u: -right, v: up, frame: box(-0.05...0.05, 0.7...0.84), density: 1000, takes: { p, n in
-            abs(p.x) < 0.06 && p.z > -0.1 && p.z < 0.14 && n.z < -0.3 && p.y < 0.84
-        }, draw: { c in CarMark.hp.draw(c, at: at(0, 0.775), size: size(0.045, 0.045)) }))
+        regions.append(Region(finish: .body, u: -right, v: up, frame: box(-0.05...0.05, 0.8...0.9), density: 1000, takes: { p, n in
+            abs(p.x) < 0.06 && p.z > 0.02 && p.z < 0.14 && n.z < -0.3 && p.y < 0.9
+        }, draw: { c in CarMark.hp.draw(c, at: at(0, 0.848), size: size(0.05, 0.05)) }))
 
         for side: Float in [-1, 1] {
             // Read from beside the car: its tail to the right on the left flank, to the left on the right one.
@@ -158,9 +158,9 @@ enum CarDecals {
             func span(_ from: CGFloat, _ to: CGFloat) -> ClosedRange<CGFloat> { s > 0 ? from...to : -to ... -from }
             /// A mark's middle, `z` along the car, `y` up the region.
             func spot(_ z: CGFloat, _ y: CGFloat) -> CGPoint { at(s * z, y) }
-            func tricolour(_ c: CGContext, _ from: CGFloat, _ to: CGFloat, _ low: CGFloat, _ high: CGFloat, white: Bool) {
+            func tricolour(_ c: CGContext, _ from: CGFloat, _ to: CGFloat, _ low: CGFloat, _ high: CGFloat) {
                 let third = (to - from) / 3
-                for (k, colour) in [CGColor(srgbRed: 0, green: 0.48, blue: 0.24, alpha: 1), CarMark.white, CarMark.red].enumerated() where k != 1 || white {
+                for (k, colour) in [CGColor(srgbRed: 0, green: 0.48, blue: 0.24, alpha: 1), CarMark.white, CarMark.red].enumerated() {
                     c.setFillColor(colour)
                     c.fill(box(span(from + third * CGFloat(k), from + third * CGFloat(k + 1)), low...high))
                 }
@@ -168,146 +168,146 @@ enum CarDecals {
 
             // The rear haunch, sloping: laid flat at 45°.
             let slope = simd_normalize(SIMD3<Float>(-side, 1, 0))
-            regions.append(Region(finish: .body, u: along, v: slope, frame: box(span(0.8, 1.45), 0...0.36), density: 900, takes: { p, n in
-                p.x * side > 0.12 && p.z > 0.84 && p.z < 1.45 && p.y > 0.4 && p.y < 0.66 && n.y > 0.2
+            regions.append(Region(finish: .body, u: along, v: slope, frame: box(span(0.86, 1.55), 0.04...0.36), density: 900, takes: { p, n in
+                p.x * side > 0.16 && p.z > 0.9 && p.z < 1.52 && p.y > 0.46 && p.y < 0.68 && n.y > 0.2
             }, draw: { c in
-                CarMark.uniCredit.draw(c, at: spot(1.13, 0.14), size: size(0.47, 0.088), turn: s * 0.07)
+                CarMark.uniCredit.draw(c, at: spot(1.2, 0.198), size: size(0.49, 0.092), turn: s * 0.07)
             }))
-            // The white deck beside the cockpit, read from outside; along the cockpit, from inside.
-            regions.append(Region(finish: .body, u: along, v: right * -side, frame: box(span(-0.62, 0.6), -0.46 ... -0.2), density: 900, takes: { p, n in
-                p.x * side > 0.2 && p.z > -0.62 && p.z < 0.6 && p.y > 0.55 && n.y > 0.6
+            // The white deck beside the cockpit, read from inside it.
+            regions.append(Region(finish: .body, u: along, v: right * -side, frame: box(span(-0.62, -0.22), -0.46 ... -0.18), density: 900, takes: { p, n in
+                p.x * side > 0.19 && p.z > -0.6 && p.z < -0.24 && p.y > 0.63 && n.y > 0.6
             }, draw: { c in
-                CarMark.zyn.draw(c, at: spot(0.0, -0.352), size: size(0.145, 0.048), ink: CarMark.black)
-                CarMark.ibm.draw(c, at: spot(0.33, -0.318), size: size(0.17, 0.064), ink: CGColor(gray: 0.3, alpha: 1))
-                CarMark.ambipar.draw(c, at: spot(-0.36, -0.345), size: size(0.17, 0.034), turn: .pi, ink: CarMark.black)
+                CarMark.ambipar.draw(c, at: spot(-0.42, -0.235), size: size(0.17, 0.034), turn: .pi, ink: CarMark.black)
             }))
             // The flank.
-            regions.append(Region(finish: .body, u: along, v: up, frame: box(span(-2.46, 1.0), 0.24...1.02), density: 880, takes: { p, n in
-                p.x * side > 0.01 && n.x * side > 0.1 && p.z < 1
+            regions.append(Region(finish: .body, u: along, v: up, frame: box(span(-2.46, 1.24), 0.2...1.05), density: 880, takes: { p, n in
+                p.x * side > 0.01 && n.x * side > 0.1 && p.z < 1.22
             }, draw: { c in
-                CarMark.uniCredit.draw(c, at: spot(-2.22, 0.424), size: size(0.29, 0.054), turn: s * 0.24)
-                CarMark.fia.draw(c, at: spot(-2.02, 0.35), size: size(0.085, 0.085))
-                CarMark.richardMille.draw(c, at: spot(-1.24, 0.583), size: size(0.44, 0.04), turn: s * 0.03)
-                CarMark.omr.draw(c, at: spot(-1.17, 0.46), size: size(0.18, 0.076))
-                CarMark.ferrari.draw(c, at: spot(-0.87, 0.587), size: size(0.082, 0.108))
+                CarMark.uniCredit.draw(c, at: spot(-2.15, 0.437), size: size(0.3, 0.056), turn: s * 0.26)
+                CarMark.richardMille.draw(c, at: spot(-1.137, 0.589), size: size(0.44, 0.04), turn: s * 0.01)
+                CarMark.omr.draw(c, at: spot(-1.108, 0.483), size: size(0.172, 0.074))
+                CarMark.ferrari.draw(c, at: spot(-0.803, 0.593), size: size(0.076, 0.098))
                 // The cat leaps the way the car goes.
                 c.saveGState()
-                c.translateBy(x: s * -0.3, y: 0.52)
+                c.translateBy(x: s * -0.296, y: 0.577)
                 c.scaleBy(x: -s, y: 1)
-                CarMark.puma.draw(c, at: .zero, size: size(0.105, 0.1))
+                CarMark.puma.draw(c, at: .zero, size: size(0.11, 0.085))
                 c.restoreGState()
-                CarMark.shell.draw(c, at: spot(0.05, 0.425), size: size(0.27, 0.248))
-                CarMark.ceva.draw(c, at: spot(0.58, 0.37), size: size(0.31, 0.12))
-                CarMark.hp.draw(c, at: spot(0.565, 0.84), size: size(0.262, 0.262))
-                CarMark.zcg.draw(c, at: spot(0.168, 0.962), size: size(0.115, 0.034), ink: CarMark.black)
-                CarMark.ringedE.draw(c, at: spot(0.325, 0.895), size: size(0.075, 0.075), ink: CarMark.red)
-                CarMark.shell.draw(c, at: spot(0.32, 0.812), size: size(0.052, 0.048))
+                CarMark.shell.draw(c, at: spot(0.032, 0.46), size: size(0.278, 0.232))
+                CarMark.ceva.draw(c, at: spot(0.528, 0.374), size: size(0.35, 0.122))
+                CarMark.fia.draw(c, at: spot(1.134, 0.296), size: size(0.095, 0.095))
+                CarMark.zyn.draw(c, at: spot(0.009, 0.709), size: size(0.15, 0.05), ink: CarMark.black)
+                CarMark.ibm.draw(c, at: spot(0.315, 0.706), size: size(0.2, 0.068), ink: CGColor(gray: 0.12, alpha: 1))
+                CarMark.hp.draw(c, at: spot(0.693, 0.89), size: size(0.272, 0.272))
+                CarMark.zcg.draw(c, at: spot(0.238, 0.993), size: size(0.128, 0.04), ink: CarMark.black)
+                CarMark.ringedE.draw(c, at: spot(0.345, 0.897), size: size(0.09, 0.09), ink: CarMark.red)
+                CarMark.shell.draw(c, at: spot(0.387, 0.814), size: size(0.054, 0.048))
             }))
 
             // The mirrors' housings from the cockpit and from ahead, their arms.
             regions.append(Region(finish: .trim, u: right, v: -back, frame: box(side < 0 ? -0.72 ... -0.24 : 0.24...0.72, 0.5...0.72), density: 900, takes: { p, n in
                 p.x * side > 0 && n.y > 0.6
             }, draw: { c in
-                CarMark.zyn.draw(c, at: at(CGFloat(side) * 0.585, 0.603), size: size(0.13, 0.04), turn: s * 0.18)
-                CarMark.bingX.draw(c, at: at(CGFloat(side) * 0.375, 0.652), size: size(0.11, 0.026), turn: CGFloat(-side) * 0.1)
+                CarMark.zyn.draw(c, at: at(CGFloat(side) * 0.585, 0.622), size: size(0.13, 0.036), turn: s * 0.42)
+                CarMark.bingX.draw(c, at: at(CGFloat(side) * 0.315, 0.655), size: size(0.12, 0.03))
             }))
             regions.append(Region(finish: .trim, u: -right, v: up, frame: box(side < 0 ? 0.46...0.71 : -0.71 ... -0.46, 0.7...0.81), density: 900, takes: { p, n in
                 p.x * side > 0 && n.z < -0.4
-            }, draw: { c in CarMark.zyn.draw(c, at: at(s * 0.6, 0.756), size: size(0.1, 0.032)) }))
+            }, draw: { c in CarMark.zyn.draw(c, at: at(s * 0.58, 0.745), size: size(0.1, 0.032)) }))
 
             // The halo's arms from beside and from inside.
-            regions.append(Region(finish: .halo, u: along, v: up, frame: box(span(-0.75, 0.15), 0.74...0.97), density: 1200, takes: { p, n in
+            regions.append(Region(finish: .halo, u: along, v: up, frame: box(span(-0.75, 0.16), 0.74...0.94), density: 1200, takes: { p, n in
                 p.x * side > 0.1 && n.x * side > 0.55
             }, draw: { c in
-                CarMark.dxc.draw(c, at: spot(-0.43, 0.893), size: size(0.21, 0.03), turn: s * -0.13)
-                CarMark.text(side < 0 ? "SCUDERIA" : "FERRARI HP").draw(c, at: spot(-0.14, 0.842), size: size(0.1, 0.014), turn: s * -0.2)
+                CarMark.dxc.draw(c, at: spot(-0.373, 0.85), size: size(0.215, 0.031), turn: s * -0.21)
+                CarMark.text(side < 0 ? "SCUDERIA" : "FERRARI HP").draw(c, at: spot(-0.05, 0.795), size: size(0.1, 0.014), turn: s * -0.21)
             }))
 
-            // The endplates of the rear wing, a strip of the flag along their top.
+            // The endplates of the rear wing.
             regions.append(Region(finish: .wing, u: along, v: up, frame: box(span(1.95, 2.5), 0.6...0.98), density: 1000, takes: { p, n in
                 p.x * side > 0.44 && n.x * side > 0.5 && p.y > 0.6
             }, draw: { c in
-                tricolour(c, 1.99, 2.47, 0.935, 0.957, white: true)
-                CarMark.shell.draw(c, at: spot(s > 0 ? 2.055 : 2.395, 0.872), size: size(0.064, 0.058))
-                CarMark.vPower.draw(c, at: spot(s > 0 ? 2.265 : 2.185, 0.87), size: size(0.31, 0.052))
-                CarMark.peroni.draw(c, at: spot(2.225, 0.79), size: size(0.27, 0.046))
-                CarMark.text("NASTRO AZZURRO").draw(c, at: spot(2.225, 0.752), size: size(0.26, 0.015))
-                CarMark.zeroPercent.draw(c, at: spot(2.225, 0.717), size: size(0.105, 0.03))
+                CarMark.shell.draw(c, at: spot(s > 0 ? 2.073 : 2.392, 0.89), size: size(0.074, 0.067))
+                CarMark.vPower.draw(c, at: spot(s > 0 ? 2.276 : 2.189, 0.888), size: size(0.311, 0.054))
+                CarMark.peroni.draw(c, at: spot(2.286, 0.755), size: size(0.28, 0.049))
+                CarMark.text("NASTRO AZZURRO").draw(c, at: spot(2.282, 0.71), size: size(0.28, 0.016))
+                CarMark.zeroPercent.draw(c, at: spot(2.293, 0.672), size: size(0.114, 0.034))
             }))
-            // The front ones, and the foot outside them.
+            // The front ones.
             regions.append(Region(finish: .endplate, u: along, v: up, frame: box(span(-2.72, -2.1), 0.1...0.4), density: 900, takes: { p, n in
                 p.x * side > 0.6 && n.x * side > 0.6
-            }, draw: { c in CarMark.uniCredit.draw(c, at: spot(-2.345, 0.262), size: size(0.29, 0.054)) }))
-            regions.append(Region(finish: .endplate, u: along, v: right * -side, frame: box(span(-2.62, -2.1), -0.9 ... -0.64), density: 500, takes: { p, n in
-                p.x * side > 0.68 && n.y > 0.5
-            }, draw: { c in tricolour(c, -2.57, -2.15, -0.83, -0.806, white: false) }))
+            }, draw: { c in CarMark.uniCredit.draw(c, at: spot(-2.378, 0.225), size: size(0.3, 0.056)) }))
             // The long board behind the front wheel.
-            regions.append(Region(finish: .carbon, u: along, v: up, frame: box(span(-0.9, -0.3), 0.06...0.22), density: 900, takes: { p, n in
-                p.x * side > 0.6 && p.z > -0.92 && p.z < -0.15 && n.x * side > 0.5 && p.y < 0.2
-            }, draw: { c in CarMark.ambipar.draw(c, at: spot(-0.67, 0.128), size: size(0.26, 0.05)) }))
+            regions.append(Region(finish: .carbon, u: along, v: up, frame: box(span(-0.9, -0.28), 0.12...0.25), density: 900, takes: { p, n in
+                p.x * side > 0.6 && p.z > -0.86 && p.z < -0.28 && n.x * side > 0.5 && p.y > 0.13 && p.y < 0.24
+            }, draw: { c in CarMark.ambipar.draw(c, at: spot(-0.653, 0.187), size: size(0.265, 0.05)) }))
             // The horns beside the airbox.
-            regions.append(Region(finish: .carbon, u: along, v: up, frame: box(span(0.18, 0.4), 0.9...1), density: 700, takes: { p, n in
-                p.x * side > 0.06 && p.y > 0.92 && p.y < 0.99 && p.z > 0.2 && p.z < 0.36 && n.x * side > 0.5
-            }, draw: { c in tricolour(c, 0.248, 0.332, 0.946, 0.962, white: true) }))
+            regions.append(Region(finish: .carbon, u: along, v: up, frame: box(span(0.3, 0.48), 0.93...1.06), density: 700, takes: { p, n in
+                p.x * side > 0.15 && p.y > 0.94 && p.z > 0.31 && p.z < 0.47 && n.x * side > 0.5
+            }, draw: { c in tricolour(c, 0.337, 0.437, 1.013, 1.031) }))
         }
 
-        // The suspension's upper arms, from ahead.
-        regions.append(Region(finish: .carbon, u: -right, v: back, frame: box(-0.7...0.7, -1.88 ... -1.6), density: 800, takes: { p, n in
-            p.z < -1.58 && p.z > -1.9 && abs(p.x) > 0.16 && p.y > 0.49 && p.y < 0.57 && n.y > 0.5
+        // The suspension's upper arm and its rod, from ahead.
+        regions.append(Region(finish: .carbon, u: -right, v: back, frame: box(-0.7...0.7, -1.82 ... -1.54), density: 800, takes: { p, n in
+            p.z < -1.55 && p.z > -1.81 && abs(p.x) > 0.16 && abs(p.x) < 0.6 && p.y > 0.42 && n.y > 0.3
         }, draw: { c in
             for s: CGFloat in [-1, 1] {
-                CarMark.espacio.draw(c, at: at(s * 0.26, -1.777), size: size(0.13, 0.026), turn: s * 0.266)
-                CarMark.vantage.draw(c, at: at(s * 0.45, -1.725), size: size(0.17, 0.036), turn: s * 0.266)
+                CarMark.espacio.draw(c, at: at(s * 0.32, -1.609), size: size(0.2, 0.038), turn: s * -0.067)
+                CarMark.vantage.draw(c, at: at(s * 0.4, -1.692), size: size(0.2, 0.042), turn: s * 0.2)
             }
         }))
-        // The halo from the cockpit: a white band on its brow between two marks; more along the hoop.
-        func brow(_ degrees: CGFloat, _ out: CGFloat) -> CGPoint {
-            at((0.335 + out) * sin(degrees * .pi / 180), 0.3 + (0.42 + out) * cos(degrees * .pi / 180))
+        // The halo from the cockpit: a white band on its brow between two marks; more along its arms.
+        /// `x` across the brow, `out` m ahead of its middle.
+        func brow(_ x: CGFloat, _ out: CGFloat) -> CGPoint {
+            let path: [CGPoint] = [at(0, 0.6), at(0.07, 0.587), at(0.14, 0.55), at(0.2, 0.488), at(0.243, 0.41)]
+            let k = max(1, path.firstIndex { $0.x >= abs(x) } ?? path.count - 1)
+            let z = path[k - 1].y + (path[k].y - path[k - 1].y) * (abs(x) - path[k - 1].x) / (path[k].x - path[k - 1].x)
+            let far = hypot(x, z - 0.24)
+            return at(x + x / far * out, z + (z - 0.24) / far * out)
         }
-        regions.append(Region(finish: .halo, u: right, v: -back, frame: box(-0.4...0.4, 0.4...0.8), density: 1000, takes: { p, n in
-            n.y > 0.45 && p.y - CarBody.hoop(p) > 0.0265
+        regions.append(Region(finish: .halo, u: right, v: -back, frame: box(-0.3...0.3, 0.36...0.66), density: 1000, takes: { p, n in
+            n.y > 0.45 && p.z < -0.38 && p.y > CarBody.hoop(p) + 0.004
         }, draw: { c in
             c.setFillColor(CarMark.white)
-            c.addLines(between: (0...20).map { brow(-26 + 2.6 * CGFloat($0), 0.07) } + (0...20).map { brow(28 - 2.8 * CGFloat($0), -0.0125) })
+            c.addLines(between: (0...20).map { brow(-0.115 + 0.0115 * CGFloat($0), 0.04) } + (0...20).map { brow(0.115 - 0.0115 * CGFloat($0), -0.03) })
             c.fillPath()
-            CarMark.hp.draw(c, at: brow(0, 0.024), size: size(0.07, 0.05))
-            CarMark.shell.draw(c, at: brow(-42, 0.024), size: size(0.06, 0.05), turn: 0.5)
-            CarMark.ibm.draw(c, at: brow(42, 0.024), size: size(0.09, 0.036), turn: -0.55)
+            CarMark.hp.draw(c, at: brow(0, 0.004), size: size(0.062, 0.044))
+            CarMark.shell.draw(c, at: brow(-0.165, 0.004), size: size(0.05, 0.042), turn: 0.6)
+            CarMark.ibm.draw(c, at: brow(0.172, 0.004), size: size(0.08, 0.033), turn: -0.65)
         }))
-        regions.append(Region(finish: .halo, u: right, v: -back, frame: box(-0.42...0.42, 0...0.8), density: 1000, takes: { p, n in
-            n.y > 0.45 && p.y - CarBody.hoop(p) < 0.0265
+        regions.append(Region(finish: .halo, u: right, v: -back, frame: box(-0.34...0.34, -0.16...0.66), density: 1000, takes: { p, n in
+            n.y > 0.45 && p.y <= CarBody.hoop(p) + 0.004
         }, draw: { c in
-            CarMark.richardMille.draw(c, at: brow(84, 0.002), size: size(0.17, 0.02), turn: -1.42)
-            CarMark.bitdefender.draw(c, at: brow(-88, 0.002), size: size(0.15, 0.027), turn: 1.52)
-            CarMark.bitdefender.draw(c, at: brow(115, 0.002), size: size(0.12, 0.024), turn: -1.95)
+            CarMark.richardMille.draw(c, at: at(0.27, 0.32), size: size(0.17, 0.018), turn: -1.27)
+            CarMark.bitdefender.draw(c, at: at(0.29, 0.13), size: size(0.13, 0.023), turn: -1.55)
+            CarMark.bitdefender.draw(c, at: at(-0.284, 0.24), size: size(0.15, 0.026), turn: 1.47)
         }))
-        regions.append(Region(finish: .halo, u: -right, v: up, frame: box(-0.07...0.07, 0.86...0.99), density: 1200, takes: { p, n in
-            abs(p.x) < 0.07 && n.z < -0.3 && p.z < -0.76
-        }, draw: { c in CarMark.hp.draw(c, at: at(0, 0.928), size: size(0.08, 0.052)) }))
+        regions.append(Region(finish: .halo, u: -right, v: up, frame: box(-0.09...0.09, 0.84...0.93), density: 1200, takes: { p, n in
+            abs(p.x) < 0.09 && n.z < -0.25 && p.z < -0.58 && p.y > 0.845
+        }, draw: { c in CarMark.hp.draw(c, at: at(0, 0.888), size: size(0.075, 0.042)) }))
 
         // The front wing from ahead: a mark on each of its elements.
         regions.append(Region(finish: .frontWing, u: -right, v: back, frame: box(-0.65...0.65, -2.9 ... -2.1), density: 760, takes: { _, n in n.y > 0.2 }, draw: { c in
             for s: CGFloat in [-1, 1] {
-                CarMark.rayBan.draw(c, at: at(s * 0.37, -2.64), size: size(0.33, 0.125), turn: s * 0.17)
-                CarMark.hp.draw(c, at: at(s * 0.27, -2.258), size: size(0.095, 0.088), turn: s * 0.16)
+                CarMark.rayBan.draw(c, at: at(s * 0.385, -2.66), size: size(0.33, 0.125), turn: s * 0.17)
+                CarMark.hp.draw(c, at: at(s * 0.272, -2.311), size: size(0.098, 0.086), turn: s * 0.16)
                 // The scallop on the reader's left of the words on both halves.
-                let middle = s > 0 ? 0.395 : -0.33
-                CarMark.shell.draw(c, at: at(middle - 0.19, s > 0 ? -2.435 : -2.35), size: size(0.075, 0.068), turn: s * 0.2)
-                CarMark.vPower.draw(c, at: at(middle + 0.02, s > 0 ? -2.392 : -2.39), size: size(0.29, 0.052), turn: s * 0.2)
+                CarMark.shell.draw(c, at: s > 0 ? at(0.159, -2.452) : at(-0.45, -2.36), size: size(0.078, 0.068), turn: s * 0.24)
+                CarMark.vPower.draw(c, at: s > 0 ? at(0.348, -2.382) : at(-0.262, -2.4), size: size(0.27, 0.05), turn: s * 0.24)
             }
         }))
         // The rear wing: two badges on the top flap from ahead; from behind its underside is blue.
         regions.append(Region(finish: .wing, u: -right, v: back, frame: box(-0.55...0.55, 2.15...2.45), density: 760, takes: { p, n in
-            abs(p.x) < 0.56 && n.y > 0.1
+            abs(p.x) < 0.56 && p.y > 0.8 && n.y > 0.1
         }, draw: { c in
-            for s: CGFloat in [-1, 1] { CarMark.hp.draw(c, at: at(s * 0.36, 2.352), size: size(0.108, 0.078)) }
+            for s: CGFloat in [-1, 1] { CarMark.hp.draw(c, at: at(s * 0.354, 2.343), size: size(0.143, 0.118)) }
         }))
         regions.append(Region(finish: .wing, u: right, v: up, frame: box(-0.57...0.57, 0.78...1.0), density: 900, takes: { p, n in
-            abs(p.x) < 0.56 && n.y < -0.1
+            abs(p.x) < 0.57 && p.z > 2.21 && n.y < -0.1
         }, draw: { c in
             c.setFillColor(CGColor(srgbRed: 0.03, green: 0.2, blue: 0.78, alpha: 1))
             c.fill(box(-0.57...0.57, 0.78...1.0))
-            CarMark.ibm.draw(c, at: at(0, 0.902), size: size(0.24, 0.092))
+            CarMark.ibm.draw(c, at: at(0, 0.91), size: size(0.283, 0.1))
         }))
         return regions
     }()

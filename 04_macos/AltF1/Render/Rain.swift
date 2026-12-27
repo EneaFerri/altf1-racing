@@ -1,4 +1,5 @@
 import AltF1Core
+import AppKit
 import Foundation
 import RealityKit
 
@@ -117,7 +118,7 @@ final class RainEffects {
         drop.stretchFactor = 26
         drop.billboardMode = .billboardYAligned
         drop.acceleration = .zero
-        drop.color = .constant(.single(PlatformColor(red: 0.86, green: 0.89, blue: 0.93, alpha: 0.55)))
+        drop.color = .constant(.single(NSColor(red: 0.86, green: 0.89, blue: 0.93, alpha: 0.55)))
         drop.opacityCurve = .constant
         drop.blendMode = .alpha
         drop.isLightingEnabled = false
@@ -136,7 +137,7 @@ final class RainEffects {
         splash.spreadingAngle = 1.2
         splash.acceleration = SIMD3(0, -9.8, 0)
         splash.billboardMode = .billboard
-        splash.color = .constant(.single(PlatformColor(red: 0.9, green: 0.92, blue: 0.95, alpha: 0.5)))
+        splash.color = .constant(.single(NSColor(red: 0.9, green: 0.92, blue: 0.95, alpha: 0.5)))
         splash.opacityCurve = .linearFadeOut
         splash.blendMode = .alpha
         splash.isLightingEnabled = false
@@ -167,7 +168,7 @@ final class RainEffects {
         drop.stretchFactor = 12
         drop.billboardMode = .billboardYAligned
         drop.acceleration = .zero
-        drop.color = .constant(.single(PlatformColor(red: 0.72, green: 0.75, blue: 0.8, alpha: 0.22)))
+        drop.color = .constant(.single(NSColor(red: 0.72, green: 0.75, blue: 0.8, alpha: 0.22)))
         drop.opacityCurve = .gradualFadeInOut
         drop.blendMode = .alpha
         drop.isLightingEnabled = false
@@ -193,7 +194,7 @@ final class RainEffects {
         m.roughness.scale = dry.roughness.scale * (1 - 0.7 * w)
         if let (red, green, blue, alpha) = rgba(dry.baseColor.tint) {
             let k = CGFloat(1 - 0.38 * w)
-            m.baseColor.tint = PlatformColor(red: red * k, green: green * k, blue: blue * k, alpha: alpha)
+            m.baseColor.tint = NSColor(red: red * k, green: green * k, blue: blue * k, alpha: alpha)
         }
         m.clearcoat = .init(floatLiteral: 0.85 * w)
         m.clearcoatRoughness = .init(floatLiteral: 0.05)
@@ -201,14 +202,9 @@ final class RainEffects {
     }
 
     /// A colour's red, green, blue and alpha (nil if it has none, e.g. a pattern).
-    private static func rgba(_ color: PlatformColor) -> (CGFloat, CGFloat, CGFloat, CGFloat)? {
-        #if os(macOS)
-            guard let rgb = color.usingColorSpace(.deviceRGB) else { return nil }
-            return (rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
-        #else
-            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-            return color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) ? (red, green, blue, alpha) : nil
-        #endif
+    private static func rgba(_ color: NSColor) -> (CGFloat, CGFloat, CGFloat, CGFloat)? {
+        guard let rgb = color.usingColorSpace(.deviceRGB) else { return nil }
+        return (rgb.redComponent, rgb.greenComponent, rgb.blueComponent, rgb.alphaComponent)
     }
 
     // MARK: Standing water
@@ -225,7 +221,7 @@ final class RainEffects {
         guard let mesh = Self.puddleMesh(track), !normals.isEmpty else { return }
         var water = PhysicallyBasedMaterial()
         // Water over dark asphalt: nearly black, it shows what it mirrors.
-        water.baseColor = .init(tint: PlatformColor(red: 0.018, green: 0.022, blue: 0.026, alpha: 1))
+        water.baseColor = .init(tint: NSColor(red: 0.018, green: 0.022, blue: 0.026, alpha: 1))
         water.roughness = 0.0
         water.metallic = 0.0
         water.specular = 1.0

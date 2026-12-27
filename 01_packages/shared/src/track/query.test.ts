@@ -96,7 +96,11 @@ describe('gridSlot', () => {
     for (let slot = 0; slot < GRID_SLOTS; slot++) {
       const { position, direction } = gridSlot(circuit, slot);
       const heading = headingOf(direction);
-      // The slot and the grid box around the car (3.3 m ahead, 1.6 m to each side) are on asphalt.
+      const { lateral, halfWidth } = locateOnTrack(circuit, position);
+      // In the middle of its half of the road.
+      expect(Math.abs(lateral)).toBeCloseTo(halfWidth / 2, 1);
+      // The slot and the grid box around the car (3.3 m ahead, 1.6 m to each side) are on asphalt,
+      // clear of the edge lines (0.4 m).
       for (const [ahead, side] of [
         [0, 0],
         [3.3, -1.6],
@@ -104,7 +108,10 @@ describe('gridSlot', () => {
         [-2.4, -1.6],
         [-2.4, 1.6],
       ]) {
-        expect(surfaceAt(circuit, toWorld(position, heading, ahead!, side!))).toBe('asphalt');
+        const corner = toWorld(position, heading, ahead!, side!);
+        expect(surfaceAt(circuit, corner)).toBe('asphalt');
+        const place = locateOnTrack(circuit, corner);
+        expect(Math.abs(place.lateral)).toBeLessThan(place.halfWidth - 0.4);
       }
       expect(locateOnTrack(circuit, position).distance).toBeGreaterThan(circuit.length - 200);
     }

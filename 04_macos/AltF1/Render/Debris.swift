@@ -2,8 +2,8 @@ import AltF1Core
 import RealityKit
 import simd
 
-/// Pieces flying off damaged cars (01_docs/macos.md#damage): wings, panels, shards of carbon, shreds of
-/// rubber. Purely cosmetic (the simulation never sees them). Thrown with the car's speed, they tumble,
+/// What flies off damaged cars and lies on the road (01_docs/macos.md#damage): the very bits their
+/// bodywork has lost (`CarShell`), chips of carbon, shreds of rubber. Purely cosmetic (the simulation never sees them). Thrown with the car's speed, they tumble,
 /// sail and flutter in the air, strike the road where it really is and the barriers, slide to a stop
 /// flat on it, are kicked up again by whoever drives over them, and in the end fade away.
 @MainActor
@@ -18,9 +18,10 @@ final class Debris {
         /// Half its size along its own axes (m); the way it is thinnest.
         let half: SIMD3<Float>
         let flat: SIMD3<Float>
-        /// How the air holds it face on (1/m): much for a shard, little for a wing.
+        /// How the air holds it face on (1/m): much for a chip, little for a wing.
         let drag: Float
         let life: Float
+        let chip: Bool
         var velocity: SIMD3<Float>
         /// How it turns (rad/s, about this axis in the world).
         var spin: SIMD3<Float>
@@ -36,31 +37,31 @@ final class Debris {
 
     private static let gravity: Float = 9.81
     private static let fadeSeconds: Float = 1.5
-    /// Pieces at most at once (the oldest go first).
-    private static let maxPieces = 130
-    /// What a barrier stops (m above the road).
-    private static let barrier: Float = 1.05
+    /// Pieces at most at once (the oldest go first, chips before the cars' bits).
+    private static let maxPieces = 160
+    /// What a barrier stops, and the fence on it (m above the road).
+    private static let barrier: Float = 3
 
     init(_ track: Track) { self.track = track }
 
-    /// Throws `entity`, where it stands in the world, off at `velocity`: a large part of a car, on the road for a
-    /// good while.
-    func launch(_ entity: Entity, velocity: SIMD3<Float>, ground: Float) {
-        let bounds = entity.visualBounds(relativeTo: entity)
+    /// Throws `bit` of a car, where it stands in the world, off at `velocity`: on the road for a good while.
+    func launch(_ bit: Entity, _ lie: MeshBuilder.Lie, velocity: SIMD3<Float>, ground: Float) {
+        // Held by its middle, its thin side up: it comes to rest flat.
         let holder = Entity()
-        holder.setTransformMatrix(entity.transformMatrix(relativeTo: nil), relativeTo: nil)
-        holder.position = entity.convert(position: bounds.center, to: nil)
-        entity.setParent(holder)
-        entity.transform = Transform(translation: -bounds.center)
-        let size = simd_length(bounds.extents)
-        let turn = simd_cross(velocity, SIMD3(0, 1, 0)) * 0.03 + Self.any(5) / max(0.5, size)
-        add(holder, half: bounds.extents / 2, drag: 0.03 / max(0.35, size), life: 28, velocity: velocity, spin: turn, ground: ground)
+        holder.position = bit.convert(position: lie.middle, to: nil)
+        holder.orientation = bit.orientation(relativeTo: nil) * lie.turn
+        bit.setParent(holder)
+        let back = lie.turn.inverse
+        bit.transform = Transform(rotation: back, translation: -back.act(lie.middle))
+        let size = 2 * simd_length(lie.half)
+        let turn = simd_cross(velocity, SIMD3(0, 1, 0)) * 0.03 + Self.any(5) / max(0.4, size)
+        add(holder, half: lie.half, drag: 0.03 / max(0.2, size), life: 28, chip: false, velocity: velocity, spin: turn, ground: ground)
     }
 
-    /// `count` shards from `origin` (world), of `materials`, `size` m across, thrown at `velocity` and
+    /// `count` chips from `origin` (world), of `materials`, `size` m across, thrown at `velocity` and
     /// every way at up to `burst` m/s.
-    func shards(
-        _ count: Int, at origin: SIMD3<Float>, velocity: SIMD3<Float>, burst: Float, size: ClosedRange<Float> = 0.03...0.17,
+    func chips(
+        _ count: Int, at origin: SIMD3<Float>, velocity: SIMD3<Float>, burst: Float, size: ClosedRange<Float> = 0.015...0.07,
         ground: Float, materials: [any RealityKit.Material]
     ) {
         for _ in 0..<count {
@@ -68,13 +69,13 @@ final class Debris {
             // Many small ones, few large.
             let share = Float.random(in: 0...1)
             let across = size.lowerBound + (size.upperBound - size.lowerBound) * share * share
-            let shard = ModelEntity(mesh: shape, materials: [material])
-            shard.scale = SIMD3(repeating: across)
-            shard.position = origin + Self.any(0.16)
-            shard.orientation = simd_quatf(angle: .random(in: 0...(2 * .pi)), axis: simd_normalize(Self.any(1) + SIMD3(0, 0.01, 0)))
+            let chip = ModelEntity(mesh: shape, materials: [material])
+            chip.scale = SIMD3(repeating: across)
+            chip.position = origin + Self.any(0.16)
+            chip.orientation = simd_quatf(angle: .random(in: 0...(2 * .pi)), axis: simd_normalize(Self.any(1) + SIMD3(0, 0.01, 0)))
             let kick = Self.any(burst) + SIMD3(0, Float.random(in: 0.2...1) * burst, 0)
             add(
-                shard, half: SIMD3(0.5, 0.03, 0.4) * across, drag: 0.012 / across, life: .random(in: 10...18),
+                chip, half: SIMD3(0.5, 0.03, 0.4) * across, drag: 0.012 / across, life: .random(in: 10...18), chip: true,
                 velocity: velocity * Float.random(in: 0.55...1) + kick, spin: Self.any(24), ground: ground)
         }
     }
@@ -83,17 +84,17 @@ final class Debris {
         SIMD3(.random(in: -size...size), .random(in: -size...size), .random(in: -size...size))
     }
 
-    private static let shapes: [MeshResource] = (0..<9).compactMap { try? MeshBuilder.shard($0 * 17 + 3, thick: 0.035).mesh(name: "shard") }
+    private static let shapes: [MeshResource] = (0..<9).compactMap { try? MeshBuilder.chip($0 * 17 + 3, thick: 0.035).mesh(name: "chip") }
 
     private func add(
-        _ entity: Entity, half: SIMD3<Float>, drag: Float, life: Float, velocity: SIMD3<Float>, spin: SIMD3<Float>, ground: Float
+        _ entity: Entity, half: SIMD3<Float>, drag: Float, life: Float, chip: Bool, velocity: SIMD3<Float>, spin: SIMD3<Float>, ground: Float
     ) {
-        if pieces.count >= Self.maxPieces { remove(at: 0) }
+        if pieces.count >= Self.maxPieces { remove(at: pieces.firstIndex(where: \.chip) ?? 0) }
         root.addChild(entity)
         let flat: SIMD3<Float> = half.y <= half.x && half.y <= half.z ? SIMD3(0, 1, 0) : half.x <= half.z ? SIMD3(1, 0, 0) : SIMD3(0, 0, 1)
         pieces.append(
             Piece(
-                entity: entity, half: half, flat: flat, drag: drag, life: life, velocity: velocity, spin: spin, ground: ground,
+                entity: entity, half: half, flat: flat, drag: drag, life: life, chip: chip, velocity: velocity, spin: spin, ground: ground,
                 seen: SIMD2(.infinity, .infinity)))
     }
 

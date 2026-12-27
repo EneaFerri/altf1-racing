@@ -1,11 +1,7 @@
 #if DEBUG
     import AltF1Core
     import RealityKit
-    #if os(macOS)
-        import AppKit
-    #else
-        import UIKit
-    #endif
+    import AppKit
 
     /// Debug builds only: start straight into a race, drive it by itself and save snapshots of the
     /// 3D view, to check the look without a person at the keys (01_docs/macos.md#dev-options).
@@ -37,7 +33,7 @@
     /// - `ALTF1_QUALITY=high|balanced`: that graphics quality, whatever the start menu's (Q).
     /// - `ALTF1_GPU=1`: print the GPU's time for the film pass, a mean every 120 frames (Q).
     /// - `ALTF1_YELLOW_FLAG=<m>`: a crash into the right-hand wall that far ahead of the player's
-    ///   start: its debris and the yellow flag's post (R.2: to see them without a Grand Prix).
+    ///   start: the yellow flag's post (R.2: to see it without a Grand Prix).
     ///
     /// A snapshot is the 3D view with the HUD drawn over it by `ImageRenderer` (`overlay`): the
     /// layout and the numbers are true, the glass is drawn flatter than on screen.
@@ -67,7 +63,7 @@
                 let parts = entry.split(separator: ":")
                 guard parts.count == 2, Int(parts[0]) == frame else { continue }
                 // Through the race's own key handling, as if pressed (the results card too).
-                if parts[1] == "confirm" { session.controls.onAction(.confirm) }
+                if parts[1] == "confirm" { session.keyboard.onAction(.confirm) }
                 if parts[1].hasPrefix("start"), let laps = Int(parts[1].dropFirst(5)) {
                     session.command(.startRace(laps: laps))
                 }
@@ -234,11 +230,7 @@
             context.draw(scene, in: rect)
             if let hud { context.draw(hud, in: rect) }
             guard let image = context.makeImage() else { return nil }
-            #if os(macOS)
-                return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-            #else
-                return UIImage(cgImage: image).pngData()
-            #endif
+            return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         }
 
         static func snapshotIfDue(_ view: ARView, frame: Int) {
@@ -250,18 +242,12 @@
             let hud = stop == nil ? overlay?(view.bounds.size) : nil
             let name = stop.map { "altf1-\(startCircuit ?? "tour")-\($0)" } ?? "altf1-\(frame)"
             view.snapshot(saveToHDR: false) { image in
-                #if os(macOS)
-                    let scene = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-                #else
-                    let scene = image?.cgImage
-                #endif
+                let scene = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
                 guard let scene, let png = composite(scene, hud) else { return }
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png")
                 try? png.write(to: url)
                 print("snapshot: \(url.path)")
-                #if os(macOS)
-                    if last && env["ALTF1_QUIT"] == "1" { NSApp.terminate(nil) }
-                #endif
+                if last && env["ALTF1_QUIT"] == "1" { NSApp.terminate(nil) }
             }
         }
     }

@@ -1,4 +1,5 @@
 import AltF1Core
+import AppKit
 import Foundation
 import RealityKit
 import simd
@@ -141,7 +142,7 @@ private final class SparkJet {
         p.sizeVariation = 0.006
         p.acceleration = SIMD3(0, -7, 0)
         p.color = .evolving(
-            start: .single(PlatformColor(red: 1, green: 0.88, blue: 0.55, alpha: 1)), end: .single(PlatformColor(red: 1, green: 0.32, blue: 0.05, alpha: 0.8)))
+            start: .single(NSColor(red: 1, green: 0.88, blue: 0.55, alpha: 1)), end: .single(NSColor(red: 1, green: 0.32, blue: 0.05, alpha: 0.8)))
         p.opacityCurve = .linearFadeOut
         p.blendMode = .additive
         p.isLightingEnabled = false

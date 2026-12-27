@@ -230,18 +230,16 @@ public struct Pose: Sendable {
     public var direction: Vec2
 }
 
-/// Lateral offset of the two grid columns from the centreline (m).
-private let gridColumnOffset: Double = 4
-
 /// Grid slots painted on a real circuit, as on an F1 grid (spawns use the first ones).
 public let gridSlots = 20
 
-/// Starting grid slot `slot` (0 = pole): staggered rows behind the start line.
+/// Starting grid slot `slot` (0 = pole): staggered rows behind the start line, each in the middle of
+/// its half of the road, however wide the road is there.
 public func gridSlot(_ track: Track, _ slot: Int) -> Pose {
     let n = track.samples.count
     let metresBack = 10 + Double(slot) * 8
     let index = (n - Int(jsRound(metresBack / TrackRules.sampleSpacing))) % n
     let sample = track.samples[index]
-    let lateral = (slot % 2 == 0 ? -1.0 : 1.0) * gridColumnOffset
+    let lateral = (slot % 2 == 0 ? -1.0 : 1.0) * sample.halfWidth / 2
     return Pose(position: sample.position + sample.normal * lateral, direction: sample.tangent)
 }

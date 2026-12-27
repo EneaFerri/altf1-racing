@@ -1,4 +1,5 @@
 import AltF1Core
+import AppKit
 import Metal
 import RealityKit
 
@@ -74,9 +75,9 @@ struct LifelikeMaterials {
     }
 
     /// A colour given in linear light.
-    private static func tint(_ c: SIMD3<Float>) -> PlatformColor {
+    private static func tint(_ c: SIMD3<Float>) -> NSColor {
         let s = SIMD3(powf(c.x, 1 / 2.2), powf(c.y, 1 / 2.2), powf(c.z, 1 / 2.2))
-        return PlatformColor(red: CGFloat(s.x), green: CGFloat(s.y), blue: CGFloat(s.z), alpha: 1)
+        return NSColor(red: CGFloat(s.x), green: CGFloat(s.y), blue: CGFloat(s.z), alpha: 1)
     }
 
     private static func surface(_ shader: String, sway: String? = nil) throws -> CustomMaterial {

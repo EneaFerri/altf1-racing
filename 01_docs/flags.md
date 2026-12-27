@@ -20,7 +20,7 @@ The flag is told, not enforced: race control says `SLOW DOWN, NO OVERTAKING`; th
 ## Look
 
 - **Debris** (`view/TrackDebris.ts`, pieces by `debrisLayout` in `shared/src/race/flags.ts`, pure
-  and tested, shared with the Mac): 40 pieces
+  and tested): 40 pieces
   of carbon, of the crashed car's paint and white bits, one in six a bigger chunk (a wing's piece,
   an endplate), strewn on the asphalt from 4 m before the hit to 35 m after it, most near the wall
   it came off, some thrown across the road. Seeded by the crash, so every player sees the same
@@ -36,12 +36,12 @@ The flag is told, not enforced: race control says `SLOW DOWN, NO OVERTAKING`; th
 ## Mac
 
 - **The model** (`AltF1Core/Race/Flags.swift`): `stepYellowFlags`, `sectorAt`, `yellowSectors`,
-  `debrisLayout` (the same seeded numbers: every player, web or Mac, sees the same pieces); single
-  player's `GrandPrix` runs them like the web's (`GrandPrixInfo.yellowFlags`), online they come
-  from the server. Parity: `flags.json` (the flags tick by tick, every crash's pieces) is identical.
-- **The look**: `Render/TrackDebrisEntity.swift`: the pieces in PBR (carbon, the car's clear-coated
-  paint, white) and, 120 m before the crash on the other side, a marshals' post: a light panel
+  `crashSide`; single player's `GrandPrix` runs them like the web's (`GrandPrixInfo.yellowFlags`), online they
+  come from the server. Parity: `flags.json` (the flags tick by tick, every crash's side) is identical.
+- **Debris**: no pieces laid by the flag (owner 2026-12-27): on the road lies what really broke off the
+  crashed car, where it fell ([macos.md](macos.md#damage)), so each player sees it lie a little differently.
+- **The look**: `Render/YellowFlagPosts.swift`: 120 m before the crash on the other side, a marshals' post: a light panel
   flashing yellow towards the oncoming cars (as at today's circuits) and a marshal's yellow flag
   waving (its cloth in hinged strips). Race control's board (`RaceControl.swift`) shows the yellow
   strip in both Grand Prix screens; the minimap draws the sectors yellow.
-- **Dev**: `ALTF1_YELLOW_FLAG=<m>` (Debug): a crash that far ahead of the player's start, to see it.
+- **Dev**: `ALTF1_YELLOW_FLAG=<m>` (Debug): a crash's post that far ahead of the player's start, to see it.

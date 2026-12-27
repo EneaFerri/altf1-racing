@@ -57,9 +57,10 @@ Server: Node.js + `ws`. Rationale in [01_docs/decisions.md](01_docs/decisions.md
 - `01_packages/client/src/main.ts` — Bootstrap only: `ModeMenu` → dynamic import of the chosen mode
 - `01_packages/server/` — **Multiplayer server** (Node + `ws`, TS run directly via `01_tools/resolveTs.ts`) — `Lobby` (nicknames, ids, liveries), `Room` (one circuit's authoritative race, input timeline with jitter buffer, damage on/off; a `GrandPrixRoom`), `GameServer` (with a shared `GrandPrix` per GP room) (rooms per mode and circuit of `GP_TRACKS`; messages; socket-free), `LapRecords` (lap records in SQLite, `node:sqlite`), `main.ts` (ws adapter with compression, timeouts, heartbeat, opens `data/records.db`), `netSim.ts` (dev: simulated bad network, `NET_DELAY_MS`…) _(`npm run server`; see `01_docs/multiplayer.md`)_
 - `01_tools/openf1/` — Real-circuit tool (plain Node): OpenF1 + OpenStreetMap data in `data/` → generated `layouts/<id>.ts`; `circuits.ts` (+ `circuits2026.ts`: the twelve of 2.4l; `circuitsOwn.ts`: Piacenza) holds widths and adaptation; `ownLap.ts`, `ownPitLane.ts`: a circuit of our own, from its trace, with no pole; `runoffs.ts` (+ `runoffs2026.ts`) every circuit's real run-offs; `calibrate.ts` fits the scale to the real pole; `difficulty.ts` (+ `flatOut.ts`) checks that no corner the pole lifts for is taken flat; `pitLane.ts` (+ `locate.ts`) the real pit lane into the layout (Phase 4); `scenery.ts` → generated `themes/<id>Layout.ts` (`shops.ts`: a town's shops on their buildings); `terrain.ts` + `elevation.ts`: land heights (EU-DEM; SRTM outside Europe) and the track's elevation (Phase 3) _(See its `README.md` and `01_docs/circuits.md`)_
+- `01_tools/carModel/` — the Mac's 2026 car, modelled in Blender by script (Python, run by Blender): `body.py` (every part, measured on photos), `driver.py` (the helmet), `shapes.py` (lofts, sweeps, aerofoils), `sculpt.py` (Blender: solids joined with fillets, the file), `build.py` → `04_macos/AltF1/Render/Car/car.mesh`; `SF-26.blend`, the finished car to look at in Blender _(See its `README.md`)_
 - `01_tools/swiftExport/` — `export.ts`: the circuits' definitions, scenery and land → JSON for the macOS app; `fixtures.ts`: the TypeScript model's results for the Swift parity tests (both read only) _(See `01_docs/macos.md`)_
 - `01_tools/resolveTs.ts` — Node loader: lets plain `node` run TypeScript importing `shared` (extensionless imports) _(Used by the OpenF1 tool, the Swift export and the server)_
-- `04_macos/` — **macOS app** (Swift, Phase X), **and the iOS app** (Phase I) — `AltF1.xcodeproj` (folder-synced; schemes AltF1: Debug, to develop, and AltF1 Play: Release, to play; AltF1 iOS and AltF1 iOS Play the same for iPhone and iPad), `AltF1Info.plist` (App Transport Security off: the server's plain ws://), `AltF1/` (app: SwiftUI + RealityKit: `App/`, `UI/` (Liquid Glass menus), `Input/` (`RaceControls`: shared with iOS; `Keyboard`: the Mac's), `Audio/` (the own car's sound: `CarAudio`, `SoundOutput`: AVAudioEngine, `SoundSettings`), `Modes/` (`GameLoop`, `RaceSession`, `DriveSession`, `RaceScreen`, `GrandPrixSession`, `GrandPrixScreen`, `OnlineSession` + `OnlineScreen` (the online race), `Ghost`, `LocalRecords`), `UI/HUD/` (timing strip, minimap, F3 telemetry, `SoundBadge`: M · sound on/off), `UI/GrandPrix/` (GP panel, lights, damage, results, `RaceControl`: the safety car's board), `UI/Online/` (nickname and server address, record board), `Net/` (`NetClient`: the multiplayer socket, `Lobby`, `LobbyText`), `Render/` (ARView scene, `Rain.swift`: RealityKit rain, splashes, wet track, puddles with ripples, overcast sky; `Mist.swift`: spray, tyre smoke, dust; track meshes with the pit lane and wall styles, flying `Debris`, `SafetyCarEntity`, `TrackDebrisEntity` (crashes' debris, yellow flag posts), cameras, procedural PBR textures), `Render/Car/` (the 2026 PBR car, not on the web: `CarBody` the bodywork, `CarWings`, `CarWheels` the rims, `CarTyres` the treads and sidewalls, `CarMark` + `CarDecals` the Ferrari's sponsors, `CarEntity` the driver, what moves, liveries, its paint and carbon shaders, live wheel display, sparks, its damage: `CarWounds`, `CarDamageLook`, `CarShell`, `CarBreaks`), `Render/Film/` (the film pass over every frame: haze, grade, motion blur), `Render/Sky/` + `Render/Lifelike/` (the lifelike look, every circuit's: sky, surfaces, barriers, boards, marshals, grass blades, crowd), `Render/Scenery/` (each circuit's look and scenery: town, sea, yachts, landmarks, night lights; `Trees.swift` + `TreeTextures.swift`: lifelike trees by species; `PitCrew.swift`: Baku's pit lane cleared, garages, gantries, crews; `MexicoScenery.swift`: the Foro Sol, the ballpark, the volcanoes; `MonzaScenery.swift`: the old oval; `LasVegasScenery.swift`: the Sphere, the Eiffel Tower, the fountains, the Strat, neon; `JeddahScenery.swift`: the Jeddah Tower and King Fahd's Fountain on the horizon; `SilverstoneScenery.swift`: the Wing; `MiamiScenery.swift`: the Hard Rock Stadium, the marina; `PropsGeometry.swift` + `PropsTextures.swift`: the web's props in PBR; `PitScenery` in `PitCrew.swift`: the pit buildings), `Dev/` (Debug: autostart, autopilot, snapshots)), `AltF1Core/` (Swift package, optimised in Debug too: the model, a 1:1 port of `shared`: `Math/`, `Config/`, `Types/`, `Track/` (`buildTrack`, queries, `CircuitCatalog`), `Sim/` (`stepGame` and all of `sim/`, `Collision/`), `AI/` (bots), `Race/` (the Grand Prix engine, `OfflineRoom`), `Net/` (the protocol, nicknames, `ServerAddress`, `Predictor`), `Race/SafetyCar.swift` (the safety car online: plans, its driving, the delta), `Race/Flags.swift` (yellow flags and debris), `Scenery/` (placement, real land, triangulation, `CircuitProps`, `SignSheets`, `Lawns`, `TownRoofs`); `Resources/Circuits/` generated; `Sources/AltF1Audio/`: the sound, a 1:1 port of `01_packages/audio`, a second target of the same product; tests check parity with the TypeScript, bit-identical tracks, 1 ulp per tick), `AltF1iOS/` (iOS only: `Input/` `TiltSteering` (the gyroscope), `ControlSettings`; `UI/` `TouchControls` (pedal zones, buttons, pause), `GrandPrixTouch`; the rest of the iOS app is `AltF1/`, platform bits behind `#if os(...)`) _(See `01_docs/macos.md`, `01_docs/ios.md`)_
+- `04_macos/` — **macOS app** (Swift, Phase X) — `AltF1.xcodeproj` (folder-synced; schemes AltF1: Debug, to develop, and AltF1 Play: Release, to play), `AltF1Info.plist` (App Transport Security off: the server's plain ws://), `AltF1/` (app: SwiftUI + RealityKit: `App/`, `UI/` (Liquid Glass menus), `Input/` (`Keyboard`, `KeyCode`), `Audio/` (the own car's sound: `CarAudio`, `SoundOutput`: AVAudioEngine, `SoundSettings`), `Modes/` (`GameLoop`, `RaceSession`, `DriveSession`, `RaceScreen`, `GrandPrixSession`, `GrandPrixScreen`, `OnlineSession` + `OnlineScreen` (the online race), `Ghost`, `LocalRecords`), `UI/HUD/` (timing strip, minimap, F3 telemetry, `SoundBadge`: M · sound on/off), `UI/GrandPrix/` (GP panel, lights, damage, results, `RaceControl`: the safety car's board), `UI/Online/` (nickname and server address, record board), `Net/` (`NetClient`: the multiplayer socket, `Lobby`, `LobbyText`), `Render/` (ARView scene, `Rain.swift`: RealityKit rain, splashes, wet track, puddles with ripples, overcast sky; `Mist.swift`: spray, tyre smoke, dust; track meshes with the pit lane and wall styles, flying `Debris`, `SafetyCarEntity`, `YellowFlagPosts`, cameras, procedural PBR textures), `Render/Car/` (the 2026 PBR car, not on the web: `car.mesh` (generated by `01_tools/carModel`) + `CarModel`, `CarBody` the bodywork in its pieces, `CarWheels` the rims, `CarTyres` the treads and sidewalls, `CarMark` + `CarDecals` the Ferrari's sponsors, `CarEntity` the driver, what moves, liveries, its paint and carbon shaders, live wheel display, sparks, its damage: `CarWounds`, `CarDamageLook`, `CarShell`, `CarBreaks`), `Render/Film/` (the film pass over every frame: haze, grade, motion blur), `Render/Sky/` + `Render/Lifelike/` (the lifelike look, every circuit's: sky, surfaces, barriers, boards, marshals, grass blades, crowd), `Render/Scenery/` (each circuit's look and scenery: town, sea, yachts, landmarks, night lights; `Trees.swift` + `TreeTextures.swift`: lifelike trees by species; `PitCrew.swift`: Baku's pit lane cleared, garages, gantries, crews; `MexicoScenery.swift`: the Foro Sol, the ballpark, the volcanoes; `MonzaScenery.swift`: the old oval; `LasVegasScenery.swift`: the Sphere, the Eiffel Tower, the fountains, the Strat, neon; `JeddahScenery.swift`: the Jeddah Tower and King Fahd's Fountain on the horizon; `SilverstoneScenery.swift`: the Wing; `MiamiScenery.swift`: the Hard Rock Stadium, the marina; `PropsGeometry.swift` + `PropsTextures.swift`: the web's props in PBR; `PitScenery` in `PitCrew.swift`: the pit buildings), `Dev/` (Debug: autostart, autopilot, snapshots)), `AltF1Core/` (Swift package, optimised in Debug too: the model, a 1:1 port of `shared`: `Math/`, `Config/`, `Types/`, `Track/` (`buildTrack`, queries, `CircuitCatalog`), `Sim/` (`stepGame` and all of `sim/`, `Collision/`), `AI/` (bots), `Race/` (the Grand Prix engine, `OfflineRoom`), `Net/` (the protocol, nicknames, `ServerAddress`, `Predictor`), `Race/SafetyCar.swift` (the safety car online: plans, its driving, the delta), `Race/Flags.swift` (yellow flags and debris), `Scenery/` (placement, real land, triangulation, `CircuitProps`, `SignSheets`, `Lawns`, `TownRoofs`); `Resources/Circuits/` generated; `Sources/AltF1Audio/`: the sound, a 1:1 port of `01_packages/audio`, a second target of the same product; tests check parity with the TypeScript, bit-identical tracks, 1 ulp per tick) _(See `01_docs/macos.md`)_
 - `01_docs/` — Topic docs _(See index below)_
 - `03_F1Circuits/` — reference images of the real circuits (the "carbon" ones; shape and orientation of the layouts) _(See `01_docs/circuits.md`)_
 
@@ -81,7 +82,7 @@ node --import ./01_tools/resolveTs.ts 01_tools/swiftExport/fixtures.ts # the mac
 cd 04_macos/AltF1Core && swift test                                    # the macOS app's model tests
 xcodebuild -project 04_macos/AltF1.xcodeproj -scheme AltF1 build       # the macOS app
 xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 Play" build # the macOS app, Release (to play)
-xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build # the iOS app
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python 01_tools/carModel/build.py # the car's model → car.mesh (Blender 5.3+)
 ```
 
 ## Generated and local files (never edit, all git-ignored except the lockfile)
@@ -95,6 +96,7 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
 - `01_packages/server/data/` — the server's lap records (`records.db`, SQLite); delete to reset them.
 - `04_macos/AltF1Core/.build/`, `.swiftpm/`, `xcuserdata/`, `DerivedData/` — Swift/Xcode build output and per-user state.
 - `04_macos/AltF1Core/Sources/AltF1Core/Resources/Circuits/*.json` and `04_macos/AltF1Core/Tests/AltF1CoreTests/Fixtures/*.json` — **committed** but generated by `01_tools/swiftExport` (`export.ts`, `fixtures.ts`): never hand-edited.
+- `04_macos/AltF1/Render/Car/car.mesh` — **committed** but generated by `01_tools/carModel`: never hand-edited.
 - `02_screen_krunkerMap/` — local reference screenshots of the Krunker map the removed Kruncar track was based on (owner's, ~22 MB).
 
 `.vscode/settings.json` hides `node_modules`, `dist` and `.DS_Store` from the VS Code file tree.
@@ -122,7 +124,6 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
 - [01_docs/flags.md](01_docs/flags.md) — R.2: debris and yellow flags (the Grand Prix, both modes)
 - [01_docs/safetycar.md](01_docs/safetycar.md) — R.3: the safety car (multiplayer's GP): rules, delta, overtakes, penalties, look
 - [01_docs/macos.md](01_docs/macos.md) — Phase X: the native macOS app in Swift (layout, circuit JSON, conventions)
-- [01_docs/ios.md](01_docs/ios.md) — Phase I: the iOS app (iPhone, iPad) on the Mac's code: tilt steering, touch controls, HIG
 - [01_docs/roadmap.md](01_docs/roadmap.md) — phases and current status
 - [01_docs/decisions.md](01_docs/decisions.md) — decision log (why we chose what we chose)
 
@@ -132,7 +133,7 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
 - Phase 2 (multiplayer): lobby (2.1), client-side prediction and minimap (2.2), the online modes
   Free practice, Time trial with ghost (moved to single player in M.3) and the full Grand Prix incl. the chequered flag (2.3a–k),
   Mexico City (2.4a) and server lap records in SQLite (2.5a) done. More circuits (2.4) whenever
-  the owner wants one. Protocol v28. **Next circuits** (plan in the roadmap): 2.4b one Monaco
+  the owner wants one. Protocol v29. **Next circuits** (plan in the roadmap): 2.4b one Monaco
   (with its heights) done; 2.4c Singapore (night race, town, landmarks) done; 2.4d Las Vegas (night race, the Strip, landmarks) done; 2.4e São Paulo
   (with heights): circuit, heights, pit lane and scenery (e.1–e.3) done, awaiting the owner's test. **2.4f Baku** (with its heights, above the Caspian): f.1 data, layout,
   pit lane and a first look and f.2 the web's landmarks and old town walls done, awaiting the
@@ -182,7 +183,8 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
   awaiting the owner's review ([01_docs/circuits.md](01_docs/circuits.md#jeddah-as-the-real-one)). **2.4r Piacenza** (owner
   2026-12-25: a circuit of our own on the town's real streets, the surroundings just as the real ones; every platform,
   then, 2026-12-26, a new lap through Via Taverna, Piazza Borgo and Via Croce, the shops by their real names, Astrua's
-  palace, the porticoes, the Osteria della Balera; protocol v28) done, awaiting the owner's review ([01_docs/piacenza.md](01_docs/piacenza.md)). The Mac's list menus scroll past 6
+  palace, the porticoes, the Osteria della Balera; protocol v28) done, awaiting the owner's review ([01_docs/piacenza.md](01_docs/piacenza.md)). **2.4s The starting grids centred** (owner 2026-12-27: each box
+  in the middle of its half of the road, every circuit; protocol v29) done, awaiting the owner's review. The Mac's list menus scroll past 6
   rows (a standard size) done, awaiting the owner's review. **The slipstream** felt
   from 2 s back (owner 2026-12-01, every circuit, web, server and Mac: `rangeTime`, `spread`), awaiting
   the owner's test. Jeddah's palms
@@ -229,16 +231,20 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
   X.7a protocol and socket, X.7b the lobby menus, X.7c online Free practice and X.7d the online
   Grand Prix done, awaiting the owner's test with friends (setup in the README). C.1 a more realistic car with its damage drawn and debris flying off done,
   awaiting the owner's review.
-  **X.9** (owner 2026-12-23: "as realistic as possible, every small detail"; Mac, iOS shares it): the
+  **X.9** (owner 2026-12-23: "as realistic as possible, every small detail"; Mac): the
   film pass and the car's details everywhere, the lifelike look on the twelve circuits of 2.4l done,
   awaiting the owner's review ([01_docs/macos.md](01_docs/macos.md#lifelike)).
   **X.10** (owner 2026-12-23) the lifelike look on every circuit (the plain one removed), Monza's and
   Las Vegas' scenery, the rain on it, and the car rebuilt after the photos of Ferrari's 2026 car
-  (Mac and iOS only: the web keeps its own, owner 2026-12-24) done, awaiting the owner's review.
+  (Mac only: the web keeps its own, owner 2026-12-24) done, awaiting the owner's review.
   **X.11** (owner 2026-12-24) that car redrawn to measure (FIA sizes, photos: body, wings, wheels, tyres)
   done, awaiting the owner's review.
-  **X.12** (owner 2026-12-24; Mac and iOS only) the Ferrari's sponsors, wider rear tyres, the wets' real
+  **X.12** (owner 2026-12-24; Mac only) the Ferrari's sponsors, wider rear tyres, the wets' real
   treads, damage redone (the look only: the rules are the shared ones) done, awaiting the owner's review.
+  **X.13** (owner 2026-12-27; Mac only) the car modelled in Blender after the SF-26 (`01_tools/carModel`), a real
+  helmet with its visor done, awaiting the owner's review (else back to the previous car, in git).
+  **X.14** (owner 2026-12-27; Mac only) what lies on the road after a crash is the car's own broken bits
+  (no more blocks; the web keeps its own debris) done, awaiting the owner's review.
 - **T.1 (tyres, owner 2026-11-23) done, awaiting the owner's test**: soft (red) or medium (yellow)
   at a stop (keys 1 / 2), wear, bots by their stint; web and Mac, online (protocol v18).
 - **R (race incidents, owner 2026-11-24) in progress**: R.1 punctures (a red tyre or a set worn to
@@ -262,11 +268,6 @@ xcodebuild -project 04_macos/AltF1.xcodeproj -scheme "AltF1 iOS" -destination 'p
   start screen and M in the race (the device sets the loudness). A.1 the web (`@altf1/audio`, the AudioWorklet player) and A.2 the Mac
   (`AltF1Audio`, bit-identical to the web; AVAudioEngine) done, awaiting the owner's ear
   ([01_docs/audio.md](01_docs/audio.md)).
-- **I (the iOS app, owner 2026-12-10: Apple's HIG, steering with the gyroscope, the Mac's Swift code)
-  in progress**: I.1 the AltF1 iOS target on the Mac's sources and `AltF1Core`, every mode, tilt
-  steering (or touch), the screen's halves as pedals, pause and buttons, the GP's buttons, a
-  condensed iPhone HUD done, awaiting the owner's test on an iPhone; next I.2 game controllers, I.3
-  haptics ([01_docs/ios.md](01_docs/ios.md)).
 - **Q (performance, owner 2026-11-30: the Mac runs hot) in progress**: Q.0 the **AltF1 Play**
   scheme (Release, no debugger or Metal checks) to play with done (owner: already cooler);
   next a Quality setting (60 fps cap, render scale, lighter shadows, HUD at 30 Hz).

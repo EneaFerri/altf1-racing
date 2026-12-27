@@ -90,11 +90,33 @@ static float along(float z, constant float2* at, int count, float soft) {
     return sum / 5;
 }
 
+/// How far `p` is outside a closed outline (negative: within it), as in its own units.
+static float outside(float2 p, constant float2* at, int count) {
+    float near = 1e9, side = 1;
+    for (int i = 0, k = count - 1; i < count; k = i++) {
+        float2 edge = at[k] - at[i], to = p - at[i];
+        near = min(near, length_squared(to - edge * saturate(dot(to, edge) / dot(edge, edge))));
+        bool3 way = bool3(p.y >= at[i].y, p.y < at[k].y, edge.x * to.y > edge.y * to.x);
+        if (all(way) || !any(way)) side = -side;
+    }
+    return side * sqrt(near);
+}
+
 // Where the paint ends and bare carbon begins, low on the nose and the cockpit, then on the sidepods
-// from their mouth to the tail; and the lower edge of the second colour (z, y), as on the real car.
-constant float2 noseFoot[] = { {-2.7, 0.2}, {-2.36, 0.33}, {-2.09, 0.4}, {-1.85, 0.44}, {-1.65, 0.475}, {-1.25, 0.525}, {-0.95, 0.54}, {-0.5, 0.545} };
-constant float2 podFoot[] = { {-0.56, 0.6}, {-0.36, 0.465}, {-0.13, 0.335}, {0.12, 0.255}, {0.6, 0.243}, {0.88, 0.258}, {1.02, 0.295}, {1.16, 0.39}, {1.4, 0.425}, {1.75, 0.5} };
-constant float2 waistline[] = { {-0.7, 0.652}, {0.55, 0.652}, {0.72, 0.692}, {0.84, 0.76}, {0.95, 0.86} };
+// from their mouth to the tail (z, y); and the second colour's edge seen from above, its right half
+// (x, z): as measured on the car.
+constant float2 noseFoot[] = { {-2.9, 0.246}, {-2.72, 0.268}, {-2.421, 0.361}, {-2.309, 0.392}, {-2.039, 0.457}, {-1.368, 0.518}, {-1.151, 0.526}, {-0.72, 0.533} };
+constant float2 podFoot[] = { {-0.522, 0.632}, {-0.441, 0.529}, {-0.323, 0.441}, {-0.177, 0.368}, {-0.02, 0.288}, {0.174, 0.247}, {0.98, 0.258}, {1.093, 0.358}, {1.185, 0.447}, {1.278, 0.51}, {1.371, 0.526}, {1.7, 0.52} };
+constant float2 deck[] = {
+    {-0.2, -1.031}, {0.1, -1.031}, {0.15, -1.018}, {0.176, -0.985}, {0.194, -0.93}, {0.231, -0.72}, {0.274, -0.613}, {0.34, -0.422}, {0.385, -0.259}, {0.416, -0.096},
+    {0.423, 0.05}, {0.42, 0.21}, {0.4, 0.4}, {0.365, 0.56}, {0.332, 0.72}, {0.262, 0.87}, {0.16, 0.935}, {0.1, 1.0}, {0.07, 1.3}, {-0.2, 1.3},
+};
+// The openings, their right halves: the cockpit's (x, z), the sidepod's mouth and the airbox's (x, y);
+// the window through the roll hoop (z, y).
+constant float2 cockpit[] = { {-0.01, -0.724}, {0.055, -0.715}, {0.112, -0.695}, {0.15, -0.662}, {0.172, -0.632}, {0.18, -0.59}, {0.176, -0.51}, {0.163, -0.41}, {0.157, -0.29}, {0.157, -0.02}, {0.147, 0.013}, {0.119, 0.038}, {0.08, 0.05}, {-0.01, 0.054} };
+constant float2 podMouth[] = { {0.268, 0.442}, {0.335, 0.455}, {0.41, 0.518}, {0.5, 0.542}, {0.582, 0.532}, {0.61, 0.565}, {0.588, 0.61}, {0.42, 0.618}, {0.268, 0.614} };
+constant float2 airMouth[] = { {-0.01, 0.904}, {0.056, 0.903}, {0.065, 0.916}, {0.05, 0.96}, {0.033, 1.013}, {-0.01, 1.024} };
+constant float2 rollWindow[] = { {0.188, 0.891}, {0.252, 0.894}, {0.285, 0.868}, {0.304, 0.844}, {0.311, 0.812}, {0.293, 0.777}, {0.188, 0.773} };
 
 /// Noise running on smoothly from cell to cell.
 static float drift(float3 p) {
@@ -157,10 +179,12 @@ static float crushed(float3 p, int marks) {
     float metal = 0.08, rough = 0.34, coat = 0.9;
 
     if (part == 2) {
-        // The helmet: a stripe over the crown between two thin ones, a band round the brow.
-        colour = mix(colour, float3(0.02), max(line(x - 0.034, 0.005), line(p.y - 0.052, 0.0035)));
-        colour = mix(colour, second.xyz, above(0.022 - x));
-        colour = mix(colour, second.xyz, above(-0.045 - p.y));
+        // The helmet: a stripe over the crown opening towards the back, and the jaw, its edge climbing
+        // to the back: both point the way it looks.
+        float stripe = x - mix(0.012, 0.046, saturate((p.z + 0.12) / 0.26));
+        float jaw = p.y - (-0.05 + 0.42 * max(p.z + 0.02, 0.0));
+        colour = mix(colour, second.xyz, max(above(-stripe) * above(p.y), above(-jaw)));
+        colour = mix(colour, float3(0.02), max(line(stripe, 0.0045) * above(p.y), line(jaw, 0.004)));
         lacquered(params, colour, 0.1, 0.22, 1);
         return;
     }
@@ -172,7 +196,7 @@ static float crushed(float3 p, int marks) {
         float painted, third;
         if (part == 3) {
             float plate = above(x - 0.53);
-            painted = mix(above(0.4 - x) * above(p.y - 0.12), above(p.y - 0.31), plate);
+            painted = mix(above(0.4 - x) * above(p.z - 0.42), above(p.y - 0.31), plate);
             third = plate * (p.z - 0.17) / 0.51;
         } else {
             painted = above(p.y - 0.022) * above(0.05 - p.y) * above(p.z + 0.0) * above(0.42 - p.z);
@@ -192,20 +216,20 @@ static float crushed(float3 p, int marks) {
     colour *= 1 + (grain(p / 0.0012) - 0.5) * 0.14 * near;
 
     if (part == 1) {
-        // The second colour round the cockpit, up the airbox and over the cover, down to a line that
-        // sweeps up into a slant across the fin; a line of the first inside its edge.
-        float flank = p.y - along(p.z, waistline, 5, 0.08) + (0.44 - x) * 0.55;
-        float ahead = (p.z + 1.02) * 0.5 - max(0.0, x - 0.06) * step(p.z, -0.6) * 0.9 - max(0.0, 0.675 - p.y) * 2.0 * step(p.z, -0.6);
-        float behind = (0.905 + (p.y - 0.67) - p.z) * 0.7;
-        float edge = min(least(flank, behind, 0.05), ahead);
-        colour = mix(colour, second.xyz, above(edge));
-        colour = mix(colour, body, line(edge - 0.0145, 0.0034));
+        // The second colour ahead of the cockpit, round it, up the airbox and over the cover, down to a
+        // line that sweeps up into a slant across the fin; a line of the first inside its edge.
+        if (p.y > 0.6 && p.z < 1.32) {
+            float slant = (p.y - 0.751 - 1.034 * (p.z - 1.016)) / 1.439;
+            float edge = least(-outside(float2(x, p.z), deck, 20), slant, 0.04);
+            colour = mix(colour, second.xyz, above(edge));
+            colour = mix(colour, body, line(edge - 0.0145, 0.0034));
+        }
 
         // The number, leaning forward: on the nose, read from ahead, and on both sides of the fin.
         bool fin = p.z > 0;
-        float2 at = fin ? float2(0.5 - sign(p.x) * (p.z - 1.25) / 0.33, (0.89 - p.y) / 0.185) : float2(0.5 - p.x / 0.25, (-1.56 - p.z) / 0.185);
+        float2 at = fin ? float2(0.5 - sign(p.x) * (p.z - 1.425) / 0.35, (0.913 - p.y) / 0.18) : float2(0.5 - p.x / 0.25, (-1.568 - p.z) / 0.188);
         float2 across = dfdx(at), up = dfdy(at);
-        if (all(at > 0) && all(at < 1) && (!fin || p.y > 0.68)) {
+        if (all(at > 0) && all(at < 1) && (!fin || p.y > 0.7)) {
             float printed = params.textures().custom().sample(ink, at, gradient2d(across, up)).r;
             float3 inked = dot(colour, float3(0.3, 0.6, 0.1)) > 0.3 ? float3(0.015) : float3(0.9);
             colour = mix(colour, inked, printed);
@@ -216,23 +240,23 @@ static float crushed(float3 p, int marks) {
             colour = mark.rgb;
         }
 
-        // Bare carbon below: the nose's underside, the foot of the sidepods, up over the tail.
-        // The cockpit's flank inside the sidepod's mouth is bare too.
-        float foot = along(p.z, podFoot, 10, 0.1);
-        if (p.z < -0.66 || (x < 0.335 && p.z < 0)) foot = mix(along(p.z, noseFoot, 8, 0.12), 0.6, smoothstep(-0.62, -0.5, p.z));
+        // Bare carbon below: the nose's underside, the lip and the foot of the sidepods, up over the tail.
+        float foot = p.z < -0.72 ? along(p.z, noseFoot, 8, 0.05) : along(p.z, podFoot, 12, 0.04);
         float low = above(foot - p.y);
-        // The cockpit's inside, the airbox's face, the window through the roll hoop.
-        low = max(low, above(p.z + 0.62) * above(0.075 - p.z) * above(0.198 - x) * above(0.785 - p.y));
-        low = max(low, above(0.1035 - p.z) * above(p.y - 0.72) * above(0.21 - x) * above(p.z - 0.09));
-        float2 hole = float2((p.z - 0.205 + (p.y - 0.835) * 0.12) / 0.05, (p.y - 0.832) / 0.058);
-        float window = above(1 - pow(pow(abs(hole.x), 3.0) + pow(abs(hole.y), 3.0), 1.0 / 3.0)) * above(0.19 - x);
-        low = max(low, window);
+        // Inside the cockpit, the sidepods' mouths, the airbox and the window through the roll hoop.
+        float inside = 1;
+        if (p.z < 0.07) {
+            inside = p.z > -0.74 && x < 0.2 ? outside(float2(x, p.z), cockpit, 14) : 1;
+            if (p.z < -0.3 && x > 0.25) inside = min(inside, outside(float2(x, p.y), podMouth, 9));
+        } else if (p.z < 0.33 && p.y > 0.75) {
+            inside = min(outside(p.zy, rollWindow, 7), p.z < 0.2 ? outside(float2(x, p.y), airMouth, 6) : 1);
+        }
+        low = max(low, above(0.0025 - inside));
         if (low > 0) {
             float weave = twill(p, n);
             colour = mix(colour, float3(0.012 + 0.034 * weave), low);
             rough = mix(rough, 0.45, low);
         }
-        colour = mix(colour, float3(0.004), window * above(0.86 - length(hole)));
         float hit = marks > 0 ? struck(p, marks) : 0;
         if (hit > 0) {
             // Scraped: long scores along the car, down to the primer, then to torn carbon; the grey of

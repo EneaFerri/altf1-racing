@@ -2,7 +2,7 @@ import AltF1Core
 import Observation
 
 /// One single-player session on screen (Time trial and Test; the web's `SinglePlayerGame`): the
-/// model's state, its fixed-step loop, the player's controls; in Time trial the ghost and this
+/// model's state, its fixed-step loop, the player's keyboard; in Time trial the ghost and this
 /// Mac's records, in Test the bot (B cycles its level). The view reads the last two states and
 /// draws between them.
 @MainActor
@@ -20,7 +20,7 @@ final class DriveSession: RaceSession {
     @ObservationIgnored private(set) var context: SimContext
     @ObservationIgnored private(set) var previous: GameState
     @ObservationIgnored private(set) var current: GameState
-    @ObservationIgnored let controls = RaceControls()
+    @ObservationIgnored let keyboard = Keyboard()
     /// The player's car's sound.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private var loop = GameLoop()
@@ -108,7 +108,7 @@ final class DriveSession: RaceSession {
     }
 
     private func tick() {
-        var input = controls.sample(current.car(Self.playerId))
+        var input = keyboard.sample()
         #if DEBUG
             if DevOptions.autopilot, let car = current.car(Self.playerId) { input = DevOptions.drive(car, track) }
         #endif

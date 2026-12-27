@@ -7,7 +7,7 @@ protocol RaceSession: AnyObject {
     var track: Track { get }
     var previous: GameState { get }
     var current: GameState { get }
-    var controls: RaceControls { get }
+    var keyboard: Keyboard { get }
     /// The player's input of the last tick (the telemetry).
     var lastInput: InputCommand { get }
     /// The player's speed for the HUD (km/h).

@@ -67,56 +67,8 @@ public func sectorAt(_ track: Track, _ progress: Double) -> Int {
 /// The sectors under a yellow flag, in order, each once.
 public func yellowSectors(_ flags: [YellowFlag]) -> [Int] { Array(Set(flags.map(\.sector))).sorted() }
 
-/// One piece of a crash's debris (the web's `view/debrisLayout.ts`): where, how big, which way.
-public struct DebrisPiece: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case carbon, paint, white }
-    public var x: Double
-    /// The road's height there (0 on a flat track).
-    public var y: Double
-    public var z: Double
-    public var width: Double
-    public var height: Double
-    public var length: Double
-    public var yaw: Double
-    public var kind: Kind
-}
-
 /// The side of the track `flag`'s crash was on: 1 right of the driving direction, −1 left.
 public func crashSide(_ track: Track, _ flag: YellowFlag) -> Double {
     let road = roadOn(track, levelAt(track, flag.point, flag.progress))
     return locateOnLoop(road, flag.point).lateral >= 0 ? 1 : -1
-}
-
-/// Where `flag`'s crash left its debris on `track`, exactly as the web lays it (the same seeded
-/// numbers): 40 pieces of carbon and paint from 4 m before the hit to 35 m after, most near the
-/// wall it came off, one in six a bigger chunk.
-public func debrisLayout(_ track: Track, _ flag: YellowFlag) -> [DebrisPiece] {
-    let hash = flag.carId.unicodeScalars.reduce(7.0) { h, c in
-        jsMod(h * 31 + Double(String(c).utf16.first!), 1_000_003)
-    }
-    var state = jsMod(abs(floor(Double(flag.since) * 31 + hash)), 2_147_483_646) + 1
-    func random() -> Double {
-        state = jsMod(state * 16807, 2_147_483_647)
-        return state / 2_147_483_647
-    }
-    let side = crashSide(track, flag)
-    let n = track.samples.count
-    let lap = track.length
-    let (before, after) = (4.0, 35.0)
-    return (0..<40).map { _ in
-        let along = flag.progress - before + random() * (before + after)
-        let i = Int(jsRound((jsMod(jsMod(along, lap) + lap, lap) / lap) * Double(n))) % n
-        let sample = track.samples[i]
-        let across = side * sample.halfWidth * (1 - 0.85 * random() * random())
-        let roll = random()
-        let kind: DebrisPiece.Kind = roll < 0.5 ? .carbon : roll < 0.82 ? .paint : .white
-        let chunk = random() < 1.0 / 6
-        let size = chunk ? 0.5 + random() * 0.5 : 0.18 + random() * 0.35
-        let height = chunk ? 0.08 + random() * 0.12 : 0.03 + random() * 0.05
-        let length = size * (0.4 + random() * 0.8)
-        return DebrisPiece(
-            x: sample.position.x + sample.normal.x * across, y: surfaceHeight(sample, across),
-            z: sample.position.z + sample.normal.z * across, width: size, height: height, length: length,
-            yaw: random() * .pi * 2, kind: kind)
-    }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import RealityKit
@@ -52,8 +53,8 @@ enum CarFinish {
         return material
     }
 
-    static func color(_ c: SIMD3<Float>) -> PlatformColor {
-        PlatformColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
+    static func color(_ c: SIMD3<Float>) -> NSColor {
+        NSColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
     }
 
     private static func linear(_ c: SIMD3<Float>) -> SIMD3<Float> { SIMD3(powf(c.x, 2.2), powf(c.y, 2.2), powf(c.z, 2.2)) }

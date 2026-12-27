@@ -15,18 +15,9 @@ enum GraphicsQuality: String, CaseIterable, Hashable {
             #if DEBUG
                 if let dev = DevOptions.quality { return dev }
             #endif
-            return UserDefaults.standard.string(forKey: defaultsKey).flatMap(GraphicsQuality.init) ?? fallback
+            return UserDefaults.standard.string(forKey: defaultsKey).flatMap(GraphicsQuality.init) ?? .high
         }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey) }
-    }
-
-    /// Before any choice: High on the Mac; Balanced on iOS, where battery and heat matter more (I.1).
-    private static var fallback: GraphicsQuality {
-        #if os(iOS)
-            .balanced
-        #else
-            .high
-        #endif
     }
 
     var name: String {
@@ -39,12 +30,7 @@ enum GraphicsQuality: String, CaseIterable, Hashable {
     var detail: String {
         switch self {
         case .high: "shadows everywhere in view"
-        case .balanced:
-            #if os(iOS)
-                "shadows to 150 m: cooler, longer battery"
-            #else
-                "shadows to 150 m: a cooler Mac"
-            #endif
+        case .balanced: "shadows to 150 m: a cooler Mac"
         }
     }
 

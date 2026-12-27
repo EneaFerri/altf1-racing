@@ -988,3 +988,26 @@
   Mac gets the same solids in its JSON. A `sign` solid carries the text; both apps draw all of them on a
   few sheets, so hundreds of signs cost a few draw calls.
 - **No invented names**: the gaps on the shopping streets are windows without a sign.
+
+## 2026-12-27 — The car modelled in Blender (X.13)
+
+- **A script, not a `.blend`**: every number of the car stands in `01_tools/carModel/body.py`, so a change is a diff to
+  read and the model can be built again anywhere. Until now the car was drawn by the app's own code; smooth fillets
+  between nose, sidepods and cover, and clean openings, need Blender's solids.
+- **Measured, not copied**: teams publish no 3D model, and a downloaded one would carry somebody's licence. Six
+  launch photos were solved together as cameras; the shapes are fitted to them (about a centimetre where two photos see
+  the same point). What no photo shows (under the floor, inside the pods) is estimated.
+- **One small file in the app** (`car.mesh`, 0.8 MB, committed): Blender is needed only to change the car, never to
+  build or play the game. The marks and the paint stay in Swift and Metal, sharp at any distance.
+- **One shape for every team**, for now: the other cars wear their colours on the Ferrari's body.
+
+## 2026-12-27 — The grid in the middle of each half of the road
+
+- The columns stood 4 m from the centreline, right for a 15 m road; since the circuits have their real widths (2.4n–r)
+  the grids are 10 to 16 m wide. Now each slot stands a quarter of the road's width from the centreline, one rule for every
+  circuit rather than a number for each. The cars start there too, so the protocol is v29.
+
+## 2026-12-27 — The iOS app removed (I)
+
+- The owner's decision. The target, its schemes, `AltF1iOS/` and every `#if os(...)` are gone, and the Mac's input is one
+  `Keyboard` again. Git keeps it all (commit `2819beb`).

@@ -74,8 +74,8 @@ export function yellowSectors(flags: readonly YellowFlag[]): number[] {
 }
 
 /**
- * One piece of a crash's debris on the track (R.2), as both clients draw it (the web's
- * `TrackDebris`, the Mac's `DebrisField`): where, how big, which way, what it is. */
+ * One piece of a crash's debris on the track (R.2), as the web draws it (`TrackDebris`; on the Mac the
+ * cars' own broken bits lie there): where, how big, which way, what it is. */
 export interface DebrisPiece {
   readonly x: number;
   /** The road's height there (0 on a flat track). */
@@ -99,7 +99,7 @@ const AFTER = 35;
 /**
  * Where `flag`'s crash left its debris on `track`: pieces of carbon and paint strewn along the
  * track from the hit, from the wall's side across to near the middle of the road. Seeded by the
- * crash, so every player sees the same pieces in the same places (on the Mac too). Pure.
+ * crash, so every player on the web sees the same pieces in the same places. Pure.
  */
 export function debrisLayout(track: Track, flag: YellowFlag): DebrisPiece[] {
   return debrisOf(track, flag);

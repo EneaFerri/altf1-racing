@@ -28,9 +28,7 @@ struct ResultsView: View {
                     .buttonStyle(.glass)
             }
             .controlSize(.large)
-            #if os(macOS)
-                Text("Enter · Esc: exit").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            #endif
+            Text("Enter · Esc: exit").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
         }
         .padding(28)
         .glassEffect(.regular, in: .rect(cornerRadius: 32))

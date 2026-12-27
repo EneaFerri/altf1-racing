@@ -2,7 +2,7 @@ import RealityKit
 import simd
 
 /// Where the bodywork breaks (01_docs/macos.md#damage): the car's shapes cut in two along a ragged
-/// line, the splinters and the bare inside a break shows, and the shards that fly.
+/// line, the splinters and the bare inside a break shows, how a bit comes to lie, and the chips that fly.
 nonisolated extension MeshBuilder {
     /// A number of its own for `i`, 0…1: the same break on every car.
     static func chance(_ i: Int, _ seed: Int) -> Float {
@@ -116,8 +116,55 @@ nonisolated extension MeshBuilder {
         }
     }
 
-    /// A shard of a panel: a bent, ragged plate about 1 m across lying flat, `thick` for its size.
-    static func shard(_ seed: Int, thick: Float) -> MeshBuilder {
+    /// `count` points spread over `points`, the farthest from `mount` first: a break's bits form round them.
+    static func sites(_ count: Int, in points: [SIMD3<Float>], from mount: SIMD3<Float>) -> [SIMD3<Float>] {
+        let some = stride(from: 0, to: points.count, by: max(1, points.count / 600)).map { points[$0] }
+        var near = some.map { _ in Float.infinity }
+        var sites: [SIMD3<Float>] = []
+        var next = some.indices.max { simd_distance(some[$0], mount) < simd_distance(some[$1], mount) }
+        while let i = next, sites.count < count {
+            sites.append(some[i])
+            for k in some.indices { near[k] = min(near[k], simd_distance(some[k], some[i])) }
+            next = near.indices.max { near[$0] < near[$1] }
+        }
+        return sites.sorted { simd_distance($0, mount) > simd_distance($1, mount) }
+    }
+
+    /// How a broken bit lies: its middle, the turn that puts its thin side on its own Y, half its size so.
+    struct Lie {
+        var middle = SIMD3<Float>.zero
+        var turn = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+        var half = SIMD3<Float>.zero
+    }
+
+    var lie: Lie {
+        guard !isEmpty else { return Lie() }
+        // Its thin side: the way most of its surface faces.
+        var facing = simd_float3x3()
+        for t in stride(from: 0, to: indices.count, by: 3) {
+            let (a, b, c) = (positions[Int(indices[t])], positions[Int(indices[t + 1])], positions[Int(indices[t + 2])])
+            let n = simd_cross(b - a, c - a)
+            let area = simd_length(n)
+            if area > 1e-9 { facing += simd_float3x3(columns: (n * n.x, n * n.y, n * n.z)) * (1 / area) }
+        }
+        var thin = SIMD3<Float>(0.31, 0.83, 0.47)
+        for _ in 0..<24 {
+            let next = facing * thin
+            guard simd_length(next) > 1e-12 else { break }
+            thin = simd_normalize(next)
+        }
+        let turn = simd_quatf(from: SIMD3(0, 1, 0), to: thin.y < 0 ? -thin : thin)
+        let back = turn.inverse
+        var (low, high) = (SIMD3<Float>(repeating: .infinity), SIMD3<Float>(repeating: -.infinity))
+        for p in positions {
+            let q = back.act(p)
+            (low, high) = (simd_min(low, q), simd_max(high, q))
+        }
+        return Lie(middle: turn.act((low + high) / 2), turn: turn, half: (high - low) / 2)
+    }
+
+    /// A chip off a panel: a bent, ragged plate about 1 m across lying flat, `thick` for its size.
+    static func chip(_ seed: Int, thick: Float) -> MeshBuilder {
         let corners = 5 + Int(chance(1, seed) * 4)
         let long = 0.45 + 0.55 * chance(2, seed)
         let bend = 0.25 * (chance(3, seed) - 0.3)

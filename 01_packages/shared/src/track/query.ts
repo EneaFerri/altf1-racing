@@ -285,19 +285,19 @@ export interface Pose {
   readonly direction: Vec2;
 }
 
-/** Lateral offset of the two grid columns from the centreline (m). */
-const GRID_COLUMN_OFFSET = 4;
-
 /** Grid slots painted on a real circuit, as on an F1 grid (spawns use the first ones). */
 export const GRID_SLOTS = 20;
 
-/** Starting grid slot `slot` (0 = pole): staggered rows behind the start line. */
+/**
+ * Starting grid slot `slot` (0 = pole): staggered rows behind the start line, each in the middle of
+ * its half of the road, however wide the road is there.
+ */
 export function gridSlot(track: Track, slot: number): Pose {
   const n = track.samples.length;
   const metresBack = 10 + slot * 8;
   const index = (n - Math.round(metresBack / TRACK_RULES.sampleSpacing)) % n;
   const sample = track.samples[index]!;
-  const lateral = (slot % 2 === 0 ? -1 : 1) * GRID_COLUMN_OFFSET;
+  const lateral = ((slot % 2 === 0 ? -1 : 1) * sample.halfWidth) / 2;
   return {
     position: add(sample.position, scale(sample.normal, lateral)),
     direction: sample.tangent,

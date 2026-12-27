@@ -165,7 +165,7 @@ online.
 - **Mac**: `puncturedTyres`, `puncturedParams`, `puncturedInput`, `limpSpeed` in
   `AltF1Core/Sim/Damage.swift` (parity: the Monaco sim fixture has a punctured car);
   `CarDamageLook(damage, punctures:)` with the same loose tread (`looseTread`, an open band mesh
-  in `CarEntity`) and the blinking `DamagePanel`. The Mac and iOS draw far more of the damage than the web, with
+  in `CarEntity`) and the blinking `DamagePanel`. The Mac draws far more of the damage than the web, with
   the same rules: [macos.md](macos.md#damage).
 
 Note for players: softs last 4 laps, so a full 4-lap stint on softs now ends in a puncture just

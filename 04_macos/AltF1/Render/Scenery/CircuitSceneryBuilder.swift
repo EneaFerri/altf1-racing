@@ -1,4 +1,5 @@
 import AltF1Core
+import AppKit
 import Foundation
 import Metal
 import RealityKit
@@ -725,7 +726,7 @@ struct SceneryMaterials {
     /// An emissive light (a lamp, a lit rim) of `hex`, `intensity` times bright.
     private static func glow(_ hex: UInt32, _ intensity: Float) -> PhysicallyBasedMaterial {
         let c = SceneryTextures.rgb(hex)
-        let color = PlatformColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
+        let color = NSColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1)
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: color)
         material.emissiveColor = .init(color: color)

@@ -18,7 +18,7 @@ final class OnlineSession: RaceSession {
     let playerId: CarId
     let mode: OnlineMode
     let track: Track
-    @ObservationIgnored let controls = RaceControls()
+    @ObservationIgnored let keyboard = Keyboard()
     /// The player's car's sound, from the predicted world.
     @ObservationIgnored let audio = CarAudio()
     @ObservationIgnored private let lobby: Lobby
@@ -164,7 +164,7 @@ final class OnlineSession: RaceSession {
     /// One fixed tick: this player's numbered input goes to the server (R rides along as `reset`)
     /// and moves the predicted world.
     private func tick() {
-        lastInput = controls.sample(current.car(playerId))
+        lastInput = keyboard.sample()
         #if DEBUG
             if DevOptions.autopilot, let car = current.car(playerId) { lastInput = DevOptions.drive(car, track) }
         #endif
@@ -255,7 +255,7 @@ final class OnlineSession: RaceSession {
         case (.choice(let n), .lobby) where canRain && n <= 3: command(.weather(Weather.allCases[n - 1]))
         // On track, stopped in the box: 1 softs, 2 mediums, 3 intermediates, 4 full wets.
         case (.choice(let n), .qualifying), (.choice(let n), .race):
-            if (1...4).contains(n) { controls.chooseCompound(TyreCompound.allCases[n - 1]) }
+            if (1...4).contains(n) { keyboard.chooseCompound(TyreCompound.allCases[n - 1]) }
         default: break
         }
     }
@@ -266,7 +266,7 @@ final class OnlineSession: RaceSession {
 
     /// Leaving the race: the lobby stops forwarding to it.
     func stop() {
-        controls.stop()
+        keyboard.stop()
         audio.stop()
         lobby.onRaceMessage = nil
     }

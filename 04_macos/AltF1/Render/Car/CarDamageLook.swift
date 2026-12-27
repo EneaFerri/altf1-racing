@@ -15,6 +15,9 @@ struct CarDamageLook: Equatable {
         var tipLoose: Float = 0
         var tipMissing = false
         var missing = false
+        /// How much of the outer part, and of the rest once that is gone, has broken off in bits (0…1).
+        var tipWorn: Float = 0
+        var worn: Float = 0
     }
 
     /// The front wing's halves, left then right; whether the nose's tip went with them.
@@ -28,12 +31,14 @@ struct CarDamageLook: Equatable {
     var flapLoose: Float = 0
     var flapHeld: Float = 1
     var flapMissing = false
-    /// Its endplates, left then right: how far bent out (rad), or gone.
+    /// Its endplates, left then right: how far bent out (rad), how much of them broken off (0…1), or gone.
     var plateBent = SIMD2<Float>.zero
+    var plateWorn = SIMD2<Float>.zero
     var plateMissing = [false, false]
-    /// Its flanks, left then right: the mirror and the floor's boards, bent (rad) or gone.
+    /// Its flanks, left then right: the mirror and the floor's boards, bent (rad), broken off in bits or gone.
     var mirrorMissing = [false, false]
     var boardBent = SIMD2<Float>.zero
+    var boardWorn = SIMD2<Float>.zero
     var boardMissing = [false, false]
     /// How thick the steam from its radiators (0…1).
     var steam = SIMD2<Float>.zero
@@ -96,6 +101,11 @@ struct CarDamageLook: Equatable {
 
     /// A wing (half) breaks off from this damage on.
     static let breaksAt: Float = 0.8
+    /// Wings and boards start losing bits from this damage on; an outer part and an endplate hold on by
+    /// their last one from these on, until they go (a crash that brings out the yellow flag: 0.25 or more).
+    static let wornFrom: Float = 0.05
+    static let tipWornBy: Float = 0.36
+    static let plateWornBy: Float = 0.33
     /// Half a front wing loses its outer part, the rear one its endplate and its top flap, from these on.
     static let tipBreaksAt: Float = 0.5
     static let plateBreaksAt: Float = 0.45
@@ -122,7 +132,7 @@ struct CarDamageLook: Equatable {
             let hurt = ahead[side]
             front[side] = WingHalf(
                 droop: 0.055 * rise(hurt, 0.03, 0.7), sweep: 0.075 * rise(hurt, 0.1, 0.75), tipLoose: rise(hurt, 0.12, 0.45), tipMissing: hurt >= Self.tipBreaksAt,
-                missing: fw >= 1 || hurt >= Self.breaksAt)
+                missing: fw >= 1 || hurt >= Self.breaksAt, tipWorn: rise(hurt, Self.wornFrom, Self.tipWornBy), worn: rise(hurt, Self.tipBreaksAt, Self.breaksAt))
         }
         noseMissing = fw >= 1
 
@@ -135,10 +145,12 @@ struct CarDamageLook: Equatable {
         flapMissing = rw >= Self.flapBreaksAt
         for side in 0...1 {
             plateBent[side] = 0.3 * rise(behind[side], 0.08, Self.plateBreaksAt)
+            plateWorn[side] = rise(behind[side], Self.wornFrom, Self.plateWornBy)
             plateMissing[side] = behind[side] >= Self.plateBreaksAt
             let hurt = wounds.flank[side]
             mirrorMissing[side] = hurt >= Self.mirrorBreaksAt
             boardBent[side] = 0.16 * rise(hurt, 0.03, Self.boardBreaksAt)
+            boardWorn[side] = rise(hurt, Self.wornFrom, Self.boardBreaksAt)
             boardMissing[side] = hurt >= Self.boardBreaksAt
             steam[side] = rise(hurt, Self.leaksAt, 0.9)
         }

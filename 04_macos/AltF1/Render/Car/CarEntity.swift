@@ -151,8 +151,8 @@ final class CarEntity {
     private var look = CarDamageLook.intact
     private var lastDamage: CarDamage?
     private var lastPunctures: [Bool] = []
-    /// What the shards are made of: this car's paint and carbon.
-    private var shardMaterials: [any RealityKit.Material] = []
+    /// What its chips are made of: this car's paint and carbon.
+    private var chipMaterials: [any RealityKit.Material] = []
     /// Every wheel's rubber and printed sidewalls, and what they show: the compound, turning fast or not.
     private var tyres: [(rubber: ModelEntity, print: ModelEntity, size: CarWheels.Size, left: Bool)] = []
     private var tyreLook = (TyreCompound.medium, false)
@@ -183,7 +183,7 @@ final class CarEntity {
         let paint = CarFinish.paint(livery.body, second: livery.accent)
         let accent = CarFinish.paint(livery.accent, second: livery.body)
         let (carbon, markedCarbon) = (CarFinish.carbon(), CarFinish.carbon(sponsored: marked))
-        shardMaterials = [paint, carbon, carbon, accent]
+        chipMaterials = [paint, carbon, carbon, accent]
 
         let finishes: [CarBody.Finish: any RealityKit.Material] = [
             .body: CarFinish.paint(livery.body, second: livery.accent, .body, number: livery.number, sponsored: marked),
@@ -217,7 +217,7 @@ final class CarEntity {
             part.castNoShadow()
             parent.addChild(part)
         }
-        let head = SIMD3<Float>(0, 0.795, -0.1)
+        let head = SIMD3<Float>(0, 0.784, -0.1)
         add(foam, to: root) { mesh in
             // The seat, and the headrest: a horseshoe round the back of the helmet.
             mesh.block(SIMD3(0.34, 0.1, 0.5), SIMD3(0, 0.4, -0.1))
@@ -246,20 +246,20 @@ final class CarEntity {
         }
         add(carbon, to: root) { mesh in mesh.block(SIMD3(0.2, 0.05, 0.2), SIMD3(0, 0.702, -0.08), round: 0.5) }
 
-        let helmet = CarFinish.paint(SIMD3(0.95, 0.78, 0.05), second: livery.body, .helmet)
-        let shell = ModelEntity(mesh: .generateSphere(radius: 0.125), materials: [helmet])
-        shell.position = head
-        shell.scale = SIMD3(0.94, 1.02, 1.14)
-        root.addChild(shell)
-        // The visor: a band wrapped round the front, mirrored, its tear-off's tabs at the sides.
-        add(Self.metal(0.09, roughness: 0.08), to: root) { mesh in
-            mesh.sheet((0...16).map { k in
-                let a = -1.25 + 2.5 * Float(k) / 16
-                return (0...5).map { j in
-                    let e = -0.2 + 0.52 * Float(j) / 5
-                    return head + SIMD3(sin(a) * cos(e) * 0.1195, sin(e) * 0.13, -cos(a) * cos(e) * 0.1445)
-                }
-            }, thick: 0.004)
+        // The helmet: its shell in the driver's yellow with the team's colour, the visor mirrored under its
+        // sun strip. Drawn round the head's middle, which its paint counts on (`Car.metal`).
+        let look: [CarBody.Finish: any RealityKit.Material] = [
+            .body: CarFinish.paint(SIMD3(0.95, 0.78, 0.05), second: livery.body, .helmet), .trim: CarFinish.paint(livery.body, second: livery.body),
+            .glass: Self.metal(0.07, roughness: 0.06), .dark: Self.matt(0.02, roughness: 0.6),
+        ]
+        for (finish, part) in CarModel.parts("helmet") {
+            var part = part
+            part.positions = part.positions.map { $0 - head }
+            guard let mesh = try? part.mesh(name: "helmet"), let material = look[finish] else { continue }
+            let shell = ModelEntity(mesh: mesh, materials: [material])
+            shell.position = head
+            if finish != .body { shell.castNoShadow() }
+            root.addChild(shell)
         }
 
         // The wheel faces the driver, its top leaning away; the rim turns round the column.
@@ -434,9 +434,8 @@ final class CarEntity {
             mist.burst(.dust, min(22, Int(hard * 0.9)), at: world, velocity: speed * 0.25, spread: 1 + hard * 0.12, ground: Float(pose.y), colour: dust)
         }
         guard car.damage != nil, hard > 8 else { return }
-        debris?.shards(
-            min(26, Int(hard * 0.8) - 3), at: world, velocity: speed * 0.8, burst: 1.5 + hard * 0.16, size: 0.02...min(0.3, 0.06 + hard * 0.008),
-            ground: Float(pose.y), materials: shardMaterials)
+        debris?.chips(
+            min(26, Int(hard * 0.8) - 3), at: world, velocity: speed * 0.8, burst: 1.5 + hard * 0.16, ground: Float(pose.y), materials: chipMaterials)
     }
 
     /// The wheels as steered, turning, bent on their broken arms: toed out, leaning in, pushed back, the
@@ -490,30 +489,21 @@ final class CarEntity {
 
         // A car seen for the first time is drawn as it is: nothing flies off.
         let flying = previous == nil ? nil : debris.map { debris in
-            { (piece: Entity, side: Float) in
+            { (bit: Entity, lie: MeshBuilder.Lie, side: Float) in
                 // Up and away from the car.
-                var away = piece.visualBounds(relativeTo: nil).center - self.root.position
+                let from = bit.convert(position: lie.middle, to: nil)
+                var away = from - self.root.position
                 away = simd_normalize(SIMD3(away.x, 0, away.z) + right * side)
-                let kick = away * Float.random(in: 2...5) + SIMD3(0, Float.random(in: 1.5...4.5), 0)
-                debris.launch(piece, velocity: velocity * Float.random(in: 0.75...0.95) + kick, ground: ground)
-                debris.shards(
-                    7, at: piece.visualBounds(relativeTo: nil).center, velocity: velocity * 0.9, burst: 3, size: 0.02...0.12, ground: ground,
-                    materials: self.shardMaterials)
+                let kick = away * Float.random(in: 1...6) + SIMD3(0, Float.random(in: 0.8...4.5), 0)
+                debris.launch(bit, lie, velocity: velocity * Float.random(in: 0.55...0.95) + kick, ground: ground)
+                debris.chips(3, at: from, velocity: velocity * 0.9, burst: 3, ground: ground, materials: self.chipMaterials)
             }
         }
         shell.show(next, flying: flying)
-        if let previous, let debris {
-            // Shards from a wing that took a hit nobody told of (at least 3% more).
-            for (was, now, spot, told) in [
-                (previous.frontWing, damage.frontWing, SIMD3<Float>(0, 0.15, -2.6), wounds.front), (previous.rearWing, damage.rearWing, SIMD3<Float>(0, 0.85, 2.1), wounds.rear),
-            ] where now - was >= 0.03 && told == .zero {
-                debris.shards(
-                    min(14, max(4, Int((now - was) * 45))), at: root.convert(position: spot, to: nil), velocity: velocity, burst: 4, ground: ground,
-                    materials: shardMaterials)
-            }
+        if previous != nil, let debris {
             // A tyre bursts: strips of rubber fly off it.
             for i in 0..<4 where next.punctured[i] && !look.punctured[i] {
-                debris.shards(
+                debris.chips(
                     10, at: wheelPivots[i].position(relativeTo: nil), velocity: velocity * 0.8, burst: 4, size: 0.08...0.34, ground: ground,
                     materials: [Self.matt(0.02, roughness: 0.9)])
                 shreds.seconds = 7
@@ -551,7 +541,7 @@ final class CarEntity {
         shreds.owed += frameSeconds * 3.5
         guard shreds.owed > 1, let wheel = look.punctured.firstIndex(of: true) else { return }
         shreds.owed = 0
-        debris?.shards(
+        debris?.chips(
             1, at: wheelPivots[wheel].position(relativeTo: nil), velocity: SIMD3(Float(pose.velocity.x), 0, Float(pose.velocity.z)) * 0.6, burst: 4,
             size: 0.06...0.3, ground: Float(pose.y), materials: [Self.matt(0.02, roughness: 0.9)])
     }

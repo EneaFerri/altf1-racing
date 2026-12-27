@@ -3,7 +3,7 @@ import Testing
 
 @testable import AltF1Core
 
-/// Debris and yellow flags against the web's (R.2): the flags tick by tick, every crash's pieces.
+/// Yellow flags against the web's (R.2): the flags tick by tick, the side of every crash.
 @Suite struct FlagsParityTests {
     private struct Step: Decodable {
         let state: GameState
@@ -13,13 +13,13 @@ import Testing
 
     private struct Crash: Decodable {
         let flag: YellowFlag
-        let pieces: [DebrisPiece]
+        let side: Double
     }
 
     private struct Recording: Decodable {
         let circuit: String
         let steps: [Step]
-        let debris: [Crash]
+        let crashes: [Crash]
     }
 
     private static func track(_ name: String) throws -> Track {
@@ -27,7 +27,7 @@ import Testing
         return try buildTrack(CircuitCatalog.definition(id), pitLane: true)
     }
 
-    @Test func flagsAndDebrisLikeTheWeb() throws {
+    @Test func flagsLikeTheWeb() throws {
         let recording = try JSONDecoder().decode(Recording.self, from: Fixture.data("flags"))
         let track = try Self.track(recording.circuit)
         var failures: [String] = []
@@ -36,12 +36,8 @@ import Testing
             failures += differences(
                 try Fixture.jsonValue(after), try Fixture.jsonValue(step.after), path: "tick \(step.state.tick)", limit: 3)
         }
-        #expect(recording.debris.count == 4)
-        for crash in recording.debris {
-            failures += differences(
-                try Fixture.jsonValue(debrisLayout(track, crash.flag)), try Fixture.jsonValue(crash.pieces),
-                path: "\(crash.flag.carId)@\(crash.flag.since)", limit: 3)
-        }
+        #expect(recording.crashes.count == 4)
+        for crash in recording.crashes { #expect(crashSide(track, crash.flag) == crash.side) }
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 }
