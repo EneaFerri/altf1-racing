@@ -24,9 +24,10 @@ export const TRACK_RULES = {
    * Real run-offs (`TrackDefinition.runoffs`): the barrier moves from one stretch's distance to the
    * next one's over `runoffEase` m; on a corner's inside it stays within `insideRunoffShare` of the
    * radius from the centreline (it never folds), but never below `insideRunoffMin` m, opening again
-   * at 45°.
+   * at 45°. With `gradedRunoffs` that limit is evened out over `insideRunoffEase` m.
    */
   runoffEase: 16,
+  insideRunoffEase: 24,
   insideRunoffShare: 0.75,
   insideRunoffMin: 1,
   /**

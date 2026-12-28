@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BARCELONA, buildTrack, locateOnTrack, MONZA, TEST_TRACK, vec2 } from '@altf1/shared';
+import {
+  BARCELONA,
+  buildTrack,
+  closestPointOnSegment,
+  locateOnTrack,
+  MONZA,
+  TEST_TRACK,
+  vec2,
+} from '@altf1/shared';
 import {
   bowlPieces,
   clearance,
@@ -105,8 +113,11 @@ describe('floodlightSpots', () => {
   it('stands just behind the wall, facing the track', () => {
     for (const { at, facing } of spots) {
       expect(clearance(circuit, at)).toBeGreaterThan(1);
-      // Measured straight across: more where the wall steps out with the run-off.
-      expect(clearance(circuit, at)).toBeLessThan(5);
+      const toWall = circuit.walls.map(({ a, b }) => {
+        const { point } = closestPointOnSegment(at, a, b);
+        return Math.hypot(at.x - point.x, at.z - point.z);
+      });
+      expect(Math.min(...toWall)).toBeLessThan(1.51);
       const towards = vec2(at.x + facing.x * 2, at.z + facing.z * 2);
       expect(clearance(circuit, towards)).toBeLessThan(clearance(circuit, at));
     }

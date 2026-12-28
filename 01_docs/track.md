@@ -52,7 +52,7 @@ circuit of the game uses it since Kruncar was removed); high kerbs and gravel st
 
 <a id="real-kerbs"></a>
 
-**Real kerbs** (`kerbStretches`, optional; Jeddah only): the kerbs of each side as ranges of control points,
+**Real kerbs** (`kerbStretches`, optional; Jeddah, Barcelona, São Paulo, Silverstone, Singapore): the kerbs of each side as ranges of control points,
 instead of the curvature rule, since a street circuit's are short and mostly on one side. A range may cross the
 line (`fromPoint` > `toPoint`). Branches and the drivable pit lane, whose own loops number the points anew, get
 them moved to theirs, cut where the lane leaves and rejoins. With them the circuit gives its kerbs' real width as
@@ -136,11 +136,14 @@ automatic gravel traps.
   eases the wall from one stretch's distance to the next over `TRACK_RULES.runoffEase` (16 m). On a corner's
   inside it stays within `insideRunoffShare` (75%) of the corner's radius from the centreline, never nearer
   than `insideRunoffMin` (1 m), opening again at 45°, so it never folds, however tight the corner.
+- With `gradedRunoffs` (Barcelona, São Paulo, Silverstone, Singapore) the edges between the bands are eased over the
+  same 16 m where the surfaces stay the same (else they step at each stretch), and the limit on a corner's inside is
+  evened out over `insideRunoffEase` (24 m): on a hand-traced line its curvature's noise bent the barrier back on itself.
 - `sides[side].extraRunoff` is the run-off beyond `runoffWidth` per sample and `maxRunoffWidth` the widest
   (search radii). `runoffAt(road, side, index)` gives the run-off anywhere, `runoffKindAt` the surface so far
   past the edge (`surfaceAt` uses it), `runoffBandSpan` where a band lies, cut at the wall (both apps draw
   with it), `widestRunoffAt` the wider side.
-- A car online must have the same ones: protocol v26.
+- A car online must have the same ones: a change to them is a new protocol version.
 - The data: [circuits.md](circuits.md#real-run-offs) and [circuits2026.md](circuits2026.md#real-run-offs).
 - Tests: `buildTrack.test.ts`; Swift parity: `tracks.json` (`bands`).
 

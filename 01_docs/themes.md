@@ -357,9 +357,9 @@ walls with catch fences, floodlights every 30 m, the real pit lane (on the left)
 
 A day race under a warm hazy sky, on the real land (the generated `saoPauloLand.ts`, SRTM:
 [elevation.md](elevation.md#são-paulo-24e)): park grass, broadleaf trees in OSM's woods, OSM's
-grandstands (OSM's three on the start straight; five placed by hand on the outside of the corners,
-where OSM has none: Setor A at the Senna S, the Lago, the Ferradura, the Junção and the climb to
-the line; none fits at the Bico de Pato), the real pit lane (on the left) and its buildings; the
+grandstands (OSM's three on the start straight; four placed by hand where OSM has none, since 2.4v:
+the open terraces before the line, on the photographs; those of the Reta Oposta and of Laranjinha by
+estimate), the real pit lane (on the left) and its buildings; the
 town round the park (~3000 OSM buildings within 400 m: houses and blocks on the slopes) and the
 lake beside the Descida do Lago at its own level, 747 m (`saoPauloLayout.ts`, generated; step
 e.3). OSM maps only that one lake within reach.
@@ -406,7 +406,7 @@ black at 10, the blue and pink waves of turn 13, the Corniche's turquoise, pink 
 blue, turn 27's teal. Plain stripes and diamonds after the real drawings, not copies of them: no lettering, camel
 or sponsor. The pale colours are a little darker than measured, or the floodlights burn them out to white.
 `CircuitProps.murals` (`Mural`: side, `from`–`to` in shares of the lap, bands, repeat) becomes
-`TrackTheme.murals`, drawn by `TrackView` only where the run-off is asphalt: a new option, no other circuit has any.
+`TrackTheme.murals`, drawn by `TrackView` on the run-off's first paved band.
 
 ## Spa-Francorchamps theme (`themes/spa.ts`, step 2.4i)
 
@@ -432,17 +432,42 @@ stood in it along the start straight): the tool now also checks each row palm ag
 lane's centreline (`pitLaneOf`, as `layout` builds it) for the circuits with `palmRows` (Jeddah only):
 23 of them gone, nothing else in its scenery or layout changed.
 
+<a id="four-circuits-real-paint"></a>
+
+## Barcelona, São Paulo, Silverstone and Singapore: the real paint (2.4v)
+
+Read off the same aerial photographs as their [layouts](circuits.md#four-on-the-photographs-24v), as props
+(`props/barcelona.ts`, `saoPaulo.ts`, `silverstone.ts`, `singapore.ts`, placed in metres of the real lap by the
+kit's `paintOn`), drawn by web and Mac:
+
+- **Barcelona**: red and white kerbs (1.7 m blocks), green and white on the outside of turns 5 and 7; 33 painted
+  stretches: red to turn 1, green to turn 3, turn 7's navy panel, turn 10's red infield with the old corner beyond, the
+  stadium's strips, the pit exit's yellow. Two footbridges and the red bridge before turn 10.
+- **São Paulo**: kerbs in white, yellow and green blocks (0.9 m), plain yellow where a raised one stands; the turquoise
+  run-offs of the Senna S, Descida do Lago, Ferradura and Junção, the pale strips of the start straight, the
+  hatching up to the pits. (Until now red and white kerbs, on the Mac a tribute to Ayrton Senna in the Senna S.)
+- **Silverstone**: white and black kerbs (2.35 m), red and white at five corners, green strips by Abbey, Aintree,
+  Chapel and Club, dark panels. (Until now: a teal and blue strip at every corner, which isn't there.) The road bridges
+  over the Wellington and the Hangar Straight (`roadBridge`), three footbridges.
+- **Singapore** (its run-offs again in 2.4w): navy with white and yellow bands that swoop from the road to the walls at turns
+  1–3 and 18–19, measured on the race director's photographs and the aerial ones; yellow by the white line and navy at
+  the walls' feet along the start straight; turns 16 and 17's yellow island and strips. The run-offs of the city corners
+  (turns 5, 7–11, 13, 14, 16) wear the same colours **by analogy**: those streets reopen after the race and no
+  photograph shows them painted. No lettering or sponsors. The flyovers over the first corners, three footbridges,
+  Anderson Bridge's white arches.
+
+New for all this, unused elsewhere: `CircuitProps.kerbStretches` (one side's kerbs in other colours along a
+stretch), murals beyond a strip of grass (on the first paved band, not only by the road's edge) and, since 2.4w,
+murals whose bands **swoop** (`Mural.sweep`, the kit's `sweep`): where each band ends at each mark along the lap, evenly
+from one to the next, cut off at the barrier. Each band is its own strip of the mural's image (`cutRibbon` on the web and in
+`TrackMesh`), so its edges stay sharp however it bends.
+
 ## Silverstone theme (`themes/silverstone.ts`, step 2.4j)
 
 A day race on the old airfield in the English countryside (owner: "as realistic as possible", after
 four photos): a pale overcast sky and a soft light (a weak sun), lawns **mown in stripes**
 (`createMownGrassTexture`), broadleaf trees in OSM's 66 woods and 900 in the open (`createTrees`),
-**white and dark kerbs** (the owner's photo of Vale), and by the corners a strip **painted** by the
-kerb as the real one's (the satellite view, the start photo): a teal strip in paler stripes, a white
-line, a blue band, a white line at its edge (`createSilverstoneRunoffTexture`, with `atKerbs` 25 m as
-Spa's), 8 m across (`runoff.across`, a new opt-in option of `TrackTheme`: the paint only that far
-from the road's edge, its texture once across it, the lawn beyond; without it the paint spans the
-whole run-off, as Lusail's and Spa's). **An open circuit** (owner,
+its real kerbs and painted run-offs ([since 2.4v](#four-circuits-real-paint)). **An open circuit** (owner,
 2026-12-01: "no walls where there are none"): its real run-offs, up to 34 m of grass, gravel and asphalt,
 tyres where they are wide, guard rails where they are not, concrete by the stands and the pits; OSM's
 grandstands (beyond the run-offs), named as the real ones (Hamilton Straight, Abbey, Village, Luffield, Woodcote,

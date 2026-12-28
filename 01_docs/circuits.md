@@ -23,17 +23,17 @@ Flying laps on a dry track (s), no wall touched and no reset at any level:
 | Circuit     | Pole   | Hard   | Medium | Easy   | Hard's sectors    | Pole's sectors    |
 | ----------- | ------ | ------ | ------ | ------ | ----------------- | ----------------- |
 | Monza       | 78.79  | 78.93  | 80.33  | 95.30  | 25.27 26.78 26.88 | 26.26 26.48 26.05 |
-| Barcelona   | 71.55  | 71.48  | 72.75  | 87.60  | 21.97 28.10 21.42 | 21.26 28.58 21.71 |
+| Barcelona   | 71.55  | 71.45  | 72.80  | 82.37  | 23.02 27.73 20.70 | 21.26 28.58 21.71 |
 | Monaco      | 69.95  | 69.78  | 70.78  | 91.55  | 19.98 31.32 18.48 | 18.22 33.25 18.48 |
 | Mexico City | 75.59  | 75.52  | 76.78  | 92.30  | 27.17 29.25 19.10 | 26.92 29.11 19.56 |
-| Singapore   | 89.16  | 89.32  | 90.57  | 112.95 | 27.25 36.50 25.57 | 26.48 37.33 25.35 |
+| Singapore   | 89.16  | 89.22  | 90.50  | 108.47 | 26.78 35.63 26.80 | 26.48 37.33 25.35 |
 | Las Vegas   | 92.31  | 92.35  | 93.90  | 112.92 | 25.87 29.93 36.55 | 25.74 30.92 35.66 |
-| São Paulo   | 69.51  | 69.53  | 70.67  | 84.33  | 18.92 34.33 16.28 | 18.04 35.53 15.94 |
+| São Paulo   | 69.51  | 69.40  | 70.67  | 81.65  | 18.63 33.58 17.18 | 18.04 35.53 15.94 |
 | Baku        | 101.36 | 101.18 | 102.93 | 123.67 | 36.03 38.33 26.82 | 35.70 40.81 24.85 |
 | Jeddah      | 87.29  | 87.30  | 88.80  | 103.98 | 32.40 27.07 27.83 | 31.51 27.76 28.03 |
 | Lusail      | 79.39  | 79.35  | 80.65  | 99.80  | 29.30 25.85 24.20 | 29.21 26.92 23.26 |
 | Spa         | 100.56 | 100.38 | 102.12 | 122.72 | 29.78 44.22 26.38 | 30.00 42.58 27.98 |
-| Silverstone | 84.89  | 84.83  | 86.28  | 105.50 | 27.35 35.00 22.48 | 27.49 33.97 23.43 |
+| Silverstone | 84.89  | 85.08  | 86.58  | 103.98 | 27.40 35.03 22.65 | 27.49 33.97 23.43 |
 | Miami       | 86.20  | 86.27  | 87.70  | 105.15 | 29.58 31.80 24.88 | 28.25 33.08 24.88 |
 
 The tests hold each to ±1.5% of its pole.
@@ -42,12 +42,12 @@ The tests hold each to ±1.5% of its pole.
 throttle held down; [how it works](circuits2026.md#as-hard-as-the-real-ones)):
 
 - **None of the thirteen can be lapped without lifting**: the car leaves the road every time.
-- 75 of the 115 corners can't be taken flat by any of the 36 ways, 30 more by at most 8 of them.
-- The other ten: Pouhon and Eau Rouge–Raidillon at Spa, Copse at Silverstone, two fast bends at Lusail
-  (1859 and 4203 m), where the pole barely lifts, so they were left fast; the second parts of two
-  chicanes the car reaches slowly (Silverstone 5566 m, Mexico City 1275 m); Miami 3259 m (12 of 36);
-  Jeddah's turns 8 and 13, kept at the road's real shape ([below](#jeddah-as-the-real-one)) (17 and 16).
-- **Fast corners are slower than the real ones** (Copse 239 km/h against 304, Pouhon 241 against 294):
+- On the eight circuits with corners fitted to the car, nearly every one is out of reach of all 36 ways. Left
+  fast: Pouhon and Eau Rouge–Raidillon at Spa, two fast bends at Lusail (1859 and 4203 m), where the pole
+  barely lifts; the second part of a chicane the car reaches slowly (Mexico City 1275 m); Miami 3259 m (12 of 36).
+- The five at the road's real shape have more: Jeddah's turns 8 and 13 ([below](#jeddah-as-the-real-one)) (17
+  and 16), and 17 corners of [the four of 2.4v](#four-on-the-photographs-24v).
+- **Fast corners are slower than the real ones** (Pouhon 241 km/h against 294):
   our car grips more than its speed needs, so at the real radius it would take them flat.
 
 ### Real run-offs
@@ -59,17 +59,17 @@ barrier and how wide each band is, in real metres. How the model uses it:
 | Circuit     | Wall within 4 m | Mostly asphalt | Mostly gravel | Mostly grass | Widest |
 | ----------- | --------------- | -------------- | ------------- | ------------ | ------ |
 | Monza       | 39%             | 12%            | 18%           | 70%          | 36 m   |
-| Barcelona   | 17%             | 18%            | 38%           | 44%          | 38 m   |
+| Barcelona   | 8%              | 18%            | 40%           | 42%          | 35 m   |
 | Monaco      | 97%             | 100%           | 0%            | 0%           | 16 m   |
 | Mexico City | 39%             | 50%            | 0%            | 50%          | 32 m   |
-| Singapore   | 90%             | 100%           | 0%            | 0%           | 22 m   |
+| Singapore   | 86%             | 100%           | 0%            | 0%           | 32 m   |
 | Las Vegas   | 95%             | 100%           | 0%            | 0%           | 26 m   |
-| São Paulo   | 34%             | 48%            | 0%            | 52%          | 34 m   |
+| São Paulo   | 30%             | 50%            | 0%            | 50%          | 34 m   |
 | Baku        | 96%             | 100%           | 0%            | 0%           | 30 m   |
 | Jeddah      | 83%             | 100%           | 0%            | 0%           | 36 m   |
 | Lusail      | 7%              | 100%           | 0%            | 0%           | 36 m   |
 | Spa         | 14%             | 20%            | 22%           | 58%          | 34 m   |
-| Silverstone | 4%              | 27%            | 14%           | 58%          | 34 m   |
+| Silverstone | 8%              | 31%            | 16%           | 53%          | 36 m   |
 | Miami       | 72%             | 100%           | 0%            | 0%           | 34 m   |
 
 (Shares of both sides of the lap.)
@@ -81,6 +81,37 @@ hide it; the city streets (Monaco, Singapore, Las Vegas, Baku, Miami; not Jeddah
 walls stand at the road's edge as in the race and only the corners' escape roads open up. A run-off
 wider than 12 m ends in tyres, a narrower one in the circuit's own barrier: concrete in Baku, Las Vegas,
 Singapore, Jeddah and Miami, guard rails elsewhere.
+
+### Four on the photographs (2.4v)
+
+Barcelona, São Paulo, Silverstone and Singapore (owner, 2026-12-28: "the tracks in the game must reproduce reality
+faithfully: the surroundings, the kerbs, the width, the walls in the corners, the run-offs"), done again as
+[Jeddah](#jeddah-as-the-real-one): the road's middle traced (`traced`, `data/<id>.trace.json`), widths, kerbs and
+run-offs read every few metres off aerial photographs laid under the FIA's own circuit maps.
+
+| Circuit     | Official length | In the game's data | Widths (mean)      | Scale  | Old line's error: mean, worst |
+| ----------- | --------------- | ------------------ | ------------------ | ------ | ----------------------------- |
+| Barcelona   | 4657 m          | 4640 m             | 11–13.7 m (12.1)   | 1.0148 | 0.3 m, 0.9 m                  |
+| São Paulo   | 4309 m          | 4286 m             | 8.8–18.5 m (13.1)  | 1.0322 | 1.8 m, 6.3 m                  |
+| Silverstone | 5891 m          | 5857 m             | 11.8–17.3 m (14.5) | 0.9336 | 1.3 m, 4.0 m                  |
+| Singapore   | 4927 m          | 4909 m             | 8.8–16.9 m (12.5)  | 0.9806 | 2.6 m, 12.9 m                 |
+
+(The middle of the road is up to 0.6% shorter than the official lengths.)
+
+- **Sources**: the FIA's circuit maps for the 2026 season (São Paulo 4.309 km, Singapore 4.927 km; the lines are vectors in
+  the PDFs), the FIA's media kit for São Paulo (width 10–18 m, 42 m between top and bottom: the game's has 43), the
+  circuits' published widths as a check (Barcelona 12 m, Silverstone 15 m, motogp.com); photographs by ICGC
+  (Barcelona), the city's GeoSampa 2020 (São Paulo) and Esri World Imagery (Silverstone June 2025, Singapore).
+- **No `sharpCorners`**: every corner has its real shape. Our car, slower than the real one on the straights and
+  grippier in slow corners, then takes some flat that the pole lifts for: Barcelona 1715 (14 of 36 ways) and 3755 m (34), São Paulo
+  2115 (33) and 2445 m (31), Silverstone 1040 (9), 2016 (29), 2181 (28), 3141 (34, Copse), 4007 (28), 5057 (32) and
+  5567 m (30), Singapore 555 (15), 950 (8), 2190 (21), 2639 (2), 2764 (2) and 4699 m (8; since 2.4w, its walls no longer
+  catching a car that runs a little wide). A whole lap never lifting still ends off the road every time.
+- **Run-offs with even edges** (`gradedRunoffs`, [track.md](track.md#real-run-offs)): these four only.
+- **Kerbs and paint**: [themes.md](themes.md#four-circuits-real-paint).
+- **Estimated**: Singapore's kerbs away from the permanent corners (its walls: [below](#singapores-walls-and-run-offs-24w)); the widths under flyovers and trees; the
+  left wall of Silverstone's Wellington Straight, seen through cloud; the temporary grandstands of São Paulo and
+  Singapore.
 
 ## Sources
 
@@ -173,7 +204,7 @@ they are the real metres.
 | Miami       | 5394 m      | 0.9273 | 5.07 km     | 11–15     |
 
 Real lengths are the OSM centreline's (Jeddah's the traced one's; official: Monza 5793 m, Barcelona 4657 m, Monaco 3337 m,
-Mexico City 4304 m, Singapore 4940 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m, Miami 5412 m).
+Mexico City 4304 m, Singapore 4927 m, Las Vegas 6201 m, São Paulo 4309 m, Baku 6003 m, Jeddah 6174 m, Lusail 5419 m, Spa-Francorchamps 7004 m, Silverstone 5891 m, Miami 5412 m).
 
 ### Widths (published, then per section)
 
@@ -414,6 +445,21 @@ radius ~13 m).
 
 Every sector within 3% of the real one. The scale is not monotonic near the pole (the game's
 limits move a few stations as it changes): 1.048 measured 89.20 s, 1.049 89.57 s.
+
+#### Singapore's walls and run-offs (2.4w)
+
+Owner, 2026-12-28: "analyse Singapore again, put the walls only where they are, colour the run-offs". The walls hugged the
+road where the real run-offs open; `RUNOFFS.singapore` is measured again, from the road's own edge:
+
+- **From the organisers' drawings** in the FIA race director's notes for the 2026 Grand Prix, laid over the lap (to about
+  0.5 m, 2 m at turn 1): turns 1–2 (the wall goes straight on along the start straight, 32 m from the road), turns 12–13
+  (the road open beyond the hairpin, 22 m), turns 18–19 (22.5 m, closing over 100 m) and the start straight (4.2 m).
+- **From aerial photographs of ordinary days**: the asphalt that goes on past turns 5 (25 m), 7 (19 m, then the lanes beside the
+  road for 100 m), 8, 9, 10, 11, 14 and 16, at the corners where the FIA's map of refuges and openings has them.
+  **Estimated**: how far down those side streets the race's wall stands. Turns 8 and 14 share a junction: each has 11.5 m
+  of it, wall against wall.
+- **Elsewhere** the wall stands a step (0.8 m) behind the white line, as before.
+- The Hard bot's lap is unchanged (89.22 s), no walls hit; the paint: [themes.md](themes.md#four-circuits-real-paint).
 
 ### Las Vegas (`layouts/lasVegas.ts`, step 2.4d)
 

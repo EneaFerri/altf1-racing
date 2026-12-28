@@ -76,8 +76,7 @@ struct CircuitLook: Sendable {
     var landmarks: Landmarks? = nil
     /// Paint on the run-off where it is asphalt from the road's edge out: Lusail's (maroon, an
     /// orange line, Sadu diamonds; `SceneryTextures.lusailRunoff`) all round; Spa's
-    /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) and Silverstone's (a striped teal strip
-    /// and a blue band; `SceneryTextures.silverstoneRunoff`) by the kerbs only (`runoffPaintAtKerbs`);
+    /// (Belgium's red and yellow; `SceneryTextures.spaRunoff`) by the kerbs only (`runoffPaintAtKerbs`);
     /// Miami's (turquoise, palm shadows painted on it; `SceneryTextures.miamiRunoff`) all round, out
     /// to the barrier.
     var runoffPaint: RunoffPaint? = nil
@@ -130,7 +129,7 @@ struct CircuitLook: Sendable {
 
     enum Landmarks: Sendable { case baku, mexico, jeddah, silverstone, miami, lasVegas }
 
-    enum RunoffPaint: Sendable { case lusail, spa, silverstone, miami }
+    enum RunoffPaint: Sendable { case lusail, spa, miami }
 
     /// How many trees at most in the woods, in all and in each wood.
     struct Forest: Sendable {
@@ -173,10 +172,11 @@ struct CircuitLook: Sendable {
                 air: RaceAir(bearing: 216, height: 45, cover: 0.34, haze: 1.8),
                 pitBuilding: PitBuilding(floors: 2, cladding: 0xE8E7E1, band: 0x0B7A3B, continuous: true), asphalt: 0.066)
         case "barcelona":
-            // Montmeló's dry hills: stone pines, planes and scrub on straw-coloured grass, guard rails.
+            // Montmeló's dry hills: stone pines, planes and scrub on straw-coloured grass, guard rails;
+            // its kerbs, painted run-offs and bridges the web's props.
             CircuitLook(
                 ground: .grass, grass: (0x5C5A30, 0x9C8E54), trees: [.init(.pine, 0.6), .init(.plane, 0.2), .init(.shrub, 0.2)],
-                parkTrees: 900, barrier: .armco, hills: false, highland: nil, night: false,
+                parkTrees: 900, barrier: .armco, hills: false, highland: nil, night: false, props: true,
                 air: RaceAir(bearing: 224, height: 67, cover: 0.22, haze: 1.4),
                 pitBuilding: PitBuilding(floors: 2, cladding: 0xEDEDEA, band: 0xC8202A))
         case "lasVegas":
@@ -190,17 +190,18 @@ struct CircuitLook: Sendable {
                 pitBuilding: PitBuilding(floors: 3, cladding: 0x2A2C32, band: 0xC8202A))
         case "singapore":
             // Marina Bay at night: the park's lawns, rain trees and palms, concrete walls with
-            // debris fences, floodlights every 30 m, the town lit window by window, stars.
+            // debris fences, floodlights every 30 m, the town lit window by window, stars; its painted
+            // run-offs and the flyovers over the first corners the web's props.
             CircuitLook(
                 ground: .grass, trees: [.init(.plane, 0.55), .init(.ash, 0.2), .init(.royalPalm, 0.25)], planted: [.init(.royalPalm, 1)],
-                parkTrees: 500, barrier: .streetWall, hills: false, highland: nil, night: true,
+                parkTrees: 500, barrier: .streetWall, hills: false, highland: nil, night: true, props: true,
                 air: RaceAir(cover: 0),
                 pitBuilding: PitBuilding(floors: 3, cladding: 0xE6E8EC, band: 0xC8202A))
         case "saoPaulo":
             // Interlagos: the park's grass, eucalyptus and broadleaf woods, guard rails, the lake by the
             // Descida do Lago, the town's houses round the park in Brazil's colours with terracotta
-            // roofs, the city's skyline to the north; the Senna S's kerbs in yellow, green and blue (the
-            // tribute to Ayrton Senna), the others red and white.
+            // roofs, the city's skyline to the north; its white, yellow and green kerbs and turquoise
+            // run-offs the web's props.
             CircuitLook(
                 ground: .grass, trees: [.init(.eucalyptus, 0.35), .init(.plane, 0.35), .init(.ash, 0.22), .init(.royalPalm, 0.08)],
                 parkTrees: 700, barrier: .armco, hills: false, highland: nil, night: false,
@@ -208,12 +209,7 @@ struct CircuitLook: Sendable {
                     (0xF2EFE6, 0x4D6F8A), (0xF0D27A, 0x6B5A3A), (0xE7A98A, 0x7A4B2C), (0x9CC7D8, 0xF2F2F2),
                     (0xB9D3A6, 0x5E6B4A), (0xE8DCC8, 0x8A5A3A), (0xD9876A, 0xF2EFE6), (0xC9C6C0, 0x3A4A5A),
                 ],
-                kerbs: [
-                    KerbPaint(
-                        from: 245, to: 600,
-                        colors: [SIMD3(0.98, 0.80, 0.05), SIMD3(0.0, 0.55, 0.22), SIMD3(0.05, 0.25, 0.65)])
-                ],
-                skyline: true, lake: 0x3E5A44, flatRoofs: 0.4,
+                skyline: true, lake: 0x3E5A44, flatRoofs: 0.4, props: true,
                 air: RaceAir(bearing: 278, height: 59, cover: 0.52),
                 pitBuilding: PitBuilding(floors: 1, cladding: 0xEDEBE2, band: 0x0B8A3E))
         case "baku":
@@ -289,15 +285,13 @@ struct CircuitLook: Sendable {
                 pitBuilding: PitBuilding(floors: 2, cladding: 0xDCDDDA, band: 0xE2B007))
         case "silverstone":
             // Silverstone on the old airfield (owner: "as realistic as possible", after the photos):
-            // its lawns and woods of broadleaf trees, white and dark kerbs and, by the corners, a strip
-            // painted by the kerb in striped teal and blue; its real run-offs, a guard rail behind
-            // them (tyres beyond the wide ones); OSM's grandstands and the Wing on the Hamilton Straight: glass floors under its
+            // its lawns and woods of broadleaf trees, its real kerbs, painted run-offs and bridges (the
+            // web's props), a guard rail behind them (tyres beyond the wide ones); OSM's grandstands and the Wing on the Hamilton Straight: glass floors under its
             // wing-shaped roof, red trusses, the chequered media tower (`SilverstoneScenery.swift`).
             CircuitLook(
                 ground: .grass, trees: [.init(.plane, 0.66), .init(.ash, 0.34)], parkTrees: 900, barrier: .armco, hills: false,
                 highland: nil, night: false,
-                kerbs: [KerbPaint(from: 0, to: .infinity, colors: [SIMD3(0.92, 0.92, 0.92), SIMD3(0.13, 0.15, 0.2)])],
-                landmarks: .silverstone, runoffPaint: .silverstone, runoffPaintAtKerbs: 25, runoffPaintAcross: 8,
+                landmarks: .silverstone, props: true,
                 air: RaceAir(bearing: 227, height: 54, cover: 0.52, haze: 1.2))
         case "miami":
             // Miami round the Hard Rock Stadium (owner: "as realistic as possible", after the photos):

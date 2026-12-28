@@ -75,12 +75,14 @@ extension SceneryTests {
         }
     }
 
-    /// The circuits with props of their own (Monza, Monaco, Jeddah and the 2026 season's twelve): every solid's
-    /// finish is there, and nothing but the other older ones goes without. Jeddah's are only paint.
+    /// The circuits with props of their own: every solid's finish is there, and nothing but a few of the
+    /// older ones goes without. Jeddah's are only paint.
     @Test func propsDecodeWithTheirFinishes() throws {
         let entries = try CircuitCatalog.entries()
-        let plain = entries.prefix(13).filter { !["monza", "monaco", "jeddah"].contains($0.id) }
-        #expect(try plain.count == 10 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
+        let plain = entries.filter { ["mexico", "lasVegas", "baku", "lusail", "spa", "miami"].contains($0.id) }
+        #expect(try plain.count == 6 && plain.allSatisfy { try CircuitCatalog.props($0.id) == nil })
+        // Barcelona's green kerbs, on the outside of turns 5 and 7.
+        #expect(try CircuitCatalog.props("barcelona")?.kerbStretches?.map(\.side) == [.right, .right])
         // Monaco's pit lane: red tarmac, open before its garages.
         #expect(try CircuitCatalog.props("monaco")?.pitLane?.garages.before == 60)
         // Monza's kerbs' short blocks of green, white and red.
@@ -92,6 +94,12 @@ extension SceneryTests {
             #expect(0 <= mural.from && mural.from < mural.to && mural.to <= 1)
             #expect(!mural.bands.isEmpty && zip(mural.bands, mural.bands.dropFirst()).allSatisfy { $0.to < $1.to })
         }
+        // Singapore's run-offs: bands that swoop, as many edges at every mark.
+        let swept = try #require(try CircuitCatalog.props("singapore")?.murals).filter { $0.sweep != nil }
+        #expect(swept.count > 10 && swept.allSatisfy { mural in mural.sweep!.allSatisfy { $0.count == mural.bands.count + 1 } })
+        let halfway = CircuitProps.Mural.edges([[0.2, 1, 4], [0.4, 3, 10]], at: 0.3)
+        #expect(zip(halfway, [2, 7]).allSatisfy { abs($0 - $1) < 1e-9 })
+        #expect(CircuitProps.Mural.edges([[0.2, 1, 4], [0.4, 3, 10]], at: 0.9) == [3, 10])
         for entry in entries where !plain.contains(where: { $0.id == entry.id }) {
             let props = try #require(try CircuitCatalog.props(entry.id))
             #expect(props.props.isEmpty == (entry.id == "jeddah"))

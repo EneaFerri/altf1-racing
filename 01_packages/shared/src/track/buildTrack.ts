@@ -3,7 +3,7 @@ import { wrapAngle } from '../math/angle';
 import { SegmentGrid } from '../math/SegmentGrid';
 import { sampleClosedSpline } from '../math/spline';
 import { add, distance, headingOf, normalize, right, scale, sub, type Vec2 } from '../math/vec2';
-import { locateOnLoop, routeProgress, runoffAt } from './query';
+import { locateOnLoop, routeProgress, runoffAt, sameSurfaces } from './query';
 import type {
   BankedCorner,
   BranchSpan,
@@ -575,6 +575,7 @@ function compileLoop(def: TrackDefinition, route: number): Loop {
     ...(extra && {
       maxRunoffWidth: def.runoffWidth + Math.max(...extra.left, ...extra.right),
     }),
+    ...(real && def.gradedRunoffs && { gradedRunoffs: true }),
     kerbInset: def.kerbBand?.inset ?? rules.kerbInset,
     kerbOutset: def.kerbBand?.outset ?? rules.kerbOutset,
     length,
@@ -683,7 +684,8 @@ function widest(bands: readonly RunoffBand[]): RunoffKind {
  * The real run-offs (`def.runoffs`) per side and sample: their bands, and the run-off's width beyond
  * `runoffWidth`. The barrier moves from one stretch's distance to the next over `runoffEase` m; on a
  * corner's inside it stays within `insideRunoffShare` of the radius from the centreline, so it never
- * folds, opening again at 45°.
+ * folds, opening again at 45°. With `def.gradedRunoffs` the bands' edges are eased as the barrier is,
+ * and that limit over `insideRunoffEase` m.
  */
 function realRunoffs(
   def: TrackDefinition,
@@ -691,9 +693,11 @@ function realRunoffs(
   samples: readonly TrackSample[],
   controlIndices: readonly number[],
 ): Record<TrackSide, { bands: (readonly RunoffBand[])[]; extra: number[] }> {
-  const { runoffEase, insideRunoffShare, insideRunoffMin, sampleSpacing } = TRACK_RULES;
+  const { runoffEase, insideRunoffShare, insideRunoffMin, insideRunoffEase, sampleSpacing } =
+    TRACK_RULES;
   const n = samples.length;
   const reach = Math.round(runoffEase / 2 / sampleSpacing);
+  const insideReach = Math.round(insideRunoffEase / 2 / sampleSpacing);
   const compile = (side: TrackSide): { bands: (readonly RunoffBand[])[]; extra: number[] } => {
     const stretches = runoffs[side];
     if (stretches.length === 0) throw new Error(`${def.name}: no run-off on the ${side}`);
@@ -720,14 +724,52 @@ function realRunoffs(
       const [i, after] = [k % n, (k + 1) % n];
       most[i] = Math.min(most[i]!, most[after]! + sampleSpacing);
     }
-    const extra = samples.map((_, i) => {
-      let sum = 0;
-      for (let k = -reach; k <= reach; k++) sum += widths[(((i + k) % n) + n) % n]!;
-      return Math.min(sum / (2 * reach + 1), most[i]!) - def.runoffWidth;
-    });
-    return { bands, extra };
+    // The least of the limits near each sample, then their mean: never above its own.
+    const even = def.gradedRunoffs
+      ? overNear(overNear(most, insideReach, Math.min), insideReach, mean)
+      : most;
+    const extra = overNear(widths, reach, mean).map(
+      (width, i) => Math.min(width, even[i]!) - def.runoffWidth,
+    );
+    return { bands: def.gradedRunoffs ? gradeBands(bands, reach) : bands, extra };
   };
   return { left: compile('left'), right: compile('right') };
+}
+
+const mean = (...values: number[]): number =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** `of` the values within `reach` samples of each one, round the loop. */
+function overNear(
+  values: readonly number[],
+  reach: number,
+  of: (...near: number[]) => number,
+): number[] {
+  const n = values.length;
+  return values.map((_, i) =>
+    of(...Array.from({ length: 2 * reach + 1 }, (_, k) => values[(i + k - reach + n) % n]!)),
+  );
+}
+
+/** Each sample's `bands` as wide as the mean of those within `reach` samples of the same surfaces. */
+function gradeBands(
+  bands: readonly (readonly RunoffBand[])[],
+  reach: number,
+): (readonly RunoffBand[])[] {
+  const n = bands.length;
+  return bands.map((own, i) => {
+    const sums = own.map((band) => band.width);
+    let count = 1;
+    for (const way of [-1, 1]) {
+      for (let k = 1; k <= reach; k++) {
+        const near = bands[(i + way * k + n) % n]!;
+        if (!sameSurfaces(own, near)) break;
+        near.forEach((band, b) => (sums[b]! += band.width));
+        count++;
+      }
+    }
+    return own.map(({ kind }, b) => ({ kind, width: sums[b]! / count }));
+  });
 }
 
 /**

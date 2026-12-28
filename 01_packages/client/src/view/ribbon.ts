@@ -11,6 +11,16 @@ export type Band = (
   segment: number,
 ) => readonly [number, number];
 
+/**
+ * A strip's lines across it at a sample, from one side to the other: signed offsets (m, positive =
+ * right) and their U. As many at every sample of a segment.
+ */
+export type Cuts = (
+  sample: TrackSample,
+  index: number,
+  segment: number,
+) => readonly (readonly [offset: number, u: number])[];
+
 /** Pieces a strip is cut into across a banked road, whose tilt grows across it (Zandvoort's). */
 const BANKED_PIECES = 8;
 
@@ -38,6 +48,37 @@ export function ribbon(
     height?: (s: TrackSample, offset: number) => number;
   } = {},
 ): THREE.Mesh {
+  const n = track.samples.length;
+  const cuts: Cuts = (s, i, segment) => {
+    const [from, to] = band(s, i, segment);
+    const banked =
+      track.samples[segment]!.bank !== 0 || track.samples[(segment + 1) % n]!.bank !== 0;
+    const pieces = banked ? BANKED_PIECES : 1;
+    return Array.from({ length: pieces + 1 }, (_, piece) => {
+      const f = piece / pieces;
+      const offset = from + (to - from) * f;
+      const across = fromEdge ? Math.abs(offset) - s.halfWidth : offset;
+      return [offset, metresAcross ? across / metresAcross : f] as const;
+    });
+  };
+  return cutRibbon(track, cuts, y, material, metresPerRepeat, { include, height });
+}
+
+/** `ribbon` along the lines `cuts` draws across it: bands of a width that changes along the lap. */
+export function cutRibbon(
+  track: Track,
+  cuts: Cuts,
+  y: number,
+  material: THREE.Material,
+  metresPerRepeat: number,
+  {
+    include = () => true,
+    height = surfaceHeight,
+  }: {
+    include?: (segment: number) => boolean;
+    height?: (s: TrackSample, offset: number) => number;
+  } = {},
+): THREE.Mesh {
   const positions: number[] = [];
   const uvs: number[] = [];
   const n = track.samples.length;
@@ -53,15 +94,11 @@ export function ribbon(
       y + height(s, offset),
       s.position.z + s.normal.z * offset,
     ];
-    const [aFrom, aTo] = band(a, i, i);
-    const [bFrom, bTo] = band(b, (i + 1) % n, i);
-    const pieces = a.bank === 0 && b.bank === 0 ? 1 : BANKED_PIECES;
-    for (let piece = 0; piece < pieces; piece++) {
-      const [f0, f1] = [piece / pieces, (piece + 1) / pieces];
-      const [a0, a1] = [aFrom + (aTo - aFrom) * f0, aFrom + (aTo - aFrom) * f1];
-      const [b0, b1] = [bFrom + (bTo - bFrom) * f0, bFrom + (bTo - bFrom) * f1];
-      const u = (s: TrackSample, offset: number, edge: number): number =>
-        metresAcross ? (fromEdge ? Math.abs(offset) - s.halfWidth : offset) / metresAcross : edge;
+    const across = cuts(a, i, i);
+    const ahead = cuts(b, (i + 1) % n, i);
+    for (let piece = 0; piece + 1 < across.length; piece++) {
+      const [[a0, u0], [a1, u1]] = [across[piece]!, across[piece + 1]!];
+      const [[b0, w0], [b1, w1]] = [ahead[piece]!, ahead[piece + 1]!];
       positions.push(
         ...corner(a, a0),
         ...corner(b, b0),
@@ -70,10 +107,7 @@ export function ribbon(
         ...corner(b, b0),
         ...corner(b, b1),
       );
-      uvs.push(
-        ...[u(a, a0, f0), vA, u(b, b0, f0), vB, u(a, a1, f1), vA],
-        ...[u(a, a1, f1), vA, u(b, b0, f0), vB, u(b, b1, f1), vB],
-      );
+      uvs.push(...[u0, vA, w0, vB, u1, vA], ...[u1, vA, w0, vB, w1, vB]);
     }
   }
   return flatMesh(positions, uvs, material);

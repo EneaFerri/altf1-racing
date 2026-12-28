@@ -104,6 +104,13 @@ export interface TrackDefinition {
    * grass all round, with gravel traps outside the tight corners. See 01_docs/track.md#real-run-offs.
    */
   readonly runoffs?: Readonly<Record<TrackSide, readonly RunoffStretch[]>>;
+  /**
+   * The edges between the run-offs' bands move from one stretch's to the next one's as gradually as
+   * the barrier, where the surfaces are the same, and on a corner's inside the barrier follows the
+   * bend evenly (São Paulo's, Barcelona's…). Left out: the bands step. See
+   * 01_docs/track.md#real-run-offs.
+   */
+  readonly gradedRunoffs?: boolean;
   /** Banked corners (Zandvoort's, Madrid's); see 01_docs/track.md#banking. Left out: the road is level across. */
   readonly banking?: readonly BankedCorner[];
   /**
@@ -246,6 +253,8 @@ export interface Track {
   readonly runoffWidth: number;
   /** Widest run-off anywhere (m), for search radii: only where it isn't `runoffWidth` all round. */
   readonly maxRunoffWidth?: number;
+  /** Its run-offs' bands widen and narrow gradually (`TrackDefinition.gradedRunoffs`). */
+  readonly gradedRunoffs?: boolean;
   /** Kerb band across the edge (m): from `kerbInset` inside it to `kerbOutset` outside it. */
   readonly kerbInset: number;
   readonly kerbOutset: number;

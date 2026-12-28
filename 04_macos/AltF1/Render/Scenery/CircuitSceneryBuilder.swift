@@ -87,7 +87,7 @@ enum CircuitSceneryBuilder {
         return CircuitSceneryResult(
             entity: root, look: look, materials: try await lifelike.track(laneFloor: props?.pitLane?.floor),
             wallStyles: result.parts.wallStyles, laneLines: props?.pitLane == nil,
-            runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, lifelike), turf: turf, crowd: crowd)
+            runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, track.length, lifelike), turf: turf, crowd: crowd)
     }
 
     /// The run-off's paint: the circuit's props', or its look's.
@@ -103,7 +103,6 @@ enum CircuitSceneryBuilder {
             switch paint {
             case .lusail: SceneryTextures.lusailRunoff().albedo
             case .spa: SceneryTextures.spaRunoff().albedo
-            case .silverstone: SceneryTextures.silverstoneRunoff().albedo
             case .miami: SceneryTextures.miamiRunoff().albedo
             }
         }.value
@@ -120,13 +119,17 @@ enum CircuitSceneryBuilder {
             murals.append(
                 TrackMesh.Mural(
                     side: mural.side, from: mural.from, to: mural.to, material: try await lifelike.bands(image),
-                    across: Float(mural.bands.last?.to ?? 1), repeat: Float(mural.repeat)))
+                    across: Float(mural.bands.last?.to ?? 1), repeat: Float(mural.repeat),
+                    swept: mural.sweep.map { ($0, mural.bands.map(\.to)) }))
         }
         return murals
     }
 
     /// The kerbs: the circuit's own colours all round, or along their stretches; red and white elsewhere.
-    private static func kerbs(_ look: CircuitLook, _ props: CircuitProps?, _ lifelike: LifelikeMaterials) async throws -> [TrackMesh.KerbPaint] {
+    private static func kerbs(
+        _ look: CircuitLook, _ props: CircuitProps?, _ lap: Double, _ lifelike: LifelikeMaterials
+    ) async throws -> [TrackMesh.KerbPaint] {
+        let block = Float(props?.kerbBlock ?? 1.5)
         var stretches = props.map { [CircuitLook.KerbPaint(from: 0, to: .infinity, colors: $0.kerbs.map { PropsTextures.rgb($0) })] } ?? look.kerbs
         var from = 0.0
         for paint in stretches + [CircuitLook.KerbPaint(from: .infinity, to: .infinity, colors: [])] {
@@ -139,8 +142,14 @@ enum CircuitSceneryBuilder {
         for paint in stretches {
             kerbs.append(
                 TrackMesh.KerbPaint(
-                    from: paint.from, to: paint.to, blocks: paint.colors.count, block: Float(props?.kerbBlock ?? 1.5),
+                    side: nil, from: paint.from, to: paint.to, blocks: paint.colors.count, block: block,
                     material: try await lifelike.kerb(paint.colors)))
+        }
+        for stretch in props?.kerbStretches ?? [] {
+            kerbs.append(
+                TrackMesh.KerbPaint(
+                    side: stretch.side, from: stretch.from * lap, to: stretch.to * lap, blocks: stretch.colors.count, block: block,
+                    material: try await lifelike.kerb(stretch.colors.map { PropsTextures.rgb($0) })))
         }
         return kerbs
     }

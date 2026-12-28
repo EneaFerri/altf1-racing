@@ -17,9 +17,13 @@ import {
   steps,
   tube,
   type Finish,
+  type KerbStretch,
+  type Mural,
   type P3,
+  type PaintBand,
   type Prop,
   type Solid,
+  type SweepMark,
 } from './solids';
 import { fbm } from '../../textures/noise';
 
@@ -335,6 +339,31 @@ export function footbridge(
         pitch: -Math.atan2(h, h * 1.4),
       }),
     );
+  }
+  return out;
+}
+
+/**
+ * A road bridge over the track: a concrete deck `width` m along the lap and `length` m across it,
+ * its underside `height` m over the road, parapets along both edges, two pairs of piers `pier` m
+ * either side of the track's middle. Turn its place's `yaw` for one that crosses at a slant.
+ */
+export function roadBridge(
+  finish: string,
+  o: {
+    readonly width: number;
+    readonly length: number;
+    readonly pier: number;
+    readonly height?: number;
+  },
+): Solid[] {
+  const h = o.height ?? 6.5;
+  const out: Solid[] = [box(finish, [0, h + 0.7, 0], [o.length, 1.4, o.width])];
+  for (const z of [-1, 1]) {
+    out.push(box(finish, [0, h + 1.9, z * (o.width / 2 - 0.2)], [o.length, 1.1, 0.4]));
+    for (const x of [-o.pier, o.pier]) {
+      out.push(box(finish, [x, h / 2 - 1, z * o.width * 0.27], [1.6, h + 2, 1.6]));
+    }
   }
   return out;
 }
@@ -778,6 +807,44 @@ export function crossingBridge(track: Track, finish: string): Solid[] {
   }
   return solids;
 }
+
+/** How wide each band of a swept mural is in its image (m), and further out than any barrier (m). */
+const SWEPT_BAND = 4;
+const TO_BARRIER = 99;
+
+/** A real lap's paint, placed in metres along its `lap` m from the line. */
+export const paintOn = (lap: number) => ({
+  mural: (
+    side: Mural['side'],
+    from: number,
+    to: number,
+    bands: readonly PaintBand[],
+    repeat = 24,
+  ): Mural => ({ side, from: from / lap, to: to / lap, bands, repeat }),
+  /**
+   * `colors` in bands that swoop: at each mark (m along the lap) where every one but the last ends
+   * (m from the road's edge); the last one goes on to the barrier.
+   */
+  sweep: (
+    side: Mural['side'],
+    colors: readonly string[],
+    marks: readonly SweepMark[],
+    repeat = 24,
+  ): Mural => ({
+    side,
+    from: marks[0]![0] / lap,
+    to: marks[marks.length - 1]![0] / lap,
+    bands: colors.map((color, k) => ({ to: (k + 1) * SWEPT_BAND, color })),
+    repeat,
+    sweep: marks.map(([at, ...edges]): SweepMark => [at / lap, ...edges, TO_BARRIER]),
+  }),
+  kerbs: (
+    side: KerbStretch['side'],
+    from: number,
+    to: number,
+    colors: KerbStretch['colors'],
+  ): KerbStretch => ({ side, from: from / lap, to: to / lap, colors }),
+});
 
 /** Finishes every circuit's props share. */
 export const COMMON = {

@@ -1029,3 +1029,24 @@
 - **A third quality, not a lighter Balanced**: the owner plays on Balanced, and its look must not change under them.
 - **Fewer pixels and frames before fewer things**: a scene without its trees or shadows is seen at once; three quarters of
   a Retina screen's resolution hardly is.
+
+## 2026-12-28 — Four circuits on the photographs (2.4v)
+
+- **The real shape over corners fitted to the car**: `sharpCorners` made each corner need braking, but no longer the real
+  one. The owner asked for the real circuits, so some corners the pole lifts for can now be taken flat, as at Jeddah.
+- **Photographs under the FIA's maps**: the maps give the exact line and length but no widths, kerbs or barriers; only
+  photographs show those. Each is checked against the other and against the pole lap, which must stay on the road.
+- **`gradedRunoffs` opt-in**: evening out the run-offs' edges for every circuit would be better looking everywhere, but
+  would change the 22 others, which the owner didn't ask for. Theirs to decide, circuit by circuit.
+- **Paint as props**: one definition for web and Mac, as Jeddah's; Silverstone's own painted texture is gone.
+
+## 2026-12-28 — Singapore's walls and paint (2.4w)
+
+- **The organisers' drawings over the photographs**: the walls stand only for the race and no aerial photograph found was taken in
+  that week. Where there is no drawing, the asphalt that is really there says how far a run-off can go.
+- **Every run-off painted, also where the real paint is unknown**: the owner asked for coloured run-offs; the city corners take the
+  circuit's own colours, and the docs say which are measured and which are not.
+- **Bands that swoop as data** (`Mural.sweep`), not a drawing per corner: the same marks on web and Mac, none for the other
+  circuits, whose murals keep their even bands.
+- **Some corners flat out again** at Singapore: a car running a little wide no longer finds a wall that isn't there. The real
+  walls come first, as the owner asked.

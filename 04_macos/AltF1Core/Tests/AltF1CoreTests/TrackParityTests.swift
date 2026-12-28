@@ -38,9 +38,12 @@ import Testing
             "routes": try track.routes.map(summary),
         ]
         if let left = track.sides.left.bands, let right = track.sides.right.bands {
-            // A width as JavaScript prints it: 3, 2.5.
+            // A width as JavaScript prints it: 3, 2.5, 4.777777777777778.
             func code(_ bands: [RunoffBand]) -> String {
-                bands.map { runoffCode[$0.kind]! + String(format: "%g", $0.width) }.joined(separator: " ")
+                bands.map { band in
+                    let whole = band.width == band.width.rounded()
+                    return runoffCode[band.kind]! + (whole ? "\(Int(band.width))" : "\(band.width)")
+                }.joined(separator: " ")
             }
             out["bands"] = ["left": every(left).map(code), "right": every(right).map(code)]
         }
@@ -69,7 +72,7 @@ import Testing
         return try buildTrack(CircuitCatalog.definition(entry.id), pitLane: true)
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Zandvoort", "Suzuka", "Madrid", "Austin"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Silverstone", "Zandvoort", "Suzuka", "Madrid", "Austin"])
     func compilesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)
@@ -77,7 +80,7 @@ import Testing
         #expect(diffs.isEmpty, "\(name): \(diffs.joined(separator: "\n"))")
     }
 
-    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Zandvoort", "Suzuka", "Madrid", "Austin"])
+    @Test(arguments: ["Monza", "Barcelona", "Monaco", "Mexico City", "Singapore", "Las Vegas", "São Paulo", "Baku", "Jeddah", "Lusail", "Spa-Francorchamps", "Silverstone", "Zandvoort", "Suzuka", "Madrid", "Austin"])
     func locatesLikeTheWeb(_ name: String) throws {
         let fixture = try Self.fixture(name)
         let track = try Self.track(named: name)

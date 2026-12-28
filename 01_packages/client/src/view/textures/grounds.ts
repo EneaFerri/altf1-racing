@@ -164,25 +164,6 @@ export function drawSpaRunoff(size: number): SurfaceImage {
   return drawPaint(size, 193, (s) => band(bands, s));
 }
 
-/**
- * Silverstone's painted strip by the kerb (after the owner's photos), across its width: a teal
- * strip painted in paler stripes, a white line, a blue band, a white line at its outer edge.
- * One repeat: 10 m.
- */
-export function drawSilverstoneRunoff(size: number): SurfaceImage {
-  const white = rgb('#eeeeee');
-  const paleTeal = rgb('#3cb8a0');
-  const bands = [
-    [0.42, rgb('#1b9a86')],
-    [0.47, white],
-    [0.92, rgb('#2a5caa')],
-    [1, white],
-  ] as const;
-  return drawPaint(size, 197, (s, t) =>
-    s < 0.42 && Math.floor(t * 8) % 2 === 0 ? paleTeal : band(bands, s),
-  );
-}
-
 /** Miami's run-off: the metres across and along one repeat. */
 const MIAMI_RUNOFF = { across: 20, along: 20 } as const;
 
@@ -226,6 +207,4 @@ export const sandSurface = (): Surface => surface('sand', 512, drawSand);
 export const pavingSurface = (): Surface => surface('paving', 512, drawPaving);
 export const lusailRunoffSurface = (): Surface => surface('lusailRunoff', 1024, drawLusailRunoff);
 export const spaRunoffSurface = (): Surface => surface('spaRunoff', 1024, drawSpaRunoff);
-export const silverstoneRunoffSurface = (): Surface =>
-  surface('silverstoneRunoff', 1024, drawSilverstoneRunoff);
 export const miamiRunoffSurface = (): Surface => surface('miamiRunoff', 1024, drawMiamiRunoff);

@@ -225,13 +225,19 @@ public func widestRunoffAt(_ road: Track, _ index: Int) -> Double {
     return max(runoffAt(road, .left, index), runoffAt(road, .right, index))
 }
 
+/// Whether two run-offs are made of the same surfaces, from the edge out.
+func sameSurfaces(_ a: [RunoffBand], _ b: [RunoffBand]) -> Bool {
+    a.count == b.count && zip(a, b).allSatisfy { $0.kind == $1.kind }
+}
+
 /// Where band `band` of the real run-off of the stretch round sample `index` lies beside sample `at`
 /// (`index` or the next: a strip's two ends): from and to, m beyond the road's edge. Cut at the wall,
-/// and the last band reaches it.
+/// and the last band reaches it. As wide as beside `at` where the run-offs are graded.
 public func runoffBandSpan(
     _ road: Track, _ side: TrackSide, _ index: Int, band: Int, at: Int
 ) -> (from: Double, to: Double) {
-    let bands = road.sides[side].bands![index]
+    let (own, there) = (road.sides[side].bands![index], road.sides[side].bands![at])
+    let bands = road.gradedRunoffs && sameSurfaces(own, there) ? there : own
     let wall = runoffAt(road, side, at)
     let from = bands[..<band].reduce(0) { $0 + $1.width }
     let to = band == bands.count - 1 ? wall : from + bands[band].width

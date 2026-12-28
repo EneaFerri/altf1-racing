@@ -146,6 +146,7 @@ export function generate(
     }),
     ...(crossing && { crossing: crossingPoint(stations, crossing, profile.spacing) }),
     runoffs: runoffStretches(stations, half, real, controls, spacing, cross),
+    ...(circuit.gradedRunoffs && { gradedRunoffs: true }),
     ...(circuit.banking && {
       banking: circuit.banking.map((corner) => ({
         fromPoint: controlAt(corner.at - corner.length / 2 + profile.length),

@@ -26,7 +26,7 @@ import {
   widestRunoffAt,
 } from '@altf1/shared';
 import { createSectorBoardTexture } from './pixelTexture';
-import { ribbon, type Band } from './ribbon';
+import { cutRibbon, ribbon, type Band, type Cuts } from './ribbon';
 import { surfaceMaterial, type Surface } from './textures/surface';
 import {
   armcoSurface,
@@ -74,6 +74,8 @@ const GRAVEL_REPEAT = 5;
 const EDGE_LINE_WIDTH = 0.4;
 /** A real run-off's last band runs this far under the wall (m). */
 const UNDER_WALL = 0.3;
+/** How far inside its own band of the image a swooping mural's colour is taken (m of the image). */
+const SWEPT_INSET = 0.5;
 
 /** Sector gantry: posts just behind the walls, a board across the whole track. */
 const GANTRY_HEIGHT = 6;
@@ -129,6 +131,7 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
     line: new THREE.MeshLambertMaterial({ color: '#e8e8e8', side: THREE.DoubleSide }),
     lowKerb: textured(kerbSurface(theme.kerb.colors)),
     highKerb: textured(kerbSurface(['#f5c400', '#151515'])),
+    kerbs: (theme.kerb.stretches ?? []).map(({ colors }) => textured(kerbSurface(colors))),
     gravel: textured(gravelSurface()),
     verge: textured(theme.ground.surface(), theme.ground.tint),
     ...(theme.runoff && { paint: textured(theme.runoff.surface(), theme.runoff.tint) }),
@@ -168,10 +171,10 @@ export function createTrackView(track: Track, theme: TrackTheme): TrackViewObjec
   if (theme.gridBoxes) group.add(createGridBoxes(track));
   const pitLane = whole.routes.find((road) => road.pit);
   if (pitLane) group.add(createPitMarkings(whole, pitLane));
-  const { asphalt, line, lowKerb, highKerb, gravel, verge, paint, murals, lane } = materials;
+  const { asphalt, line, lowKerb, highKerb, kerbs, gravel, verge, paint, murals, lane } = materials;
   return {
     object: group,
-    road: [asphalt, line, lowKerb, highKerb, ...(lane ? [lane] : [])],
+    road: [asphalt, line, lowKerb, highKerb, ...kerbs, ...(lane ? [lane] : [])],
     ground: [gravel, verge, ...(paint ? [paint] : []), ...murals],
   };
 }
@@ -251,6 +254,8 @@ interface RoadMaterials {
   readonly line: THREE.Material;
   readonly lowKerb: THREE.Material;
   readonly highKerb: THREE.Material;
+  /** The low kerbs' in other colours, one each (`TrackTheme.kerb.stretches`). */
+  readonly kerbs: readonly THREE.Material[];
   readonly gravel: THREE.Material;
   /** The run-off's grass, or the ground's sand or paving. */
   readonly verge: THREE.Material;
@@ -293,7 +298,8 @@ function createRoad(
       { include, metresAcross: ASPHALT_TILE, height },
     ),
   ];
-  const kerbRepeat = theme.kerb.block * theme.kerb.colors.length; // one repeat = every colour
+  const { block, colors } = theme.kerb;
+  const stretches = route < 0 ? (theme.kerb.stretches ?? []) : [];
   // True when the point `offset` m across sample i belongs to this road for the physics.
   const owns = (i: number, offset: number): boolean => {
     const s = road.samples[i]!;
@@ -308,6 +314,12 @@ function createRoad(
       k * (road.samples[i]!.halfWidth + (road.kerbOutset - road.kerbInset) / 2);
     const kerbIs = (kind: KerbKind) => (i: number) =>
       include(i) && info.kerb[i] === kind && owns(i, kerbMid(i));
+    /** Low kerb in the colours of stretch `k` (-1: the circuit's own). */
+    const colored = (k: number) => (i: number) => {
+      const share = road.samples[i]!.distance / road.length;
+      const at = stretches.findIndex((p) => p.side === side && share >= p.from && share < p.to);
+      return at === k && kerbIs('low')(i);
+    };
     const kerbBand: Band = (s) => [
       k * (s.halfWidth - road.kerbInset),
       k * (s.halfWidth + road.kerbOutset),
@@ -347,7 +359,19 @@ function createRoad(
         1,
         { include: (i) => painted && include(i) && lined(i), height },
       ),
-      ribbon(road, kerbBand, Y_KERB, materials.lowKerb, kerbRepeat, { include: kerbIs('low') }),
+      // One repeat = every colour.
+      ribbon(road, kerbBand, Y_KERB, materials.lowKerb, block * colors.length, {
+        include: colored(-1),
+      }),
+      ...stretches.flatMap((stretch, k) =>
+        stretch.side !== side
+          ? []
+          : [
+              ribbon(road, kerbBand, Y_KERB, materials.kerbs[k]!, block * stretch.colors.length, {
+                include: colored(k),
+              }),
+            ],
+      ),
       ribbon(road, kerbBand, Y_HIGH_KERB, materials.highKerb, 2, { include: kerbIs('high') }),
     );
   }
@@ -370,10 +394,12 @@ function createRunoffBands(
   const { painted = 1, atKerbs, across = 0, toBarrier = false } = theme.runoff ?? {};
   const reach = toBarrier ? Infinity : across;
   const nearKerb = paintedByKerbs(road, side, atKerbs);
+  /** The first paved band beside each segment, a mural's; -1: none. */
+  const paved = bands.map((list) => list.findIndex((band) => band.kind === 'asphalt'));
   /** The mural beside segment `i`; -1: none. */
-  const muralAt = bands.map((list, i) => {
+  const muralAt = bands.map((_, i) => {
     const share = road.samples[i]!.distance / road.length;
-    if (list[0]!.kind !== 'asphalt') return -1;
+    if (paved[i]! < 0) return -1;
     return (theme.murals ?? []).findIndex(
       (m) => m.side === side && share >= m.from && share < m.to,
     );
@@ -389,8 +415,8 @@ function createRunoffBands(
     (s, i, segment) => {
       const [from, to] = runoffBandSpan(road, side, segment, band, i);
       const beyond = band === bands[segment]!.length - 1 ? UNDER_WALL : 0;
-      const painted = muralAt[segment]! >= 0 ? Infinity : paint(segment) ? reach : from;
-      const start = band === 0 ? Math.min(painted, to) : from;
+      const mural = muralAt[segment]! >= 0 && paved[segment] === band;
+      const start = mural ? to : band === 0 && paint(segment) ? Math.min(reach, to) : from;
       return [k * (s.halfWidth + start), k * (s.halfWidth + to + beyond)];
     };
   const looks: Record<RunoffKind, { material: THREE.Material; tile: number }> = {
@@ -414,17 +440,33 @@ function createRunoffBands(
   }
   theme.murals?.forEach((mural, k) => {
     if (!muralAt.includes(k)) return;
+    const { painted: repeat, across: metresAcross, swept } = mural;
+    const material = materials.murals[k]!;
+    const drawn = (i: number): boolean => include(i) && muralAt[i] === k;
     const across: Band = (s, i, segment) => {
-      const [, to] = runoffBandSpan(road, side, segment, 0, i);
-      return [sign(side) * s.halfWidth, sign(side) * (s.halfWidth + to)];
+      const [from, to] = runoffBandSpan(road, side, segment, paved[segment]!, i);
+      return [sign(side) * (s.halfWidth + from), sign(side) * (s.halfWidth + to)];
     };
-    meshes.push(
-      ribbon(road, across, Y_RUNOFF, materials.murals[k]!, mural.painted, {
-        include: (i) => include(i) && muralAt[i] === k,
-        metresAcross: mural.across,
-        fromEdge: true,
-      }),
-    );
+    if (!swept) {
+      const look = { include: drawn, metresAcross, fromEdge: true };
+      meshes.push(ribbon(road, across, Y_RUNOFF, material, repeat, look));
+      return;
+    }
+    const cuts: Cuts = (s, i, segment) => {
+      const [from, to] = across(s, i, segment);
+      const reach = Math.abs(to - from);
+      // The last segment ends on the line: the lap's end, not its start.
+      const share = i < segment ? 1 : s.distance / road.length;
+      const edges = swept.edges(share).map((edge) => Math.min(edge, reach));
+      // Each band's own two lines, so that its colour never runs into the next one's.
+      return swept.image.flatMap((end, band) => {
+        const [start, own] = [swept.image[band - 1] ?? 0, edges[band - 1] ?? 0];
+        const line = (edge: number, u: number) =>
+          [from + sign(side) * edge, u / metresAcross] as const;
+        return [line(own, start + SWEPT_INSET), line(edges[band]!, end - SWEPT_INSET)];
+      });
+    };
+    meshes.push(cutRibbon(road, cuts, Y_RUNOFF, material, repeat, { include: drawn }));
   });
   if (materials.paint) {
     const paintBand: Band = (s, i, segment) => {

@@ -108,6 +108,8 @@ enum TrackMesh {
     private static let gravelTile: Float = 5
     /// A real run-off's last band runs this far under the wall (m).
     private static let underWall = 0.3
+    /// How far inside its own band of the image a swooping mural's colour is taken (m of the image).
+    private static let sweptInset = 0.5
     /// Painted white line just inside each asphalt edge (m).
     private static let edgeLineWidth: Float = 0.4
 
@@ -123,8 +125,8 @@ enum TrackMesh {
         let `repeat`: Float
     }
 
-    /// A stretch of run-off with its own paint, out to the barrier (Jeddah's murals): `from`–`to` in
-    /// shares of the lap.
+    /// A stretch of run-off whose first paved band has its own paint (Jeddah's murals): `from`–`to`
+    /// in shares of the lap.
     struct Mural {
         let side: TrackSide
         let from: Double
@@ -132,11 +134,14 @@ enum TrackMesh {
         let material: any RealityKit.Material
         let across: Float
         let `repeat`: Float
+        /// Its bands swoop (`CircuitProps.Mural.sweep`): the marks, and where each ends in the image (m).
+        let swept: (marks: [[Double]], image: [Double])?
     }
 
     /// The kerbs along a stretch (main-loop progress, m): `blocks` colour blocks of `block` m each per
-    /// repeat of `material`.
+    /// repeat of `material`; on `side` only (nil: both), in place of any other's there.
     struct KerbPaint {
+        let side: TrackSide?
         let from: Double
         let to: Double
         let blocks: Int
@@ -165,7 +170,10 @@ enum TrackMesh {
             ribbon(track, &lines, y: yEdgeLine, tile: 1) { s in
                 (k * (s.halfWidth - Double(edgeLineWidth)), k * s.halfWidth)
             }
-            for (i, kerb) in scenery.kerbs.enumerated() { raisedKerb(track, side, &kerbs[i], kerb) }
+            let paints = track.samples.map { s in
+                scenery.kerbs.lastIndex { ($0.side ?? side) == side && s.distance >= $0.from && s.distance < $0.to }
+            }
+            for (i, kerb) in scenery.kerbs.enumerated() { raisedKerb(track, side, &kerbs[i], kerb) { paints[$0] == i } }
             if let bands = track.sides[side].bands {
                 realRunoff(track, side, bands, paint, scenery.murals, &asphalt, &gravel, &runoff, &paintedRunoff, &murals)
             }
@@ -235,10 +243,12 @@ enum TrackMesh {
     ) {
         let k: Double = side == .right ? 1 : -1
         let byKerb = paintedByKerbs(track, side, paint?.atKerbs)
+        /// The first paved band beside each segment, a mural's.
+        let paved = bands.map { list in list.firstIndex { $0.kind == .asphalt } }
         /// The mural beside each segment.
         let muralAt = bands.indices.map { i -> Int? in
             let share = track.samples[i].distance / track.length
-            guard bands[i][0].kind == .asphalt else { return nil }
+            guard paved[i] != nil else { return nil }
             return murals.firstIndex { $0.side == side && share >= $0.from && share < $0.to }
         }
         func isPainted(_ i: Int) -> Bool { paint != nil && muralAt[i] == nil && byKerb(i) && bands[i][0].kind == .asphalt }
@@ -251,7 +261,8 @@ enum TrackMesh {
                 ) { s, i, segment in
                     let (from, to) = runoffBandSpan(track, side, segment, band: band, at: i)
                     let beyond = band == bands[segment].count - 1 ? underWall : 0
-                    let start = band > 0 ? from : muralAt[segment] != nil ? to : isPainted(segment) ? paintReach(to) : from
+                    let mural = muralAt[segment] != nil && paved[segment] == band
+                    let start = mural ? to : band == 0 && isPainted(segment) ? paintReach(to) : from
                     return (k * (s.halfWidth + start), k * (s.halfWidth + to + beyond))
                 }
             }
@@ -260,8 +271,28 @@ enum TrackMesh {
             strip(.grass, &grass, y: yRunoff, tile: grassTile)
         }
         for (m, mural) in murals.enumerated() where mural.side == side {
-            ribbonAt(track, &drawn[m], y: yGravel, tile: mural.repeat, across: mural.across, fromEdge: true, include: { muralAt[$0] == m }) { s, i, segment in
-                (k * s.halfWidth, k * (s.halfWidth + runoffBandSpan(track, side, segment, band: 0, at: i).to))
+            func across(_ s: TrackSample, _ i: Int, _ segment: Int) -> (Double, Double) {
+                let (from, to) = runoffBandSpan(track, side, segment, band: paved[segment] ?? 0, at: i)
+                return (k * (s.halfWidth + from), k * (s.halfWidth + to))
+            }
+            let include = { (i: Int) in muralAt[i] == m }
+            guard let swept = mural.swept else {
+                ribbonAt(track, &drawn[m], y: yGravel, tile: mural.repeat, across: mural.across, fromEdge: true, include: include, across)
+                continue
+            }
+            cutRibbon(track, &drawn[m], y: yGravel, tile: mural.repeat, include: include) { s, i, segment in
+                let (from, to) = across(s, i, segment)
+                // The last segment ends on the line: the lap's end, not its start.
+                let share = i < segment ? 1 : s.distance / track.length
+                let edges = CircuitProps.Mural.edges(swept.marks, at: share).map { min($0, abs(to - from)) }
+                // Each band's own two lines, so that its colour never runs into the next one's.
+                return (0..<swept.image.count).flatMap { band -> [(offset: Double, u: Float)] in
+                    let (start, own) = band == 0 ? (0.0, 0.0) : (swept.image[band - 1], edges[band - 1])
+                    return [
+                        (from + k * own, Float(start + sweptInset) / mural.across),
+                        (from + k * edges[band], Float(swept.image[band] - sweptInset) / mural.across),
+                    ]
+                }
             }
         }
         guard let paint else { return }
@@ -279,31 +310,44 @@ enum TrackMesh {
         _ band: (TrackSample, Int, _ segment: Int) -> (Double, Double)
     ) {
         let samples = track.samples
+        cutRibbon(track, &builder, y: y, tile: tile, height: height, include: include) { s, i, segment in
+            let (from, to) = band(s, i, segment)
+            let flat = samples[segment].bank == 0 && samples[(segment + 1) % samples.count].bank == 0
+            let columns = flat ? 1 : bankedColumns
+            return (0...columns).map { column in
+                let f = Float(column) / Float(columns)
+                let offset = from + (to - from) * Double(f)
+                return (offset, across.map { Float(fromEdge ? abs(offset) - s.halfWidth : offset) / $0 } ?? f)
+            }
+        }
+    }
+
+    /// `ribbonAt` along the lines `cuts` draws across it (signed offsets and their U, from one side to
+    /// the other, as many at every sample of a segment): bands of a width that changes along the lap.
+    private static func cutRibbon(
+        _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float,
+        height: (TrackSample, Double) -> Double = surfaceHeight, include: (Int) -> Bool,
+        _ cuts: (TrackSample, Int, _ segment: Int) -> [(offset: Double, u: Float)]
+    ) {
+        let samples = track.samples
         let n = samples.count
         for i in 0..<n where include(i) {
             let a = samples[i]
             let b = samples[(i + 1) % n]
             let vA = Float(a.distance) / tile
             let vB = Float(i + 1 == n ? track.length : b.distance) / tile
-            let (a0, a1) = band(a, i, i)
-            let (b0, b1) = band(b, (i + 1) % n, i)
+            let (here, ahead) = (cuts(a, i, i), cuts(b, (i + 1) % n, i))
             func corner(_ s: TrackSample, _ offset: Double) -> SIMD3<Float> {
                 SIMD3(
                     Float(s.position.x + s.normal.x * offset), y + Float(height(s, offset)),
                     Float(s.position.z + s.normal.z * offset))
             }
-            let columns = a.bank == 0 && b.bank == 0 ? 1 : bankedColumns
-            func u(_ s: TrackSample, _ offset: Double, _ edge: Float) -> Float {
-                across.map { Float(fromEdge ? abs(offset) - s.halfWidth : offset) / $0 } ?? edge
-            }
-            for column in 0..<columns {
-                let (e0, e1) = (Float(column) / Float(columns), Float(column + 1) / Float(columns))
-                let (p0, p1) = (a0 + (a1 - a0) * Double(e0), a0 + (a1 - a0) * Double(e1))
-                let (q0, q1) = (b0 + (b1 - b0) * Double(e0), b0 + (b1 - b0) * Double(e1))
+            for j in here.indices.dropLast() {
+                let (p0, p1, q0, q1) = (here[j], here[j + 1], ahead[j], ahead[j + 1])
                 builder.quad(
-                    corner(a, p0), corner(a, p1), corner(b, q0), corner(b, q1),
-                    normals: surfaceNormal(a, p0), surfaceNormal(a, p1), surfaceNormal(b, q0), surfaceNormal(b, q1),
-                    uv: SIMD2(u(a, p0, e0), vA), SIMD2(u(a, p1, e1), vA), SIMD2(u(b, q0, e0), vB), SIMD2(u(b, q1, e1), vB))
+                    corner(a, p0.offset), corner(a, p1.offset), corner(b, q0.offset), corner(b, q1.offset),
+                    normals: surfaceNormal(a, p0.offset), surfaceNormal(a, p1.offset), surfaceNormal(b, q0.offset), surfaceNormal(b, q1.offset),
+                    uv: SIMD2(p0.u, vA), SIMD2(p1.u, vA), SIMD2(q0.u, vB), SIMD2(q1.u, vB))
             }
         }
     }
@@ -437,12 +481,14 @@ enum TrackMesh {
     private static let kerbSection: [SIMD2<Float>] = [SIMD2(0, 0.006), SIMD2(0.1, 0.018), SIMD2(0.55, 0.036), SIMD2(0.9, 0.046), SIMD2(1, 0)]
 
     /// The low kerbs of `side` as they are cast: rising gently away from the road, dropping at the back.
-    private static func raisedKerb(_ track: Track, _ side: TrackSide, _ builder: inout MeshBuilder, _ paint: KerbPaint) {
+    private static func raisedKerb(
+        _ track: Track, _ side: TrackSide, _ builder: inout MeshBuilder, _ paint: KerbPaint, _ painted: (Int) -> Bool
+    ) {
         let k: Double = side == .right ? 1 : -1
         let tile = paint.block * Float(paint.blocks)
         let kerb = track.sides[side].kerb
         let n = track.samples.count
-        for i in 0..<n where kerb[i] == .low && track.samples[i].distance >= paint.from && track.samples[i].distance < paint.to {
+        for i in 0..<n where kerb[i] == .low && painted(i) {
             let (a, b) = (track.samples[i], track.samples[(i + 1) % n])
             // Down to the road at either end.
             let (hA, hB): (Float, Float) = (kerb[(i + n - 1) % n] == .low ? 1 : 0.2, kerb[(i + 1) % n] == .low ? 1 : 0.2)

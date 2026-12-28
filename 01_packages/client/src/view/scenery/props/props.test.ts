@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUSTIN,
+  BARCELONA,
   buildTrack,
   HUNGARORING,
   JEDDAH,
@@ -12,8 +13,11 @@ import {
   MONZA,
   PIACENZA,
   SAKHIR,
+  SAO_PAULO,
   SEPANG,
   SHANGHAI,
+  SILVERSTONE,
+  SINGAPORE,
   SPIELBERG,
   SUZUKA,
   YAS_MARINA,
@@ -23,6 +27,7 @@ import {
 } from '@altf1/shared';
 import { clearance } from '../placement';
 import { AUSTIN_PROPS } from './austin';
+import { BARCELONA_PROPS } from './barcelona';
 import { HUNGARORING_PROPS } from './hungaroring';
 import { JEDDAH_PROPS } from './jeddah';
 import { MADRID_PROPS } from './madrid';
@@ -32,9 +37,20 @@ import { MONTREAL_PROPS } from './montreal';
 import { MONZA_PROPS } from './monza';
 import { PIACENZA_PROPS } from './piacenza';
 import { SAKHIR_PROPS } from './sakhir';
+import { SAO_PAULO_PROPS } from './saoPaulo';
 import { SEPANG_PROPS } from './sepang';
 import { SHANGHAI_PROPS } from './shanghai';
-import { moved, steps, type CircuitProps, type P3, type Prop, type Solid } from './solids';
+import { SILVERSTONE_PROPS } from './silverstone';
+import { SINGAPORE_PROPS } from './singapore';
+import {
+  moved,
+  steps,
+  sweptEdges,
+  type CircuitProps,
+  type P3,
+  type Prop,
+  type Solid,
+} from './solids';
 import { SPIELBERG_PROPS } from './spielberg';
 import { SUZUKA_PROPS } from './suzuka';
 import { YAS_MARINA_PROPS } from './yasMarina';
@@ -43,6 +59,10 @@ import { ZANDVOORT_PROPS } from './zandvoort';
 const CIRCUITS: readonly (readonly [TrackDefinition, CircuitProps])[] = [
   [MONZA, MONZA_PROPS],
   [MONACO, MONACO_PROPS],
+  [BARCELONA, BARCELONA_PROPS],
+  [SINGAPORE, SINGAPORE_PROPS],
+  [SAO_PAULO, SAO_PAULO_PROPS],
+  [SILVERSTONE, SILVERSTONE_PROPS],
   [JEDDAH, JEDDAH_PROPS],
   [MELBOURNE, MELBOURNE_PROPS],
   [SHANGHAI, SHANGHAI_PROPS],
@@ -167,5 +187,38 @@ describe.each(CIRCUITS.map(([def, props]) => [def.name, def, props] as const))(
       );
       expect([...new Set(used)].filter((name) => !circuit.finishes[name])).toEqual([]);
     });
+
+    it('have murals along the lap, their bands from the road outwards', () => {
+      const grows = (values: readonly number[]): boolean =>
+        values.every((value, i) => i === 0 || value >= values[i - 1]!);
+      for (const { from, to, bands, sweep = [] } of circuit.murals ?? []) {
+        expect(0 <= from && from < to && to <= 1).toBe(true);
+        expect(grows(bands.map((band) => band.to))).toBe(true);
+        expect(grows(sweep.map(([at]) => at))).toBe(true);
+        for (const [, ...edges] of sweep) {
+          expect(edges).toHaveLength(bands.length);
+          expect(grows(edges)).toBe(true);
+        }
+      }
+    });
   },
 );
+
+describe('sweptEdges', () => {
+  const sweep = [
+    [0.2, 1, 4],
+    [0.4, 3, 4],
+    [0.5, 3, 10],
+  ] as const;
+
+  it('goes evenly from one mark to the next', () => {
+    expect(sweptEdges(sweep, 0.2)).toEqual([1, 4]);
+    expect(sweptEdges(sweep, 0.3)[0]).toBeCloseTo(2);
+    expect(sweptEdges(sweep, 0.45)[1]).toBeCloseTo(7);
+  });
+
+  it('keeps the first and last marks beyond them', () => {
+    expect(sweptEdges(sweep, 0)).toEqual([1, 4]);
+    expect(sweptEdges(sweep, 0.9)).toEqual([3, 10]);
+  });
+});

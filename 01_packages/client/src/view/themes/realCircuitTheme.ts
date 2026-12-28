@@ -66,7 +66,7 @@ import { boxCorners, drape, liftInstances, lowestGround, type Ground } from '../
 import { createTunnel, type TunnelSpan } from '../scenery/tunnel';
 import { createYachts } from '../scenery/yachts';
 import { propsOf } from '../scenery/props';
-import type { CircuitProps, PitLaneLook } from '../scenery/props/solids';
+import { sweptEdges, type CircuitProps, type PitLaneLook } from '../scenery/props/solids';
 import { tonedGrassSurface } from '../textures/grounds';
 import { bandsSurface, crowdSurface } from '../textures/props';
 import type { Surface } from '../textures/surface';
@@ -287,7 +287,11 @@ export function withProps(
   return {
     ...rest,
     ground: { tile: GRASS_TILE, ...ground, surface },
-    kerb: { colors: props.kerbs, block: props.kerbBlock ?? 1.5 },
+    kerb: {
+      colors: props.kerbs,
+      block: props.kerbBlock ?? 1.5,
+      ...(props.kerbStretches && { stretches: props.kerbStretches }),
+    },
     edgeLineInset: 0,
     ...(paint && {
       runoff: {
@@ -305,6 +309,12 @@ export function withProps(
         surface: () => bandsSurface(`${id}Mural${i}`, mural, MURAL_SIZE),
         painted: mural.repeat,
         across: mural.bands[mural.bands.length - 1]!.to,
+        ...(mural.sweep && {
+          swept: {
+            edges: (share: number) => sweptEdges(mural.sweep!, share),
+            image: mural.bands.map((band) => band.to),
+          },
+        }),
       })),
     }),
     ...(crowd && { crowd: crowdSurface(crowd.seat, crowd.shirts) }),

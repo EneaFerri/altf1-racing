@@ -492,6 +492,7 @@ private func compileLoop(_ def: TrackDefinition, route: Int) throws -> Loop {
         elevated: elevated,
         runoffWidth: def.runoffWidth,
         maxRunoffWidth: extra.map { def.runoffWidth + max($0.left.max() ?? 0, $0.right.max() ?? 0) },
+        gradedRunoffs: real != nil && def.gradedRunoffs == true,
         kerbInset: def.kerbBand?.inset ?? TrackRules.kerbInset,
         kerbOutset: def.kerbBand?.outset ?? TrackRules.kerbOutset,
         length: length,
@@ -595,13 +596,16 @@ private typealias RealSide = (bands: [[RunoffBand]], extra: [Double])
 /// The real run-offs (`def.runoffs`) per side and sample: their bands, and the run-off's width beyond
 /// `runoffWidth`. The barrier moves from one stretch's distance to the next over `runoffEase` m; on a
 /// corner's inside it stays within `insideRunoffShare` of the radius from the centreline, so it never
-/// folds, opening again at 45°.
+/// folds, opening again at 45°. With `def.gradedRunoffs` the bands' edges are eased as the barrier is,
+/// and that limit over `insideRunoffEase` m.
 private func realRunoffs(
     _ def: TrackDefinition, _ runoffs: RealRunoffs, _ samples: [TrackSample], _ controlIndices: [Int]
 ) throws -> (left: RealSide, right: RealSide) {
     let n = samples.count
     let spacing = TrackRules.sampleSpacing
     let reach = Int(jsRound(TrackRules.runoffEase / 2 / spacing))
+    let insideReach = Int(jsRound(TrackRules.insideRunoffEase / 2 / spacing))
+    let graded = def.gradedRunoffs ?? false
     func compile(_ side: TrackSide, _ stretches: [RunoffStretch]) throws -> RealSide {
         // Before the first stretch's start, the last one runs on over the line.
         guard var current = stretches.last else {
@@ -622,14 +626,37 @@ private func realRunoffs(
         // Away from a corner's inside the limit grows a metre per metre; twice round, over the line.
         for k in 1..<(2 * n) { most[k % n] = min(most[k % n], most[(k - 1) % n] + spacing) }
         for k in stride(from: 2 * n - 2, through: 0, by: -1) { most[k % n] = min(most[k % n], most[(k + 1) % n] + spacing) }
-        let extra = (0..<n).map { i -> Double in
-            var sum = 0.0
-            for k in -reach...reach { sum += widths[wrapIndex(i + k, n)] }
-            return min(sum / Double(2 * reach + 1), most[i]) - def.runoffWidth
-        }
-        return (bands, extra)
+        // The least of the limits near each sample, then their mean: never above its own.
+        let even = graded ? overNear(overNear(most, insideReach) { $0.min()! }, insideReach, mean) : most
+        let extra = zip(overNear(widths, reach, mean), even).map { min($0, $1) - def.runoffWidth }
+        return (graded ? gradeBands(bands, reach) : bands, extra)
     }
     return (try compile(.left, runoffs.left), try compile(.right, runoffs.right))
+}
+
+private func mean(_ values: [Double]) -> Double { values.reduce(0, +) / Double(values.count) }
+
+/// `of` the values within `reach` samples of each one, round the loop.
+private func overNear(_ values: [Double], _ reach: Int, _ of: ([Double]) -> Double) -> [Double] {
+    values.indices.map { i in of((-reach...reach).map { values[wrapIndex(i + $0, values.count)] }) }
+}
+
+/// Each sample's `bands` as wide as the mean of those within `reach` samples of the same surfaces.
+private func gradeBands(_ bands: [[RunoffBand]], _ reach: Int) -> [[RunoffBand]] {
+    bands.indices.map { i in
+        var own = bands[i]
+        var count = 1.0
+        for way in [-1, 1] {
+            for k in 1...reach {
+                let near = bands[wrapIndex(i + way * k, bands.count)]
+                if !sameSurfaces(own, near) { break }
+                for b in own.indices { own[b].width += near[b].width }
+                count += 1
+            }
+        }
+        for b in own.indices { own[b].width /= count }
+        return own
+    }
 }
 
 /// The samples from control point `fromPoint` to `toPoint` (over the line if it must), each with how

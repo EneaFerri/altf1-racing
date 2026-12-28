@@ -303,8 +303,8 @@ const CIRCUITS: readonly {
       oval: SAO_PAULO_OVAL,
       ovalWidth: SAO_PAULO_OVAL_WIDTH,
     },
-    // OSM's three on the start straight, five by hand round the lap.
-    minStands: 7,
+    // OSM's three on the start straight, four by hand round the lap.
+    minStands: 6,
     mainStand: 'Tribuna',
   },
   {

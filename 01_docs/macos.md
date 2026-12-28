@@ -367,17 +367,16 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   cool white from overhead, poles every 30 m behind the walls with glowing lamps, 1 190 buildings lit
   window by window (8 × 8 windows per texture repeat, seeded), the Singapore Flyer (lit rim, 28
   capsules), Marina Bay Sands with its SkyPark, the Esplanade's durians, the bay, palms and the
-  park, darker grass, catch fences.
+  park, darker grass, catch fences. Its run-offs' swooping bands (2.4w): the web's props, drawn by `TrackMesh.cutRibbon`.
 
 - **São Paulo** (X.5c, 2026-11-24), Interlagos on its real land (SRTM): the park's lake by the
   Descida do Lago sunk into the ground at its own level (`Ground.withLakes`, `lakeLevel`: the web's)
   with green-brown water, broadleaf woods and 700 trees in the open, guard rails, the town round the
   park (OSM's 2 971 `surroundings` buildings on the slopes) in Brazil's colours (eight facades),
   terracotta roofs and four in ten grey concrete slabs, domed roofs, the city's skyline 2.6–4.4 km
-  to the north in two hazy tones (220 towers), the grandstands and the pit buildings. **Kerbs**: the
-  Senna S's (245–600 m from the line) in yellow, green and blue blocks (the tribute to Ayrton Senna
-  painted there), red and white elsewhere (`CircuitLook.kerbs`, `TrackMesh.KerbPaint`,
-  every other circuit keeps its kerbs).
+  to the north in two hazy tones (220 towers), the grandstands and the pit buildings. **Kerbs**
+  and painted run-offs: the web's props since 2.4v ([themes.md](themes.md#four-circuits-real-paint)); one side's
+  kerbs in other colours are a `TrackMesh.KerbPaint` with a `side`.
 
 - **Baku** (X.5d, 2026-11-25): the town in honey sandstone (flat roofs), the grey-green Caspian,
   the Flame Towers, the Maiden Tower, Government House, the Carpet Museum and the old town's walls
@@ -470,11 +469,8 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 - **Silverstone** (X.5i, 2026-12-01; owner: "as realistic as possible", four photos):
   `CircuitLook` "silverstone": the grass, **lifelike English broadleaf trees** (plane trees standing for its oaks and sycamores, one in three an ash; in
-  OSM's woods and 900 in the open), white and dark kerbs all round (`kerbs`), by the corners a strip
-  painted by the kerb in striped teal and blue with the asphalt's grain and wear
-  (`SceneryTextures.silverstoneRunoff`, `runoffPaint: .silverstone`, `runoffPaintAtKerbs` 25), 8 m
-  across (`runoffPaintAcross`, the web's `runoff.across`: `TrackMesh.build(runoffPaintAcross:)`), the
-  lawn beyond; an open circuit, tyres where the run-offs are wide, OSM's stands; **the Wing** (`SilverstoneScenery.swift`, the web's
+  OSM's woods and 900 in the open), its real kerbs, painted run-offs and bridges (the web's props, since 2.4v:
+  [themes.md](themes.md#four-circuits-real-paint)); an open circuit, tyres where the run-offs are wide, OSM's stands; **the Wing** (`SilverstoneScenery.swift`, the web's
   `createSilverstoneWing`; `landmarks: .silverstone`): garages, glass floors (the towers' curtain
   wall), the wing-shaped roof (dark metal on top, white soffit, red edge and trusses) sweeping up to
   the media tower's dark chequered panels (`SceneryTextures.wingChequer`).
@@ -532,7 +528,7 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
 
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v31): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v33): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up

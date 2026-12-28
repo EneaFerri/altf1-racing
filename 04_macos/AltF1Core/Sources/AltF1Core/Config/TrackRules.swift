@@ -25,6 +25,8 @@ public enum TrackRules {
     /// radius from the centreline (it never folds), but never below `insideRunoffMin` m, opening
     /// again at 45°.
     public static let runoffEase: Double = 16
+    /// With `gradedRunoffs`, that limit is evened out over this much (m).
+    public static let insideRunoffEase: Double = 24
     public static let insideRunoffShare: Double = 0.75
     public static let insideRunoffMin: Double = 1
     /// Where a circuit crosses over itself (`TrackDefinition.crossing`, Suzuka): cars within

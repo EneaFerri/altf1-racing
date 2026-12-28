@@ -58,10 +58,12 @@ New since 2.4l, all optional but `runoffs`
 - `runoffs` (every circuit): the real run-offs, from `runoffs.ts` or `runoffs2026.ts` ([track.md](../../01_docs/track.md#real-run-offs)).
 - `sharpCorners[].push`: moves the corner's vertex out (m, game scale) where a tight arc needs room.
 - `traced`: the shape from `data/<id>.trace.json` (committed: the road's middle traced on aerial photographs, `[lat, lon]`
-  in driving order) instead of OSM's line, where that is off the road's middle (Jeddah).
+  in driving order) instead of OSM's line, where that is off the road's middle (Jeddah, Barcelona, São Paulo, Silverstone, Singapore).
 - `kerbBand`: where the kerbs lie across the road's edge, when not `KERB_BAND` (Jeddah's: the real ones' width).
 - `kerbStretches`: the real kerbs of each side, from and to in real metres, instead of both sides of every corner
-  (Jeddah; [track.md](../../01_docs/track.md#real-kerbs)).
+  (the same five; [track.md](../../01_docs/track.md#real-kerbs)).
+- `gradedRunoffs`: the run-offs' edges move gradually from one mark to the next (the four of 2.4v;
+  [track.md](../../01_docs/track.md#real-run-offs)).
 - `tunnelsBuiltOver`: each tunnel where it lies on the game's lap, from its ends to what is built over it (Monaco).
 - `tunnelGallery`: the stretch of the last one open to the sea, its side and metres past the way in (Monaco).
 - `banking`: banked corners, in real metres (Zandvoort, Madrid).

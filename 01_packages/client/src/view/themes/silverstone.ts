@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { locateOnTrack, roadOf, type Track } from '@altf1/shared';
-import { mownGrassSurface, silverstoneRunoffSurface } from '../textures/grounds';
+import { mownGrassSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createPitBuilding } from '../scenery/buildings';
 import { createSilverstoneWing } from '../scenery/landmarks';
 import { createTrees } from '../scenery/nature';
 import type { Footprint } from '../scenery/placement';
-import { realCircuitTheme } from './realCircuitTheme';
+import { SILVERSTONE_PROPS } from '../scenery/props/silverstone';
+import { realCircuitTheme, withProps } from './realCircuitTheme';
 import {
   SILVERSTONE_OVAL,
   SILVERSTONE_OVAL_WIDTH,
@@ -36,9 +37,9 @@ function pitBuilding(track: Track, box: Footprint): THREE.Object3D {
 
 /**
  * Silverstone, on the old airfield in the English countryside: a pale overcast sky, a soft light,
- * lawns mown in stripes, broadleaf trees in OSM's woods and hedgerows, the white and dark kerbs
- * and, at the corners, a strip painted by the kerb in striped teal and blue (after the owner's
- * photos); its real run-offs, a guard rail behind them (tyres beyond the wide ones); OSM's
+ * lawns mown in stripes, broadleaf trees in OSM's woods and hedgerows, its real kerbs, painted
+ * run-offs and bridges (`props/silverstone.ts`), a guard rail behind them (tyres beyond the wide
+ * ones); OSM's
  * grandstands and the Wing on the Hamilton Straight (positions in the generated
  * silverstoneLayout.ts). See 01_docs/themes.md.
  */
@@ -51,25 +52,17 @@ export const SILVERSTONE_THEME = realCircuitTheme(
     oval: SILVERSTONE_OVAL,
     ovalWidth: SILVERSTONE_OVAL_WIDTH,
   },
-  {
+  withProps('silverstone', SILVERSTONE_PROPS, {
     sky: '#c3ccd6',
     fog: { near: 420, far: 2300 },
     viewDistance: 2600,
     // Overcast: a bright, even light from the clouds, a weak sun.
     light: { sky: '#f1f3f5', ground: '#55663f', intensity: 2.4, sun: 0.6 },
     ground: { surface: mownGrassSurface, tile: 16, margin: 900 },
-    runoff: {
-      surface: silverstoneRunoffSurface,
-      painted: 10,
-      atKerbs: 25,
-      across: 8,
-    },
-    kerb: { colors: ['#f2f2f2', '#262b38'], block: 1.5 },
-    edgeLineInset: 0,
     trees: createTrees,
     parkTrees: 900,
     groundHeight: landGroundHeight(SILVERSTONE_LAND, []),
     groundUnderRoutes: true,
     pitBuilding,
-  },
+  }),
 );

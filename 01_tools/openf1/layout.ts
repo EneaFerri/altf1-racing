@@ -162,6 +162,7 @@ const lines = [
     `    ],`,
   ]),
   `  },`,
+  ...(definition.gradedRunoffs ? [`  gradedRunoffs: true,`] : []),
   ...(definition.banking
     ? [
         `  banking: [`,

@@ -1,7 +1,8 @@
 import { grassSurface } from '../textures/grounds';
 import { landGroundHeight } from '../scenery/ground';
 import { createTrees } from '../scenery/nature';
-import { realCircuitTheme } from './realCircuitTheme';
+import { SAO_PAULO_PROPS } from '../scenery/props/saoPaulo';
+import { realCircuitTheme, withProps } from './realCircuitTheme';
 import { SAO_PAULO_LAND } from './saoPauloLand';
 import {
   SAO_PAULO_OVAL,
@@ -32,16 +33,14 @@ export const SAO_PAULO_THEME = realCircuitTheme(
     ovalWidth: SAO_PAULO_OVAL_WIDTH,
     surroundings: SAO_PAULO_SURROUNDINGS,
   },
-  {
+  withProps('saoPaulo', SAO_PAULO_PROPS, {
     sky: '#a9cce6',
     fog: { near: 450, far: 2200 },
     viewDistance: 2600,
     light: { sky: '#fff8ec', ground: '#6d7a52', intensity: 2.4, sun: 1.2 },
     ground: { surface: () => grassSurface('park'), tile: 16, margin: 900 },
-    kerb: { colors: ['#e10600', '#f4f4f4'], block: 1.5 },
-    edgeLineInset: 0,
     trees: createTrees,
     groundHeight: landGroundHeight(SAO_PAULO_LAND, []),
     groundUnderRoutes: true,
-  },
+  }),
 );

@@ -9,7 +9,7 @@
     "id": "barcelona",
     "name": "Barcelona",
     "elevated": true,
-    "length": 4319.2
+    "length": 4708.1
   },
   {
     "id": "monaco",
@@ -27,7 +27,7 @@
     "id": "singapore",
     "name": "Singapore",
     "elevated": true,
-    "length": 4717.3
+    "length": 4810.3
   },
   {
     "id": "lasVegas",
@@ -39,7 +39,7 @@
     "id": "saoPaulo",
     "name": "São Paulo",
     "elevated": true,
-    "length": 4062.8
+    "length": 4423
   },
   {
     "id": "baku",
@@ -69,7 +69,7 @@
     "id": "silverstone",
     "name": "Silverstone",
     "elevated": true,
-    "length": 5154.5
+    "length": 5467
   },
   {
     "id": "miami",

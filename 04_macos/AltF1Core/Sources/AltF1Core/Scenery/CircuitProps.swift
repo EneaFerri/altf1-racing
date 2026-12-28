@@ -58,15 +58,36 @@ public struct CircuitProps: Decodable, Sendable {
     }
 
     /// A run-off painted in its own bands along one stretch of a side, `from`–`to` in shares of the
-    /// lap, out to the barrier (Jeddah's murals).
+    /// lap: its first paved band, out to that band's end (Jeddah's murals).
     public struct Mural: Decodable, Sendable {
         public var side: TrackSide
         public var from: Double
         public var to: Double
         public var bands: [Paint.Band]
         public var `repeat`: Double
+        /// Bands that swoop along the lap (Singapore's): marks of a share of the lap, then where every
+        /// band ends there (m from the road's edge); the bands' own `to` then only lay out the image.
+        public var sweep: [[Double]]?
+
+        /// Where each band of a `sweep` ends at `share` of the lap, evenly from one mark to the next.
+        public static func edges(_ sweep: [[Double]], at share: Double) -> [Double] {
+            guard let next = sweep.firstIndex(where: { $0[0] > share }) else { return Array(sweep.last!.dropFirst()) }
+            guard next > 0 else { return Array(sweep[0].dropFirst()) }
+            let (before, after) = (sweep[next - 1], sweep[next])
+            let f = (share - before[0]) / (after[0] - before[0])
+            return zip(before, after).dropFirst().map { $0 + ($1 - $0) * f }
+        }
 
         public var paint: Paint { Paint(bands: bands, repeat: `repeat`, atKerbs: nil) }
+    }
+
+    /// One side's kerbs in other colours than the circuit's, `from`–`to` in shares of the lap
+    /// (Barcelona's green ones), blocks in turn.
+    public struct KerbStretch: Decodable, Sendable {
+        public var side: TrackSide
+        public var from: Double
+        public var to: Double
+        public var colors: [String]
     }
 
     public struct Grass: Decodable, Sendable {
@@ -95,6 +116,7 @@ public struct CircuitProps: Decodable, Sendable {
     public var kerbs: [String]
     /// The length of a kerb's block (m); nil: 1.5.
     public var kerbBlock: Double?
+    public var kerbStretches: [KerbStretch]?
     public var paint: Paint?
     public var murals: [Mural]?
     public var grass: Grass?

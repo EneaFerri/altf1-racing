@@ -135,13 +135,43 @@ export interface RunoffPaint {
 }
 
 /**
- * A run-off painted in its own bands along one stretch of a side, `from`–`to` in shares of the lap,
- * out to the barrier (Jeddah's murals).
+ * A run-off painted in its own bands along one stretch of a side, `from`–`to` in shares of the lap:
+ * its first paved band, from the road's edge or beyond a strip of grass, out to that band's end
+ * (Jeddah's murals).
  */
 export interface Mural extends Omit<RunoffPaint, 'atKerbs'> {
   readonly side: TrackSide;
   readonly from: number;
   readonly to: number;
+  /**
+   * Bands that swoop along the lap (Singapore's): at each mark, a share of the lap, where every band
+   * ends (m from the road's edge; evenly from one mark to the next, cut off at the barrier). The
+   * bands' own `to` then only lay them out in the image.
+   */
+  readonly sweep?: readonly SweepMark[];
+}
+
+export type SweepMark = readonly [at: number, ...edges: number[]];
+
+/** Where each band of a `sweep` ends at `share` of the lap (m from the road's edge). */
+export function sweptEdges(sweep: readonly SweepMark[], share: number): readonly number[] {
+  const next = sweep.findIndex(([at]) => at > share);
+  const [at, ...edges] = sweep[next < 0 ? sweep.length - 1 : Math.max(0, next - 1)]!;
+  if (next <= 0) return edges;
+  const [nextAt, ...nextEdges] = sweep[next]!;
+  const f = (share - at) / (nextAt - at);
+  return edges.map((edge, k) => edge + (nextEdges[k]! - edge) * f);
+}
+
+/**
+ * One side's kerbs in other colours than the circuit's, from `from` to `to` in shares of the lap
+ * (Barcelona's green ones), blocks in turn.
+ */
+export interface KerbStretch {
+  readonly side: TrackSide;
+  readonly from: number;
+  readonly to: number;
+  readonly colors: readonly [string, string, ...string[]];
 }
 
 /**
@@ -163,6 +193,8 @@ export interface CircuitProps {
   readonly kerbs: readonly [string, string, ...string[]];
   /** The length of a kerb's block (m); left out: 1.5. */
   readonly kerbBlock?: number;
+  /** Its kerbs in other colours, stretch by stretch. */
+  readonly kerbStretches?: readonly KerbStretch[];
   readonly paint?: RunoffPaint;
   readonly murals?: readonly Mural[];
   /** The grass's darker and lighter tones, when not a park's green. */

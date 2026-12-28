@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import type { Track, TrackSide, Vec2 } from '@altf1/shared';
-import type { PitLaneLook } from '../scenery/props/solids';
+import type { KerbStretch, PitLaneLook } from '../scenery/props/solids';
 import type { Surface } from '../textures/surface';
 
 /** How a stretch of wall is drawn (the physics wall is the same everywhere). */
@@ -69,9 +69,9 @@ export interface TrackTheme {
     readonly atKerbs?: number;
   };
   /**
-   * Stretches of asphalt run-off each with its own paint out to the barrier (Jeddah's murals): from
-   * `from` to `to` (shares of the lap) on `side`, its surface once across `across` m from the road's
-   * edge, repeating every `painted` m along.
+   * Stretches of run-off whose first paved band has its own paint (Jeddah's murals): from `from` to
+   * `to` (shares of the lap) on `side`, its surface once across `across` m from the road's edge,
+   * repeating every `painted` m along.
    */
   readonly murals?: readonly {
     readonly side: TrackSide;
@@ -80,6 +80,14 @@ export interface TrackTheme {
     readonly surface: () => Surface;
     readonly painted: number;
     readonly across: number;
+    /**
+     * Its bands swoop (`Mural.sweep`): where each one ends at a share of the lap (m from the road's
+     * edge), and where it ends in the image (m of `across`).
+     */
+    readonly swept?: {
+      readonly edges: (share: number) => readonly number[];
+      readonly image: readonly number[];
+    };
   }[];
   /** The asphalt's tint, when not the usual grey (Monza's, laid in 2024: darker). */
   readonly asphalt?: string;
@@ -92,6 +100,8 @@ export interface TrackTheme {
   readonly kerb: {
     readonly colors: readonly [string, string, ...string[]];
     readonly block: number;
+    /** Stretches of one side's kerbs in other colours (`CircuitProps.kerbStretches`). */
+    readonly stretches?: readonly KerbStretch[];
   };
   /** The white edge line sits this far inside the asphalt edge (m). */
   readonly edgeLineInset: number;

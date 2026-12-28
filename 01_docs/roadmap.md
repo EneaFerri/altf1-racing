@@ -451,6 +451,17 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   Portier under the Fairmont, the passage before the corner apart, the side open to the sea ([themes.md](themes.md#monaco));
   web, server and Mac, protocol v31. With it, on every circuit: **a car no longer leans in reverse** (its slip was read as a
   slide). Awaiting the owner's review.
+- 2.4v ✅ **Barcelona, São Paulo, Silverstone and Singapore as the real ones** (owner 2026-12-28: "everything must be equal
+  to reality: the kerbs, the width, the walls in the corners, the run-offs") — the road traced on aerial photographs under
+  the FIA's 2026 maps, widths, kerbs in their own colours, run-offs and their paint, bridges, São Paulo's stands
+  ([circuits.md](circuits.md#four-on-the-photographs-24v), [themes.md](themes.md#four-circuits-real-paint)); run-offs with
+  even edges (`gradedRunoffs`). Scales 1.0148, 1.0322, 0.9336, 0.9806, the Hard bot within 0.2% of the poles. Web, server
+  and Mac, protocol v32; no other circuit changed. Awaiting the owner's review.
+- 2.4w ✅ **Singapore's walls and run-offs** (owner 2026-12-28: "the walls only where they are, colour the run-offs") — the
+  barriers from the organisers' drawings and the street corners' real asphalt, up to 32 m from the road
+  ([circuits.md](circuits.md#singapores-walls-and-run-offs-24w)); every run-off painted in navy, white and yellow, in bands
+  that swoop as the real ones ([themes.md](themes.md#four-circuits-real-paint)). Web, server and Mac, protocol v33; no other
+  circuit changed. Awaiting the owner's review.
 
 25 of the 26 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).

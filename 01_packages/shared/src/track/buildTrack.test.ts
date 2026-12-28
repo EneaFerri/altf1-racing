@@ -82,17 +82,26 @@ describe.each(
     }
   });
 
-  it('puts kerbs in corners, and on the main straight only on tracks with kerbs everywhere', () => {
+  it('puts kerbs in corners, and on the main straight only where they are everywhere or real', () => {
     const straight = Math.round((60 * n) / track.length);
-    const expected = definition.kerbs === 'everywhere' ? 'low' : 'none';
-    expect(track.sides.left.kerb[straight]).toBe(expected);
-    expect(track.sides.right.kerb[straight]).toBe(expected);
+    const count = definition.points.length;
+    for (const side of ['left', 'right'] as const) {
+      // Silverstone's run on over the line, from Club's exit.
+      const real = definition.kerbStretches?.[side].some(({ fromPoint, toPoint }) => {
+        const [point, end] = [
+          (straight / n) * count,
+          toPoint < fromPoint ? toPoint + count : toPoint,
+        ];
+        return [point, point + count].some((p) => p >= fromPoint && p <= end);
+      });
+      const expected = definition.kerbs === 'everywhere' || real ? 'low' : 'none';
+      expect(track.sides[side].kerb[straight]).toBe(expected);
+    }
 
     if (definition.kerbStretches) {
       // The real kerbs only: about as long as they are, not on both sides of every corner.
       for (const side of ['left', 'right'] as const) {
         const real = definition.kerbStretches[side].reduce((sum, r) => {
-          const count = definition.points.length;
           return sum + ((r.toPoint - r.fromPoint + count) % count) / count;
         }, 0);
         const built = track.sides[side].kerb.filter((k) => k !== 'none').length / n;
@@ -484,6 +493,51 @@ describe('buildTrack: real run-offs', () => {
     expect(surfaceAt(track, beyond(3.5))).toBe('gravel');
     expect(surfaceAt(track, beyond(11))).toBe('gravel');
   });
+
+  it('move their edges gradually when graded, step otherwise', () => {
+    const bands = (width: number) => [
+      { kind: 'asphalt', width } as const,
+      { kind: 'gravel', width: 20 - width } as const,
+    ];
+    const side = [
+      { fromPoint: 0, bands: bands(4) },
+      { fromPoint: 3, bands: bands(10) },
+    ];
+    const steps = (gradedRunoffs: boolean): number[] => {
+      const track = buildTrack({
+        ...TEST_TRACK,
+        runoffs: { left: side, right: side },
+        gradedRunoffs,
+      });
+      return track.samples.map((_, i) => {
+        const next = (i + 1) % track.samples.length;
+        const edge = (index: number, at: number): number =>
+          runoffBandSpan(track, 'left', index, 0, at)[1];
+        // Along the strip beside segment i, and from its end to the next strip's start.
+        return Math.max(
+          Math.abs(edge(i, next) - edge(i, i)),
+          Math.abs(edge(next, next) - edge(i, next)),
+        );
+      });
+    };
+    expect(Math.max(...steps(false))).toBeCloseTo(6, 6);
+    expect(Math.max(...steps(true))).toBeLessThan(TRACK_RULES.sampleSpacing + 0.1);
+  });
+
+  it.each(GP_TRACKS.filter((d) => d.gradedRunoffs))(
+    'have barriers that never turn back on themselves where graded: $name',
+    (definition) => {
+      const walls = buildTrack(definition).walls.filter((wall) => wall.route < 0);
+      const back = walls.filter((wall, i) => {
+        const before = walls[i - 1];
+        if (!before || distance(before.b, wall.a) > 0.01) return false;
+        const [u, v] = [sub(before.b, before.a), sub(wall.b, wall.a)];
+        // Sharper than 120°: a fold, not a corner of the barrier.
+        return dot(normalize(u), normalize(v)) < -0.5;
+      });
+      expect(back).toEqual([]);
+    },
+  );
 
   it.each(GP_TRACKS)('keep the walls from folding on a corner inside on $name', (definition) => {
     const track = buildTrack(definition);

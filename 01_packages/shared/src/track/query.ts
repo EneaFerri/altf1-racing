@@ -4,6 +4,7 @@ import { add, distance, dot, lerp, normalize, scale, sub, type Vec2 } from '../m
 import type {
   BranchSpan,
   CrossingLevel,
+  RunoffBand,
   RunoffKind,
   Surface,
   Track,
@@ -248,10 +249,14 @@ export function widestRunoffAt(road: Track, index: number): number {
   return Math.max(runoffAt(road, 'left', index), runoffAt(road, 'right', index));
 }
 
+/** Whether two run-offs are made of the same surfaces, from the edge out. */
+export const sameSurfaces = (a: readonly RunoffBand[], b: readonly RunoffBand[]): boolean =>
+  a.length === b.length && a.every((band, i) => band.kind === b[i]!.kind);
+
 /**
  * Where band `band` of the real run-off of the stretch round sample `index` lies beside sample `at`
  * (`index` or the next: a strip's two ends): from and to, m beyond the road's edge. Cut at the wall,
- * and the last band reaches it.
+ * and the last band reaches it. As wide as beside `at` where the run-offs are graded.
  */
 export function runoffBandSpan(
   road: Track,
@@ -260,7 +265,8 @@ export function runoffBandSpan(
   band: number,
   at: number,
 ): readonly [number, number] {
-  const bands = road.sides[side].bands![index]!;
+  const [own, there] = [road.sides[side].bands![index]!, road.sides[side].bands![at]!];
+  const bands = road.gradedRunoffs && sameSurfaces(own, there) ? there : own;
   const wall = runoffAt(road, side, at);
   const from = bands.slice(0, band).reduce((sum, b) => sum + b.width, 0);
   const to = band === bands.length - 1 ? wall : from + bands[band]!.width;

@@ -125,6 +125,8 @@ public struct TrackDefinition: Codable, Hashable, Sendable {
     /// grass all round, with gravel traps outside the tight corners. See
     /// 01_docs/track.md#real-run-offs.
     public var runoffs: RealRunoffs?
+    /// The run-offs' bands widen and narrow gradually, and a corner's inside barrier follows it evenly.
+    public var gradedRunoffs: Bool?
     /// Banked corners (Zandvoort's, Madrid's La Monumental).
     public var banking: [BankedCorner]?
     /// Where the circuit crosses over itself on a bridge (Suzuka's figure of eight); the higher road
@@ -305,6 +307,8 @@ public struct Track: WallSet, Sendable {
     public var runoffWidth: Double
     /// Widest run-off anywhere (m), for search radii: only where it isn't `runoffWidth` all round.
     public var maxRunoffWidth: Double? = nil
+    /// Its run-offs' bands widen and narrow gradually (`TrackDefinition.gradedRunoffs`).
+    public var gradedRunoffs = false
     /// Kerb band across the edge (m).
     public var kerbInset: Double
     public var kerbOutset: Double
