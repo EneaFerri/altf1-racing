@@ -56,8 +56,8 @@ The owner's rule: the two sections never mix. Enforced, not just by convention:
 ## Protocol (2.1b ✅)
 
 JSON over one WebSocket, typed unions in `shared/src/net/protocol.ts`, with a `PROTOCOL_VERSION`
-(a client with another version is rejected with `version`). Version **31** since
-Monaco has its real pit lane, the garages on the island (2026-12-27: the circuit changed); v30 = every pit lane has its entry and exit redrawn (2026-12-27: the circuits changed); v29 = the grid slots stand in the middle of each half of the road (2026-12-27: the cars start elsewhere); v28 = Piacenza's second lap (2026-12-26: the circuit changed); v27 = Piacenza (2026-12-25: a new circuit, no message changed shape); v26 = Jeddah has its real kerbs and edges (2026-12-24: the circuit changed, as in v25, its road
+(a client with another version is rejected with `version`). Version **34** since
+Città Studi (2026-12-29: a new circuit, no message changed shape); v33 = Singapore's real walls and run-offs (2026-12-28: the circuit changed); v32 = Barcelona, São Paulo, Silverstone and Singapore on the photographs (2026-12-28: the circuits changed); v31 = Monaco has its real pit lane, the garages on the island (2026-12-27: the circuit changed); v30 = every pit lane has its entry and exit redrawn (2026-12-27: the circuits changed); v29 = the grid slots stand in the middle of each half of the road (2026-12-27: the cars start elsewhere); v28 = Piacenza's second lap (2026-12-26: the circuit changed); v27 = Piacenza (2026-12-25: a new circuit, no message changed shape); v26 = Jeddah has its real kerbs and edges (2026-12-24: the circuit changed, as in v25, its road
 out to the walls, v24, its real shape, v23, the first thirteen
 circuits' real widths and run-offs, v22, the other twelve's, and v21, Zandvoort's banking and the new Monza); v20 = every circuit has
 its real heights (2026-12-24: no message changed shape, but the slope moves the cars, so an older

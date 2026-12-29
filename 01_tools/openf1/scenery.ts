@@ -19,7 +19,13 @@ import {
   type Track,
   type TrackLocation,
 } from '../../01_packages/shared/src/index.ts';
-import { circuitById, type Landmark, type PalmRow } from './circuits.ts';
+import {
+  circuitById,
+  type CircuitConfig,
+  type Landmark,
+  type PalmRow,
+  type TreeLine,
+} from './circuits.ts';
 import { elevationOf } from './elevation.ts';
 import { generate, toGame } from './generate.ts';
 import { realLocator, type RealLocation } from './locate.ts';
@@ -31,6 +37,7 @@ import {
   PIT_LANE_ROLES,
   profilePath,
   readJson,
+  roofsPath,
   sceneryPath,
   type CircuitProfile,
   type RawOsmCircuit,
@@ -129,6 +136,10 @@ const TREE_GAP = 4;
 const GARAGE_DEPTH = 10;
 const GARAGE_CHUNK = 60;
 const GARAGE_ENDS = 0.15;
+/** `treeLines`: no tree this near one OSM has (m). */
+const TREE_LINE_GAP = 4;
+/** `withoutTrees`: a tree is the one named within this (degrees, about 0.3 m). */
+const TREE_MATCH = 3e-6;
 
 /** Shops: within this of the lap (m, real). */
 const SHOP_REACH = 70;
@@ -338,7 +349,12 @@ out geom;`;
           .filter((m) => m.type === 'way' && m.role === 'outer' && m.geometry)
           .map((m) => geometry(m.geometry!));
         const ring = joinRing(outer);
-        if (ring && ring.some(near)) {
+        const placed = Object.entries(circuit.places ?? {}).find(
+          ([, where]) =>
+            typeof where === 'object' && 'relation' in where && where.relation === e.id,
+        );
+        if (ring && placed) features.push({ kind: 'place', name: placed[0], points: ring });
+        else if (ring && ring.some(near)) {
           features.push(
             circuit.town
               ? {
@@ -528,12 +544,13 @@ function writeLayout(): void {
   const n = profile.stations.length;
   // The palms in rows keep off the Grand Prix's drivable pit lane too (Jeddah's, owner
   // 2026-11-30: palms stood in it), not only off the decorative one: its centreline.
-  const drivableLane: Point[] = circuit.palmRows
-    ? pitLaneOf(circuit, profile, raw, track, definition).definition.points.map((p) => [
-        p.at.x,
-        p.at.z,
-      ])
-    : [];
+  const drivableLane: Point[] =
+    circuit.palmRows || circuit.treeLines
+      ? pitLaneOf(circuit, profile, raw, track, definition).definition.points.map((p) => [
+          p.at.x,
+          p.at.z,
+        ])
+      : [];
 
   const relative = realLocator(profile, circuit, FOOTPRINT_REACH);
   /** The run-off where a real point is (m, game): spots are measured from the barrier. */
@@ -759,7 +776,9 @@ function writeLayout(): void {
 
   // The places of the circuit's own props: footprints, or single points, in game coordinates.
   const places = Object.entries(circuit.places ?? {}).map(([name, where]) => {
-    if (typeof where !== 'number') return { name, ring: [toWorld(toProfile(where))] };
+    if (typeof where === 'object' && !('relation' in where)) {
+      return { name, ring: [toWorld(toProfile(where))] };
+    }
     const f = raw.features.find((g) => g.kind === 'place' && g.name === name);
     if (!f) throw new Error(`${name}: not in the data, run with --fetch`);
     const points = f.points.map((p) => toWorld(toProfile(p)));
@@ -793,6 +812,13 @@ function writeLayout(): void {
       .map((f) => simplify(f.points.map((p) => toWorld(toProfile(p))).slice(0, -1), SIMPLIFY))
       .filter((ring) => ring.length >= 3),
   ];
+
+  // Where the road runs under the streets: shares of the lap, and the courts open down there.
+  const dip = circuit.dip && {
+    from: circuit.dip.marks[0]![0] / profile.length,
+    to: circuit.dip.marks[circuit.dip.marks.length - 1]![0] / profile.length,
+    courts: circuit.dip.courts.map((ring) => ring.map((p) => toWorld(toProfile(p)))),
+  };
 
   const surroundings = circuit.surroundings
     ? parkLayers(
@@ -848,7 +874,7 @@ function writeLayout(): void {
   };
   const town = circuit.town
     ? townLayers(
-        raw,
+        tidied(raw, circuit),
         track,
         (p) => toWorld(toProfile(p)),
         [
@@ -869,6 +895,8 @@ function writeLayout(): void {
         circuit.treeGap ?? TREE_GAP,
         circuit.tightPlaces ? footprints : [],
         circuit.cityTrims ?? false,
+        treeLineSpots(circuit.treeLines ?? []).map((p) => toWorld(toProfile(p))),
+        roofsOf(circuit)?.map((p) => toWorld(toProfile(p))) ?? null,
       )
     : null;
   const shops = town ? shopsOf(raw, track, (p) => toWorld(toProfile(p)), town, footprints) : [];
@@ -881,6 +909,7 @@ function writeLayout(): void {
     `// — do not edit by hand: change the tool and re-run it (see 01_docs/themes.md).`,
     `import { vec2, type Vec2 } from '@altf1/shared';`,
     `import type { TrackSpot } from '../scenery/placement';`,
+    ...(circuit.dip ? [`import type { SunkenStretch } from '../scenery/ground';`] : []),
     ...(circuit.shops ? [`import type { ShopFront } from '../scenery/shops';`] : []),
     ``,
     `/** ${circuit.name}'s real grandstands (OSM \`building=grandstand\`): footprints beside the track. */`,
@@ -995,6 +1024,23 @@ function writeLayout(): void {
         ]
       : []),
     ...(town ? townLines(circuit.constName, town, pt) : []),
+    ...(dip
+      ? [
+          ``,
+          `/**`,
+          ` * Where the road runs under the streets, from \`from\` to \`to\` (shares of the lap), and the`,
+          ` * \`courts\` open to the sky down there, their ground at the road's own level.`,
+          ` */`,
+          `export const ${circuit.constName}_DIP = {`,
+          `  from: ${round(dip.from, 5)},`,
+          `  to: ${round(dip.to, 5)},`,
+          `  courts: [`,
+          ...dip.courts.map((ring) => `    [${ring.map(pt).join(', ')}],`),
+          `  ],`,
+          `} as const satisfies SunkenStretch;`,
+          ``,
+        ]
+      : []),
     ...(circuit.lawns
       ? [
           ``,
@@ -1244,6 +1290,8 @@ interface Town {
     base: number;
     name: string;
     landmark: string;
+    /** Under clay tiles, where the circuit knows (`roofs`). */
+    tiled?: boolean;
   }[];
   readonly sea: Point[][];
   readonly islands: Point[][];
@@ -1260,7 +1308,8 @@ interface Town {
  * the `tunnels` (they stand on their roofs) and where they'd stand on the stands, pits or pit lane
  * (`occupied` footprints, plus `laneReach` around their points) or on a `tight` one. The sea from the coastline
  * (OSM: land on the left) and the inland water, kept SEA_GAP beyond the wall; piers, pools and
- * trees clear of it.
+ * trees clear of it, those along the streets' `treeLines` where OSM has none. With `tiles` (a point
+ * in every building under clay tiles) each building says whether it is.
  */
 function townLayers(
   raw: RawScenery,
@@ -1277,6 +1326,8 @@ function townLayers(
   treeGap: number,
   tight: readonly Point[][],
   trims: boolean,
+  treeLines: readonly Point[],
+  tiles: readonly Point[] | null,
 ): Town {
   const world = (f: SceneryFeature): Point[] => f.points.map((p) => toWorld(p));
   const loc = ([x, z]: Point) => locateOnTrack(track, vec2(x, z));
@@ -1458,12 +1509,20 @@ function townLayers(
       (p) => ![...city.map((b) => b.points), ...tight].some((ring) => insidePolygon(p, ring)),
     );
   // The rows placed by hand: on land, off the buildings, stands and pits (the drivable lane too).
-  const rowPalms = palmSpots
-    .map((spot) => fromSpot(track, spot))
+  const rowPalms = [
+    ...palmSpots.map((spot) => fromSpot(track, spot)),
+    ...treeLines.filter((p) => nearest(palms, p) >= TREE_LINE_GAP),
+  ]
     .filter((p) => clearance(track, p) >= treeGap)
     .filter((p) => !onOccupied(p))
     .filter((p) => polylineDistance(p, drivableLane) >= laneReach / 2)
-    .filter((p) => ![...sea, ...city.map((b) => b.points)].some((ring) => insidePolygon(p, ring)));
+    .filter(
+      (p) =>
+        ![...sea, ...city.map((b) => b.points), ...(treeLines.length > 0 ? tight : [])].some(
+          (ring) => insidePolygon(p, ring),
+        ),
+    );
+  if (tiles) for (const b of city) b.tiled = tiles.some((p) => insidePolygon(p, b.points));
 
   return {
     city,
@@ -1474,6 +1533,71 @@ function townLayers(
     palms: [...palms, ...rowPalms],
     tunnel: tunnels.length === 1 ? tunnels[0]! : null,
   };
+}
+
+/** The distance from `p` to the nearest of `points`. */
+function nearest(points: readonly Point[], [x, z]: Point): number {
+  return Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - z)));
+}
+
+/** The trees of `lines`, [lat, lon]. */
+function treeLineSpots(lines: readonly TreeLine[]): [number, number][] {
+  return lines.flatMap(({ from, to, spacing }) => {
+    const perLon = 111320 * Math.cos((from[0] * Math.PI) / 180);
+    const length = Math.hypot((to[0] - from[0]) * 111132, (to[1] - from[1]) * perLon);
+    const count = Math.max(1, Math.round(length / spacing));
+    return Array.from({ length: count + 1 }, (_, i): [number, number] => [
+      from[0] + ((to[0] - from[0]) * i) / count,
+      from[1] + ((to[1] - from[1]) * i) / count,
+    ]);
+  });
+}
+
+/** `raw` without the trees and the doubled buildings the circuit leaves out. */
+function tidied(raw: RawScenery, { withoutTrees, singleBuildings }: CircuitConfig): RawScenery {
+  if (!withoutTrees && !singleBuildings) return raw;
+  const buildings = raw.features.filter((f) => f.kind === 'townBuilding' && f.points.length > 3);
+  /** Most of it lies under a building as tall, or taller: of two alike, the first stays. */
+  const doubled = (f: SceneryFeature): boolean =>
+    buildings.some((g) => {
+      const [own, other] = [f.height ?? TOWN_HEIGHT, g.height ?? TOWN_HEIGHT];
+      if (f === g || own > other || coveredBy(f.points, g.points) <= 0.5) return false;
+      return (
+        own < other ||
+        coveredBy(g.points, f.points) <= 0.5 ||
+        buildings.indexOf(g) < buildings.indexOf(f)
+      );
+    });
+  const out = new Set(singleBuildings ? buildings.filter(doubled) : []);
+  const felled = (f: SceneryFeature): boolean =>
+    f.kind === 'tree' &&
+    (withoutTrees ?? []).some(
+      ([lat, lon]) =>
+        Math.abs(f.points[0]![0] - lat) < TREE_MATCH &&
+        Math.abs(f.points[0]![1] - lon) < TREE_MATCH,
+    );
+  return { ...raw, features: raw.features.filter((f) => !out.has(f) && !felled(f)) };
+}
+
+/** The share of `ring` that lies in `other`, on a grid of points. */
+function coveredBy(ring: readonly Point[], other: readonly Point[]): number {
+  const box = (ps: readonly Point[]): [number, number, number, number] => {
+    const [us, vs] = [ps.map((p) => p[0]), ps.map((p) => p[1])];
+    return [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+  };
+  const [u0, u1, v0, v1] = box(ring);
+  const [a0, a1, b0, b1] = box(other);
+  if (u1 < a0 || a1 < u0 || v1 < b0 || b1 < v0) return 0;
+  const steps = Array.from({ length: 20 }, (_, i) => (i + 0.5) / 20);
+  const own = steps
+    .flatMap((u) => steps.map((v): Point => [u0 + (u1 - u0) * u, v0 + (v1 - v0) * v]))
+    .filter((p) => insidePolygon(p, ring));
+  return own.filter((p) => insidePolygon(p, other)).length / Math.max(1, own.length);
+}
+
+/** The points in the buildings under clay tiles (`roofs`: data/<id>.roofs.json); null: not known. */
+function roofsOf({ id, roofs }: CircuitConfig): readonly [number, number][] | null {
+  return roofs ? readJson<{ tiles: [number, number][] }>(roofsPath(id)).tiles : null;
 }
 
 /**
@@ -1647,11 +1771,15 @@ function townLines(constName: string, town: Town, pt: (p: readonly number[]) => 
     `  readonly name: string;`,
     `  /** Drawn with its own model (\`Landmark\` kinds in circuits.ts; empty: a plain building). */`,
     `  readonly landmark: string;`,
+    ...(town.city.some((b) => b.tiled !== undefined)
+      ? [`  /** Under clay tiles, or a flat roof. */`, `  readonly tiled: boolean;`]
+      : []),
     `}[] = [`,
     ...town.city.map(
       (b) =>
         `  { points: ${poly(b.points)}, height: ${round(b.height)}, base: ${b.base}, ` +
-        `name: ${JSON.stringify(b.name)}, landmark: ${JSON.stringify(b.landmark)} },`,
+        `name: ${JSON.stringify(b.name)}, landmark: ${JSON.stringify(b.landmark)}` +
+        `${b.tiled === undefined ? '' : `, tiled: ${b.tiled}`} },`,
     ),
     `];`,
     ``,

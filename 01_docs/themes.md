@@ -546,6 +546,19 @@ stands at turns 1, 6, 10 and 16 placed by hand (`lusailLayout.ts`, generated).
 The old town's paving, tiled roofs, the Facsal's planes, guard rails with catch fences; the
 monuments and walls are its props ([piacenza.md](piacenza.md#the-surroundings)).
 
+## Città Studi theme (`themes/cittaStudi.ts`, step 2.4x)
+
+Piacenza's pieces (paving, lawns, shops, guard rails with catch fences) with Milan's houses and the Politecnico as props
+([cittaStudi.md](cittaStudi.md#the-surroundings)). New, each an option no other circuit uses:
+
+- **Streets over a sunken road**: `withSunken` (`scenery/ground.ts`, tested) keeps the ground at the streets' height over the
+  layout's `<ID>_DIP`, and lowers its `courts` to the road; `groundCell` makes the ground's grid finer (4 m, not 8).
+- **`fineRoad`** (a props' or theme's flag): the road and the low kerbs are cut into pieces of 0.3 m across, so they don't cut through each
+  other where a tight bend climbs.
+- **`facades`**: the town's own walls and shutters; **`tiled`** on each building: a tiled roof or a flat one.
+
+## The town's pieces
+
 ### Lawns
 
 `ground.lawns` (an elevated ground only): outlines drawn in another surface over the ground, cut along its own

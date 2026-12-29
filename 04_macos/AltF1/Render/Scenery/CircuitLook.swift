@@ -416,6 +416,21 @@ struct CircuitLook: Sendable {
                 tiledRoofs: true, wallTrees: false, props: true,
                 air: RaceAir(bearing: 225, height: 52, cover: 0.3, haze: 1.9),
                 pitBuilding: PitBuilding(floors: 1, cladding: 0xE9E2D2, band: 0xC4161C))
+        case "cittaStudi":
+            // Città Studi (owner, 2026-12-28: "everything must be equal to reality"): Milan's university
+            // town, its blocks of flats of the 1920s to the 1960s (after a view over them of July 2025),
+            // under tiles or flat roofs as from above, its avenues' planes, guard rails, a hazy summer
+            // afternoon; the Politecnico, its tunnel and the monuments are its props.
+            CircuitLook(
+                ground: .paving, grass: (0x486A2C, 0x75964A), trees: [.init(.plane, 1)], parkTrees: 0, barrier: .armco,
+                hills: false, highland: nil, night: false,
+                facades: [
+                    (0xDDC79A, 0x6B5440), (0xC4B7A1, 0x6F7468), (0x875D50, 0xD8D0C2), (0xB07C70, 0x5A4A42),
+                    (0xCFCBC1, 0x5F6A70), (0xC6AC78, 0x4F6B52), (0xE2D9C6, 0x7A6A55), (0x75775B, 0xC9C4B2),
+                ],
+                tiledRoofs: true, wallTrees: false, props: true,
+                air: RaceAir(bearing: 235, height: 55, cover: 0.25, haze: 1.6),
+                pitBuilding: PitBuilding(floors: 1, cladding: 0xE6E5E0, band: 0x102C53))
         default:
             nil
         }

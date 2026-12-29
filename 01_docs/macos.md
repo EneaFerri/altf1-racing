@@ -526,9 +526,13 @@ circuit's walls (`WallStyle.streetWall`, Jeddah's) go all round the lap.
   the `brick` and `tiles` finishes, no line of trees behind the walls (`wallTrees` false: the layout plants its own),
   the shops' windows (`vitrine`) and their signs, written with Core Text on shared sheets (`SignSheets`).
 
+- **Città Studi** (2.4x, 2026-12-29; [cittaStudi.md](cittaStudi.md)): its props, as the web's; new, all opt-in: streets level
+  over a sunken road, with courts at its depth (`Ground.withCourts`, `scenery.dip`), a finer ground grid there (4 m), roofs tiled
+  building by building (`TownBuilding.tiled`), the road and kerbs cut finely across (`fineRoad`, `TrackMesh.finePiece`).
+
 ## Online (X.7)
 
-The app is one more client of the web's server (`npm run server`, protocol v33): Mac and browser
+The app is one more client of the web's server (`npm run server`, protocol v34): Mac and browser
 players share the same rooms, nothing changes on the server. Sub-steps: **X.7a** protocol and
 socket, X.7b the lobby menus (nickname → mode → circuit), X.7c online Free practice (prediction)
 and X.7d the online Grand Prix done, awaiting the owner's test with friends. How friends set it up

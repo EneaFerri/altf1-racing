@@ -817,6 +817,11 @@ Austin and Yas Marina: data, widths, difficulty, real run-offs, lap times, pit l
 
 No OpenF1 lap and no pole: traced on the town's real streets, scale 1, 8001 m ([piacenza.md](piacenza.md)).
 
+### Città Studi, a circuit of our own (`layouts/cittaStudi.ts`, step 2.4x)
+
+As Piacenza: Milan's real streets through the Politecnico, a tunnel under one of them, scale 1, 3122 m
+([cittaStudi.md](cittaStudi.md)).
+
 ## Adding a circuit
 
 One circuit per step (Phase 2.4, [roadmap.md](roadmap.md)). Every circuit is offered in every mode:

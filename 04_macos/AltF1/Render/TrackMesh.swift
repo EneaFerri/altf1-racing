@@ -164,7 +164,8 @@ enum TrackMesh {
         var paintedRunoff = MeshBuilder()
         var murals = scenery.murals.map { _ in MeshBuilder() }
 
-        ribbon(track, &asphalt, y: yAsphalt, tile: asphaltTile, across: asphaltTile) { s in (-s.halfWidth, s.halfWidth) }
+        let pieces = scenery.fineRoad ? Int((2 * track.maxHalfWidth / finePiece).rounded(.up)) : nil
+        ribbon(track, &asphalt, y: yAsphalt, tile: asphaltTile, across: asphaltTile, pieces: pieces) { s in (-s.halfWidth, s.halfWidth) }
         for side in [TrackSide.left, .right] {
             let k: Double = side == .right ? 1 : -1
             ribbon(track, &lines, y: yEdgeLine, tile: 1) { s in
@@ -203,12 +204,12 @@ enum TrackMesh {
     }
 
     /// Strip along the track within `band` (signed offsets, + = right), `y` above the road; V along
-    /// the track (`tile` m per repeat), U across 0..1 or in metres / `across`.
+    /// the track (`tile` m per repeat), U across 0..1 or in metres / `across`; in `pieces` across.
     private static func ribbon(
-        _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil,
+        _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil, pieces: Int? = nil,
         include: (Int) -> Bool = { _ in true }, _ band: (TrackSample) -> (Double, Double)
     ) {
-        ribbonAt(track, &builder, y: y, tile: tile, across: across, include: include) { s, _, _ in band(s) }
+        ribbonAt(track, &builder, y: y, tile: tile, across: across, pieces: pieces, include: include) { s, _, _ in band(s) }
     }
 
     /// Painted stretches closer than this are one (samples).
@@ -233,6 +234,9 @@ enum TrackMesh {
 
     /// A banked road's strips across: its tilt grows across it (Zandvoort's).
     private static let bankedColumns = 10
+    /// A fine road's strips across are this wide at most (m): the kerbs keep over it round tight bends
+    /// on a ramp (Città Studi).
+    private static let finePiece = 0.3
 
     /// The real run-off on `side` (`TrackSideInfo.bands`): grass, gravel and asphalt just where the
     /// physics has them, and the circuit's paint by the kerbs and murals only where the run-off is paved.
@@ -306,14 +310,14 @@ enum TrackMesh {
     /// run-off); `across` counts from the road's edge with `fromEdge`.
     private static func ribbonAt(
         _ track: Track, _ builder: inout MeshBuilder, y: Float, tile: Float, across: Float? = nil, fromEdge: Bool = false,
-        height: (TrackSample, Double) -> Double = surfaceHeight, include: (Int) -> Bool = { _ in true },
+        pieces: Int? = nil, height: (TrackSample, Double) -> Double = surfaceHeight, include: (Int) -> Bool = { _ in true },
         _ band: (TrackSample, Int, _ segment: Int) -> (Double, Double)
     ) {
         let samples = track.samples
         cutRibbon(track, &builder, y: y, tile: tile, height: height, include: include) { s, i, segment in
             let (from, to) = band(s, i, segment)
             let flat = samples[segment].bank == 0 && samples[(segment + 1) % samples.count].bank == 0
-            let columns = flat ? 1 : bankedColumns
+            let columns = pieces ?? (flat ? 1 : bankedColumns)
             return (0...columns).map { column in
                 let f = Float(column) / Float(columns)
                 let offset = from + (to - from) * Double(f)

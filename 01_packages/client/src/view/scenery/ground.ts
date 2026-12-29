@@ -249,6 +249,56 @@ export function withMoats(dry: (p: Vec2) => number, moats: readonly Moat[]): (p:
   };
 }
 
+/**
+ * A stretch of the lap under the streets, from `from` to `to` (shares of it), and the `courts` open to
+ * the sky down there (Città Studi: a ramp, the tunnel under Via Bonardi, the Trifoglio's court).
+ */
+export interface SunkenStretch {
+  readonly from: number;
+  readonly to: number;
+  readonly courts: readonly (readonly Vec2[])[];
+}
+
+/** `track` as the streets over its `sunken` stretch see it: level from one end of it to the other. */
+export function overSunken(track: Track, { from, to }: Omit<SunkenStretch, 'courts'>): Track {
+  const on = (s: TrackSample): boolean =>
+    s.distance >= from * track.length && s.distance <= to * track.length;
+  const ends = track.samples.filter(on);
+  const [a, b] = [ends[0]!, ends[ends.length - 1]!];
+  const level = (s: TrackSample): number =>
+    a.height + ((b.height - a.height) * (s.distance - a.distance)) / (b.distance - a.distance);
+  return { ...track, samples: track.samples.map((s) => (on(s) ? { ...s, height: level(s) } : s)) };
+}
+
+/**
+ * The ground where the road runs under the streets: theirs everywhere but in the `courts`, which lie
+ * at the sunken road's level. Settled under the road by `elevatedGround` like any other: what stands
+ * beside the ramps (walls, buildings) and over the tunnel hides its slopes.
+ */
+export function withSunken(
+  ground: (track: Track) => (p: Vec2) => number,
+  sunken: SunkenStretch,
+): (track: Track) => (p: Vec2) => number {
+  return (track) => {
+    const streets = ground(overSunken(track, sunken));
+    const { from, to, courts } = sunken;
+    const below = track.samples.filter(
+      (s) => s.distance >= from * track.length && s.distance <= to * track.length,
+    );
+    return (p) => {
+      if (!courts.some((ring) => insidePolygon(p, ring))) return streets(p);
+      let sum = 0;
+      let weights = 0;
+      for (const s of below) {
+        const w = 1 / ((s.position.x - p.x) ** 2 + (s.position.z - p.z) ** 2 + 25) ** 2;
+        sum += w * s.height;
+        weights += w;
+      }
+      return sum / weights;
+    };
+  };
+}
+
 /** The ground as a grid of heights: `cols` × `rows` vertices `cell` m apart from (minX, minZ). */
 export interface GroundGrid {
   readonly minX: number;
@@ -357,7 +407,7 @@ export function settleUnderRoad(grid: GroundGrid, track: Track, routes = false):
   return first;
 }
 
-/** The elevated ground's grid: cell (m) and how far it reaches past the track (m). */
+/** The elevated ground's grid: cell (m; `elevatedGround`'s default) and how far it reaches past the track (m). */
 const GRID_CELL = 8;
 const GRID_MARGIN = 400;
 
@@ -370,8 +420,9 @@ export function elevatedGround(
   track: Track,
   height: (p: Vec2) => number,
   routes = false,
+  cell = GRID_CELL,
 ): GroundGrid {
-  const grid = groundGrid(trackBounds(track, GRID_MARGIN), GRID_CELL, height);
+  const grid = groundGrid(trackBounds(track, GRID_MARGIN), cell, height);
   settleUnderRoad(grid, track, routes);
   return grid;
 }

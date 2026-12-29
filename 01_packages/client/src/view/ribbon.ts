@@ -23,12 +23,15 @@ export type Cuts = (
 
 /** Pieces a strip is cut into across a banked road, whose tilt grows across it (Zandvoort's). */
 const BANKED_PIECES = 8;
+/** A `fine` strip's pieces across are this wide at most (m). */
+const FINE_PIECE = 0.3;
 
 /**
  * Strip along the track within `band`, `y` above the road (each sample at its own height: 0 on a
  * flat track; tilted with it in a banked corner). V runs along the track (`metresPerRepeat` per repeat);
  * U spans the strip 0..1, or world metres / `metresAcross` when given (from the road's edge with
- * `fromEdge`). `include(i)` picks segments; `height`: the surface's, if not the road's own.
+ * `fromEdge`). `include(i)` picks segments; `height`: the surface's, if not the road's own. `fine`: cut
+ * across too, so that strips over one another keep apart round tight bends on a slope.
  */
 export function ribbon(
   track: Track,
@@ -41,19 +44,25 @@ export function ribbon(
     metresAcross,
     fromEdge = false,
     height = surfaceHeight,
+    fine = false,
   }: {
     include?: (segment: number) => boolean;
     metresAcross?: number;
     fromEdge?: boolean;
     height?: (s: TrackSample, offset: number) => number;
+    fine?: boolean;
   } = {},
 ): THREE.Mesh {
   const n = track.samples.length;
+  // As many at every sample of the strip, whatever its width there.
+  const widest = fine
+    ? Math.max(...track.samples.map((s, i) => Math.abs(band(s, i, i)[1] - band(s, i, i)[0])))
+    : 0;
   const cuts: Cuts = (s, i, segment) => {
     const [from, to] = band(s, i, segment);
     const banked =
       track.samples[segment]!.bank !== 0 || track.samples[(segment + 1) % n]!.bank !== 0;
-    const pieces = banked ? BANKED_PIECES : 1;
+    const pieces = fine ? Math.ceil(widest / FINE_PIECE) : banked ? BANKED_PIECES : 1;
     return Array.from({ length: pieces + 1 }, (_, piece) => {
       const f = piece / pieces;
       const offset = from + (to - from) * f;

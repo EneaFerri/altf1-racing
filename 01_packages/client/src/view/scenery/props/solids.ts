@@ -195,6 +195,8 @@ export interface CircuitProps {
   readonly kerbBlock?: number;
   /** Its kerbs in other colours, stretch by stretch. */
   readonly kerbStretches?: readonly KerbStretch[];
+  /** The road and its kerbs cut finely across: tight bends on a ramp (Città Studi). */
+  readonly fineRoad?: boolean;
   readonly paint?: RunoffPaint;
   readonly murals?: readonly Mural[];
   /** The grass's darker and lighter tones, when not a park's green. */

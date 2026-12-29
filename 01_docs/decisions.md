@@ -1050,3 +1050,14 @@
   circuits, whose murals keep their even bands.
 - **Some corners flat out again** at Singapore: a car running a little wide no longer finds a wall that isn't there. The real
   walls come first, as the owner asked.
+
+## 2026-12-29 — Città Studi, through the Politecnico (2.4x)
+
+- **The tunnel at its real place, deeper than the real one**: it is a footway, 3.3 m under the street. At 5 m the car and the camera
+  fit, with the street and its trams still on top at their own height. A tunnel elsewhere would not be the one asked for.
+- **Buildings cut back, not the road narrowed**: the campus's passages are 6–8 m wide. The road is 8 m at its narrowest,
+  so four buildings lose a slice (the Acquario 5 m, the others a metre at most); a narrower road leaves no room to pass.
+- **Only pictures from 2023 on** (owner): the campus was rebuilt in 2021 and older photographs show what is gone. Where none was
+  found (the tunnel's inside, the fronts of Buildings 25 and 26) the doc says so, instead of passing a guess off as real.
+- **A terrain model, not a surface one**: EU-DEM's 25 m cells count roofs and trees; in a flat town they gave slopes that aren't there.
+- **`fineRoad`, `singleBuildings`, `groundCell` opt-in**: they would do good elsewhere too, but would change the other 26 circuits.

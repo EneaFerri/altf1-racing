@@ -154,5 +154,11 @@
     "name": "Piacenza",
     "elevated": true,
     "length": 8001.2
+  },
+  {
+    "id": "cittaStudi",
+    "name": "Città Studi",
+    "elevated": true,
+    "length": 3122.1
   }
 ]

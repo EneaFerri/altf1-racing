@@ -117,6 +117,8 @@ public struct CircuitProps: Decodable, Sendable {
     /// The length of a kerb's block (m); nil: 1.5.
     public var kerbBlock: Double?
     public var kerbStretches: [KerbStretch]?
+    /// The road cut finely across: tight bends on a ramp (Città Studi).
+    public var fineRoad: Bool?
     public var paint: Paint?
     public var murals: [Mural]?
     public var grass: Grass?

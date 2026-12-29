@@ -2,6 +2,7 @@ import type { TrackDefinition } from '../types';
 import { AUSTIN } from './austin';
 import { BAKU } from './baku';
 import { BARCELONA } from './barcelona';
+import { CITTA_STUDI } from './cittaStudi';
 import { HUNGARORING } from './hungaroring';
 import { JEDDAH } from './jeddah';
 import { LAS_VEGAS } from './lasVegas';
@@ -29,6 +30,7 @@ import { ZANDVOORT } from './zandvoort';
 export * from './austin';
 export * from './baku';
 export * from './barcelona';
+export * from './cittaStudi';
 export * from './hungaroring';
 export * from './jeddah';
 export * from './lasVegas';
@@ -55,7 +57,7 @@ export * from './yasMarina';
 export * from './zandvoort';
 
 /**
- * The game's circuits, the real F1 ones and one of our own (Piacenza, on the town's real streets), in menu order: offered in every mode, single player and
+ * The game's circuits, the real F1 ones and two of our own (Piacenza and Città Studi, on the towns' real streets), in menu order: offered in every mode, single player and
  * online (one room list on the server), and drawn with a starting grid. Add a new circuit here
  * (01_docs/circuits.md). Those with real heights, and Miami's crest: 01_docs/elevation.md. The Test Ring (`TEST_TRACK`) is only the tests' fixture, never offered.
  */
@@ -86,4 +88,5 @@ export const GP_TRACKS: readonly TrackDefinition[] = [
   AUSTIN,
   YAS_MARINA,
   PIACENZA,
+  CITTA_STUDI,
 ];

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrack, MONACO, runoffAt, SAO_PAULO, TEST_TRACK } from '@altf1/shared';
+import { buildTrack, CITTA_STUDI, MONACO, runoffAt, SAO_PAULO, TEST_TRACK } from '@altf1/shared';
+import { CITTA_STUDI_LAND } from '../themes/cittaStudiLand';
+import { CITTA_STUDI_DIP } from '../themes/cittaStudiLayout';
 import { SAO_PAULO_THEME } from '../themes/saoPaulo';
 import {
   elevatedGround,
@@ -8,10 +10,13 @@ import {
   groundGrid,
   LAKE_DEPTH,
   lakeLevel,
+  landGroundHeight,
+  overSunken,
   settleUnderRoad,
   SHORE_BAND,
   trackGroundHeight,
   withLakes,
+  withSunken,
   type GroundGrid,
 } from './ground';
 import { clearance, trackBounds } from './placement';
@@ -133,5 +138,32 @@ describe('lakes on the land', () => {
     expect(ground({ x: 100 + SHORE_BAND + 5, z: 50 })).toBe(
       dry({ x: 100 + SHORE_BAND + 5, z: 50 }),
     );
+  });
+});
+
+describe('withSunken', () => {
+  // Città Studi: the ramp, the tunnel under Via Bonardi, the Trifoglio's court.
+  const track = buildTrack(CITTA_STUDI);
+  const { from, to } = CITTA_STUDI_DIP;
+  const land = landGroundHeight(CITTA_STUDI_LAND, []);
+  const streets = land(overSunken(track, CITTA_STUDI_DIP));
+  const ground = withSunken(land, CITTA_STUDI_DIP)(track);
+  const road = track.samples
+    .filter((s) => s.distance >= from * track.length && s.distance <= to * track.length)
+    .map((s) => s.height);
+
+  it('levels the lap over its sunken stretch, and nothing else of it', () => {
+    const over = overSunken(track, CITTA_STUDI_DIP).samples;
+    const changed = over.filter((s, i) => s.height !== track.samples[i]!.height);
+    expect(changed.every((s) => s.distance / track.length >= from)).toBe(true);
+    expect(changed.every((s) => s.distance / track.length <= to)).toBe(true);
+    expect(Math.max(...over.map((s, i) => s.height - track.samples[i]!.height))).toBeGreaterThan(4);
+  });
+
+  it('keeps the streets at their level over the tunnel, the courts at the road’s', () => {
+    const bonardi = { x: -250, z: -263 };
+    expect(ground(bonardi)).toBe(streets(bonardi));
+    expect(ground(bonardi) - Math.min(...road)).toBeGreaterThan(4);
+    expect(Math.abs(ground({ x: -262, z: -326 }) - Math.min(...road))).toBeLessThan(0.6);
   });
 });

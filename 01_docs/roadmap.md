@@ -463,7 +463,13 @@ the owner adds the circuit's PNG to `03_F1Circuits/` and picks its width factor.
   that swoop as the real ones ([themes.md](themes.md#four-circuits-real-paint)). Web, server and Mac, protocol v33; no other
   circuit changed. Awaiting the owner's review.
 
-25 of the 26 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
+- 2.4x ✅ **Città Studi** (owner 2026-12-28: "a new circuit through Città Studi, among the Politecnico's buildings in its main
+  campus, in the tunnel from Building 2 to the Trifoglio, then on to Buildings 25 and 26 and back; everything must be equal to
+  reality", photographs from 2023 on) — our second circuit on real streets: 3122 m, 16 corners, the tunnel under Via
+  Bonardi and the Trifoglio's court below the streets, 955 buildings on their footprints, the campus and the shops modelled one by one
+  ([cittaStudi.md](cittaStudi.md)). Web, server and Mac, protocol v34; no other circuit changed. Awaiting the owner's review.
+
+25 of the 27 circuits cover the 2026 calendar. Next, if the owner wants them: Imola, and Istanbul and
 Portimão, back in 2027 (no OpenF1 laps yet).
 
 ### 2.5 — Lap records

@@ -1,7 +1,7 @@
 import { box, moved, prism, sheet, steps, tube, type P3, type Solid } from './solids';
 
 /**
- * Parts of old Italian buildings (Piacenza's), in a prop's frame: arches, battlements, gabled naves,
+ * Parts of old Italian buildings (Piacenza's, the Politecnico's), in a prop's frame: arches, battlements, gabled naves,
  * hipped roofs, towers. Pure.
  */
 
@@ -79,15 +79,13 @@ const pane = (finish: string, y: number, wide: number, tall: number, z: number):
   );
 
 /**
- * Rows of small framed windows on every side of an outline (`ring`), as old palaces have them:
- * one row at each of `sills` (m), a window about every `bay` m, `wide` × `tall`.
+ * What `make` draws on every side of an outline (`ring`), once about every `bay` m, in the wall's own
+ * frame: facing out (+z), its foot at y = 0.
  */
-export function windowRows(
-  o: { readonly frame: string; readonly glass: string },
+export function alongWalls(
   ring: readonly (readonly [number, number])[],
-  sills: readonly number[],
   bay: number,
-  [wide, tall]: readonly [number, number],
+  make: () => readonly Solid[],
 ): Solid[] {
   const area = ring.reduce((sum, [x, z], i) => {
     const [bx, bz] = ring[(i + 1) % ring.length]!;
@@ -102,17 +100,28 @@ export function windowRows(
     const k = Math.sign(area) / length;
     const yaw = Math.atan2((bz - z) * k, (x - bx) * k);
     return Array.from({ length: count }, (_, j) => (j + 0.5) / count).flatMap((f) =>
-      moved(
-        sills.flatMap((sill): Solid[] => [
-          pane(o.frame, sill - 0.25, wide + 0.5, tall + 0.5, 0.06),
-          pane(o.glass, sill, wide, tall, 0.1),
-        ]),
-        [x + (bx - x) * f, 0, z + (bz - z) * f],
-        yaw,
-      ),
+      moved(make(), [x + (bx - x) * f, 0, z + (bz - z) * f], yaw),
     );
   });
 }
+
+/**
+ * Rows of small framed windows on every side of an outline (`ring`), as old palaces have them:
+ * one row at each of `sills` (m), a window about every `bay` m, `wide` × `tall`.
+ */
+export const windowRows = (
+  o: { readonly frame: string; readonly glass: string },
+  ring: readonly (readonly [number, number])[],
+  sills: readonly number[],
+  bay: number,
+  [wide, tall]: readonly [number, number],
+): Solid[] =>
+  alongWalls(ring, bay, () =>
+    sills.flatMap((sill): Solid[] => [
+      pane(o.frame, sill - 0.25, wide + 0.5, tall + 0.5, 0.06),
+      pane(o.glass, sill, wide, tall, 0.1),
+    ]),
+  );
 
 /** Ghibelline (swallowtail) battlements along x, their foot at `y`, their front at `z`. */
 export function swallowtails(finish: string, length: number, y: number, z: number): Solid[] {

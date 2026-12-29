@@ -39,6 +39,10 @@ const MARGIN = 400;
 /** OpenTopoData's limits: points per call, and a pause between calls (ms). */
 const PER_CALL = 100;
 const PAUSE = 1100;
+/** Regione Lombardia's terrain model (its map server, in UTM 32 N), and the points per call. */
+const LOMBARDY =
+  'https://www.cartografia.servizirl.it/arcgis2/rest/services/BaseMap/DTM5_RL_img/ImageServer/getSamples';
+const PER_LOMBARDY_CALL = 1000;
 /** Gradients are measured over this distance (m). */
 const GRADIENT_RUN = 50;
 /** The client's land grid: cell (m, game), how far past the track it reaches (m), and the height
@@ -76,14 +80,18 @@ async function fetchTerrain(): Promise<void> {
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < cols; j++) points.push([lat0 + i * dLat, lon0 + j * dLon]);
   }
+  const lombardy = circuit.dem === 'dtm5lombardia';
+  const perCall = lombardy ? PER_LOMBARDY_CALL : PER_CALL;
   console.log(
-    `${circuit.name}: ${rows} × ${cols} land heights, ${Math.ceil(points.length / PER_CALL)} calls`,
+    `${circuit.name}: ${rows} × ${cols} land heights, ${Math.ceil(points.length / perCall)} calls`,
   );
   const heights: (number | null)[] = [];
-  for (let k = 0; k < points.length; k += PER_CALL) {
-    const batch = points.slice(k, k + PER_CALL);
+  for (let k = 0; k < points.length; k += perCall) {
+    const batch = points.slice(k, k + perCall);
     const locations = batch.map(([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`).join('|');
-    const results = await get(`${API}?locations=${locations}`);
+    const results = lombardy
+      ? await lombardySamples(batch)
+      : await get(`${API}?locations=${locations}`);
     heights.push(...results.map((e) => (e === null ? null : Math.round(e * 10) / 10)));
     await new Promise((resolve) => setTimeout(resolve, PAUSE));
   }
@@ -99,6 +107,51 @@ async function fetchTerrain(): Promise<void> {
     heights,
   };
   writeFileSync(terrainPath(circuit.id), JSON.stringify(terrain) + '\n');
+}
+
+/** [lat, lon] in UTM zone 32 N (m), to the centimetre. */
+function utm32([lat, lon]: readonly [number, number]): [number, number] {
+  const [a, e2, k0] = [6378137, 0.00669438, 0.9996];
+  const p = (lat * Math.PI) / 180;
+  const second = e2 / (1 - e2);
+  const n = a / Math.sqrt(1 - e2 * Math.sin(p) ** 2);
+  const t = Math.tan(p) ** 2;
+  const c = second * Math.cos(p) ** 2;
+  const d = (((lon - 9) * Math.PI) / 180) * Math.cos(p);
+  const meridian =
+    a *
+    ((1 - e2 / 4 - (3 * e2 ** 2) / 64) * p -
+      ((3 * e2) / 8 + (3 * e2 ** 2) / 32) * Math.sin(2 * p) +
+      ((15 * e2 ** 2) / 256) * Math.sin(4 * p));
+  const north = d ** 2 / 2 + ((5 - t + 9 * c + 4 * c ** 2) * d ** 4) / 24;
+  return [
+    500000 + k0 * n * (d + ((1 - t + c) * d ** 3) / 6),
+    k0 * (meridian + n * Math.tan(p) * north),
+  ];
+}
+
+/** The heights of Regione Lombardia's terrain model at these points, in their order. */
+async function lombardySamples(
+  points: readonly (readonly [number, number])[],
+): Promise<(number | null)[]> {
+  const geometry = { points: points.map(utm32), spatialReference: { wkid: 32632 } };
+  const response = await fetch(LOMBARDY, {
+    method: 'POST',
+    body: new URLSearchParams({
+      geometry: JSON.stringify(geometry),
+      geometryType: 'esriGeometryMultipoint',
+      returnFirstValueOnly: 'true',
+      interpolation: 'RSP_BilinearInterpolation',
+      f: 'json',
+    }),
+  });
+  const { samples } = (await response.json()) as {
+    samples?: { locationId: number; value: string }[];
+  };
+  if (!samples) throw new Error(`Regione Lombardia's terrain model: HTTP ${response.status}`);
+  const heights = points.map((): number | null => null);
+  for (const s of samples) heights[s.locationId] = Number(s.value) || null;
+  return heights;
 }
 
 /** One OpenTopoData call: the heights, null where it has no land (the sea); retried when busy. */
@@ -119,7 +172,7 @@ async function get(url: string): Promise<(number | null)[]> {
 function report(): void {
   const profile = readJson<CircuitProfile>(profilePath(circuit.id));
   const terrain = terrainOf(circuit);
-  const { heights, offset, land } = alignHeights(profile, terrain, circuit.lowestHeight);
+  const { heights, offset, land } = alignHeights(profile, terrain, circuit);
   const n = heights.length;
   const at = (i: number): number => Math.round(i * profile.spacing);
   /** The circuit's named place nearest to distance `d` (its width marks carry corner names). */

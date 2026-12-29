@@ -24,8 +24,10 @@ const BAY = 3.2;
 const FLOOR = 3.2;
 /** Buildings taller than this get the modern glass facade (m). */
 const TOWER = 45;
-/** Riviera facades: wall and shutter colours. */
-const FACADES: readonly (readonly [string, string])[] = [
+/** A town's facades: wall and shutter colours. */
+export type Facades = readonly (readonly [wall: string, shutter: string])[];
+/** The Riviera's, where a circuit has none of its own. */
+const FACADES: Facades = [
   ['#efe2c4', '#5e7d4f'], // cream, green shutters
   ['#e2ad6a', '#7a4b2c'], // ochre, brown
   ['#eaa98f', '#5e7d4f'], // salmon pink, green
@@ -65,19 +67,23 @@ export interface TownBuilding {
   readonly points: readonly Vec2[];
   readonly height: number;
   readonly base: number;
+  /** Under clay tiles or a flat roof, where known (Città Studi); else by its height. */
+  readonly tiled?: boolean;
 }
 
 /**
  * Every building as walls and a flat roof, merged into one mesh per material (few draw calls):
  * pastel facades picked per building (seeded), glass for towers, terracotta or concrete roofs. At
  * `night`: dark walls with lit windows (unlit material: they glow by themselves), dark roofs. `tiled`:
- * hipped roofs of clay tiles on the low ones (`hipRoof`).
+ * hipped roofs of clay tiles (`hipRoof`) on the low ones, or on those that say so. `facades`: the
+ * town's own colours by day.
  */
 export function createCity(
   buildings: readonly TownBuilding[],
   seed: number,
   night = false,
   tiled = false,
+  facades: Facades = FACADES,
 ): THREE.Group {
   const random = seededRandom(seed);
   const walls = night
@@ -86,7 +92,7 @@ export function createCity(
           new Builder(glowing(createNightFacadeTexture(wall, share, seed + i)), NIGHT_WINDOWS),
       )
     : [
-        ...FACADES.map(([wall, shutter]) => new Builder(lit(createFacadeTexture(wall, shutter)))),
+        ...facades.map(([wall, shutter]) => new Builder(lit(createFacadeTexture(wall, shutter)))),
         new Builder(lit(createGlassFacadeTexture())),
       ];
   const roofs = night
@@ -103,8 +109,9 @@ export function createCity(
     const facade = b.height > TOWER ? walls.length - 1 : Math.floor(random() * (walls.length - 1));
     const top = b.base + b.height;
     walls[facade]!.walls(b.points, b.base, top);
-    const roof = roofs[b.height > 20 ? 1 : 0]!;
-    const hip = tiled && b.height <= 20 ? hipRoof(b.points) : null;
+    const pitched = tiled && (b.tiled ?? b.height <= 20);
+    const roof = roofs[(b.tiled ?? b.height <= 20) ? 0 : 1]!;
+    const hip = pitched ? hipRoof(b.points) : null;
     if (hip) {
       roof.slopes(b.points, hip.inner, top, hip.rise, TILES_TILE);
       roof.polygon(hip.inner, top + hip.rise, TILES_TILE);

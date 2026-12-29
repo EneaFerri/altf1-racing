@@ -335,3 +335,7 @@ Sakhir, Hungaroring, Zandvoort, Madrid).
 
 Piacenza (2.4r) has no lap to take z from: its road follows the land (EU-DEM), smoothed (`landRoad`), 15.7 m between
 its ends, +2.4% / −5.3% at the steepest.
+
+Città Studi (2.4x) follows the land too, from Regione Lombardia's 5 m terrain model (`dtm5lombardia`): 115.9–118.8 m. Its
+`dip` takes the road 5 m under the streets, 11.7% at the steepest; the streets above keep their own height
+([cittaStudi.md](cittaStudi.md#how-it-is-made)).

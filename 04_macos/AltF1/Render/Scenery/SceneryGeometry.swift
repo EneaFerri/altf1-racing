@@ -140,15 +140,18 @@ nonisolated enum SceneryGeometry {
         if !covers.isEmpty { clear(&scenery, track, of: covers) }
         let sea = scenery.sea ?? []
         let lakes = scenery.surroundings?.lakes ?? []
-        // The ground: the real land, its lakes sunk into it; level under a bridge.
-        let onGround = look.bridge.map { Ground.under(bridge: $0, of: track) } ?? track
+        // The ground: the real land, its lakes sunk into it; level under a bridge and over a tunnel.
+        let level = look.bridge ?? scenery.dip.map { $0.from...$0.to }
+        let onGround = level.map { Ground.under(bridge: $0, of: track) } ?? track
         let laneOnGround = look.bridge.map { Ground.under(bridge: $0, of: pitLane) } ?? pitLane
-        let dry = Ground.onLand(onGround, land, sea: look.inlandWater ? [] : sea)
+        let streets = Ground.onLand(onGround, land, sea: look.inlandWater ? [] : sea)
+        let dry = scenery.dip.map { Ground.withCourts(streets, track, $0) } ?? streets
         let lakeLevels = lakes.map { Ground.lakeLevel(dry, $0) }
         let waters = lakes + (look.inlandWater ? sea : [])
         // Settled under the pit lane in every mode: it is drawn at its heights.
         let moated = Ground.withMoats(waters.isEmpty ? dry : Ground.withLakes(dry, waters), scenery.moats ?? [])
-        let grid = Ground.grid(laneOnGround, height: moated, routes: true)
+        // The ramps down to a tunnel run between buildings half a metre from the road.
+        let grid = Ground.grid(laneOnGround, height: moated, routes: true, cell: scenery.dip == nil ? 8 : 4)
         let ground: (Vec2) -> Double = { grid.height($0) ?? 0 }
         // The town's water: the sea at 0, or inland, each piece at its own level.
         var waterLevel: (Vec2) -> Double = { _ in 0 }
@@ -623,13 +626,14 @@ nonisolated enum SceneryGeometry {
                 } else {
                     parts[.facade(pick)].walls(ring, bottom: Float(b.base), top: top)
                 }
-                if look.tiledRoofs, b.height <= 20 {
+                let tiled = b.tiled ?? (b.height <= 20)
+                if look.tiledRoofs, tiled {
                     addTiledRoof(&parts, ring, top: top)
                 } else if domes.contains(index) {
                     if case .mexico = look.landmarks { addSmoothDome(&parts, ring, top: top) } else { addDome(&parts, ring, top: top) }
                 } else {
-                    let slab = b.height <= 20 && look.flatRoofs > 0 && roofs.next() < look.flatRoofs
-                    parts[slab ? .roofSlab : b.height > 20 ? .roofFlat : .roofTiles].polygon(ring, y: top)
+                    let slab = tiled && look.flatRoofs > 0 && roofs.next() < look.flatRoofs
+                    parts[slab ? .roofSlab : tiled ? .roofTiles : .roofFlat].polygon(ring, y: top)
                     if slab, case .mexico = look.landmarks { addWaterTank(&parts, ring, top: top, &tanks) }
                 }
             }

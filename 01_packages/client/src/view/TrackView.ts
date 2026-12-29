@@ -288,6 +288,7 @@ function createRoad(
   const height = beside
     ? (s: TrackSample, offset: number): number => laneSurfaceHeight(track, s, offset)
     : surfaceHeight;
+  const { fineRoad: fine = false } = theme;
   const meshes: THREE.Mesh[] = [
     ribbon(
       road,
@@ -295,7 +296,7 @@ function createRoad(
       route < 0 ? Y_ASPHALT : Y_ASPHALT - 0.002,
       (beside && materials.lane) ?? materials.asphalt,
       ASPHALT_TILE,
-      { include, metresAcross: ASPHALT_TILE, height },
+      { include, metresAcross: ASPHALT_TILE, height, fine: route < 0 && fine },
     ),
   ];
   const { block, colors } = theme.kerb;
@@ -362,6 +363,7 @@ function createRoad(
       // One repeat = every colour.
       ribbon(road, kerbBand, Y_KERB, materials.lowKerb, block * colors.length, {
         include: colored(-1),
+        fine,
       }),
       ...stretches.flatMap((stretch, k) =>
         stretch.side !== side
@@ -369,6 +371,7 @@ function createRoad(
           : [
               ribbon(road, kerbBand, Y_KERB, materials.kerbs[k]!, block * stretch.colors.length, {
                 include: colored(k),
+                fine,
               }),
             ],
       ),

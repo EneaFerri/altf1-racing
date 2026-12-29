@@ -1,3 +1,4 @@
+import { parked } from './kit';
 import { archPanel, hipped, nave, windowRows } from './masonry';
 import { box, moved, pipe, prism, sheet, sign, steps, tube, type P3, type Solid } from './solids';
 
@@ -176,27 +177,6 @@ export function porticoBlock(
       [1.4, 1.5],
     ),
     box(trim, [0, top + 0.18, 0.2], [length + 1.2, 0.36, slats ? 3.4 : 2]),
-  ];
-}
-
-/** A parked car, `length` m long along x. */
-function parked(paint: string, length = 4.3, cabin = 0.5): Solid[] {
-  return [
-    box(paint, [0, 0.62, 0], [length, 0.55, 1.75]),
-    box('shopDoor', [-length * 0.04, 1.08, 0], [length * cabin, 0.46, 1.5]),
-    box(paint, [-length * 0.05, 1.33, 0], [length * cabin * 0.82, 0.07, 1.42]),
-    ...[-1, 1].flatMap((k) =>
-      [-1, 1].map((s) =>
-        tube(
-          'shopDark',
-          [k * length * 0.31, 0.33, s * 0.7],
-          [k * length * 0.31, 0.33, s * 0.92],
-          0.33,
-          0.33,
-          12,
-        ),
-      ),
-    ),
   ];
 }
 

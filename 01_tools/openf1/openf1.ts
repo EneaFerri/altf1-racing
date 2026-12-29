@@ -173,6 +173,8 @@ export const rawPath = (id: string): string => join(HERE, 'data', `${id}.openf1.
 export const tracePath = (id: string): string => join(HERE, 'data', `${id}.trace.json`);
 export const osmPath = (id: string): string => join(HERE, 'data', `${id}.osm.json`);
 export const sceneryPath = (id: string): string => join(HERE, 'data', `${id}.scenery.json`);
+/** The buildings under clay tiles, a point in each (`CircuitConfig.roofs`). */
+export const roofsPath = (id: string): string => join(HERE, 'data', `${id}.roofs.json`);
 export const terrainPath = (id: string): string => join(HERE, 'data', `${id}.terrain.json`);
 export const profilePath = (id: string): string => join(HERE, 'data', `${id}.json`);
 export const layoutPath = (id: string): string =>

@@ -169,6 +169,33 @@ public enum Ground {
         }
     }
 
+    /// The ground where the road runs under the streets (the web's `withSunken`; Città Studi's): `streets`,
+    /// the ground of the lap level over its `dip` (`under(bridge:of:)`), but at the sunken road's own
+    /// level in the dip's courts.
+    public static func withCourts(
+        _ streets: @escaping @Sendable (Vec2) -> Double, _ track: Track, _ dip: CircuitScenery.Dip
+    ) -> @Sendable (Vec2) -> Double {
+        let below = track.samples.filter { $0.distance >= dip.from * track.length && $0.distance <= dip.to * track.length }
+            .map { (at: $0.position, height: $0.height) }
+        let courts = dip.courts.map { (ring: $0, bounds: polygonBounds($0)) }
+        return { p in
+            let open = courts.contains { court in
+                let b = court.bounds
+                return p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ && insidePolygon(p, court.ring)
+            }
+            if !open { return streets(p) }
+            var sum = 0.0
+            var weights = 0.0
+            for (at, height) in below {
+                let d2 = (at.x - p.x) * (at.x - p.x) + (at.z - p.z) * (at.z - p.z) + 25
+                let w = 1 / (d2 * d2)
+                sum += w * height
+                weights += w
+            }
+            return sum / weights
+        }
+    }
+
     /// The ground as a grid of heights: `cols` × `rows` vertices `cell` m apart from (minX, minZ).
     public struct Grid: Sendable {
         public let minX: Double
@@ -200,12 +227,13 @@ public enum Ground {
         }
     }
 
-    /// The ground an elevated track is drawn on: `height` on an 8 m grid reaching 400 m past the
+    /// The ground an elevated track is drawn on: `height` on a grid of `cell` m reaching 400 m past the
     /// track, lowered wherever its triangles would rise over the road or its run-off (with
     /// `routes`, over the pit lane too). Rows are computed in parallel.
-    public static func grid(_ track: Track, height: @escaping @Sendable (Vec2) -> Double, routes: Bool = false) -> Grid {
+    public static func grid(
+        _ track: Track, height: @escaping @Sendable (Vec2) -> Double, routes: Bool = false, cell: Double = 8
+    ) -> Grid {
         let area = trackBounds(track, margin: 400)
-        let cell = 8.0
         let cols = Int(((area.maxX - area.minX) / cell).rounded(.up)) + 1
         let rows = Int(((area.maxZ - area.minZ) / cell).rounded(.up)) + 1
         var heights = [Double](repeating: 0, count: cols * rows)

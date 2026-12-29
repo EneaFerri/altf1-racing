@@ -58,6 +58,7 @@ import {
   createPiers,
   createPools,
   createSea,
+  type Facades,
   type TownBuilding,
 } from '../scenery/town';
 import { BOWL_PIECE, BOWL_REACH, createStadium } from '../scenery/stadium';
@@ -193,6 +194,8 @@ export type RealCircuitLook = Omit<TrackTheme, 'wallStyle' | 'scenery'> & {
   readonly brakeBoards?: boolean;
   /** The town's low houses under hipped roofs of clay tiles, not flat ones (Piacenza). */
   readonly tiledRoofs?: boolean;
+  /** The town's own walls and shutters by day, when not the Riviera's (Città Studi). */
+  readonly facades?: Facades;
   /**
    * A night race (Singapore, Las Vegas): floodlight poles behind the walls, one every
    * `floodlightSpacing` m per side, and stars. The dark sky and bright light are the look's own.
@@ -220,6 +223,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
     crowd,
     brakeBoards = false,
     tiledRoofs = false,
+    facades,
     night,
     ...theme
   } = look;
@@ -246,7 +250,7 @@ export function realCircuitTheme(scenery: RealCircuitScenery, look: RealCircuitL
         steppedStands,
         pitBuilding,
         backdrop,
-        { stadium, extra, crowd, tiledRoofs, pitLane: theme.pitLane },
+        { stadium, extra, crowd, tiledRoofs, facades, pitLane: theme.pitLane },
         ground,
         night !== undefined,
         wet ? lakes.map((ring) => ({ ring, level: lakeLevel(wet(track), ring) })) : [],
@@ -272,7 +276,15 @@ export function withProps(
   props: CircuitProps,
   look: Omit<
     RealCircuitLook,
-    'kerb' | 'runoff' | 'murals' | 'ground' | 'extra' | 'crowd' | 'edgeLineInset' | 'pitLane'
+    | 'kerb'
+    | 'runoff'
+    | 'murals'
+    | 'ground'
+    | 'extra'
+    | 'crowd'
+    | 'edgeLineInset'
+    | 'pitLane'
+    | 'fineRoad'
   > & {
     readonly ground: Pick<
       TrackTheme['ground'],
@@ -281,7 +293,7 @@ export function withProps(
       Partial<Pick<TrackTheme['ground'], 'surface' | 'tile'>>;
   },
 ): RealCircuitLook {
-  const { paint, murals, grass, crowd, pitLane } = props;
+  const { paint, murals, grass, crowd, pitLane, fineRoad } = props;
   const { ground, ...rest } = look;
   const surface = ground.surface ?? (() => tonedGrassSurface(grass!.dark, grass!.light));
   return {
@@ -319,6 +331,7 @@ export function withProps(
     }),
     ...(crowd && { crowd: crowdSurface(crowd.seat, crowd.shirts) }),
     ...(pitLane && { pitLane }),
+    ...(fineRoad && { fineRoad }),
     extra: (track, height) => {
       const { objects, covers } = propsOf(props, track, height);
       return { objects, covers, clears: covers };
@@ -435,7 +448,7 @@ function buildScenery(
   steppedStands: boolean,
   pitBuilding: RealCircuitLook['pitBuilding'],
   backdrop: RealCircuitLook['backdrop'],
-  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd' | 'tiledRoofs' | 'pitLane'>,
+  own: Pick<RealCircuitLook, 'stadium' | 'extra' | 'crowd' | 'tiledRoofs' | 'facades' | 'pitLane'>,
   ground: Ground,
   night: boolean,
   lakes: readonly { readonly ring: readonly Vec2[]; readonly level: number }[],
@@ -623,6 +636,7 @@ function buildScenery(
         11,
         night,
         own.tiledRoofs,
+        own.facades,
       ),
       onWater(createYachts(boats, 19)),
       onWater(createSea(town.sea, town.islands, night)),

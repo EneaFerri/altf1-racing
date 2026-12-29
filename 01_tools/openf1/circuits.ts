@@ -118,6 +118,13 @@ export interface PalmRow {
   readonly spacing: number;
 }
 
+/** A line of trees OSM lacks, seen on an aerial photograph: from one end to the other, one every `spacing` m. */
+export interface TreeLine {
+  readonly from: readonly [lat: number, lon: number];
+  readonly to: readonly [lat: number, lon: number];
+  readonly spacing: number;
+}
+
 /**
  * The circuit's own OSM ways, where no `type=circuit` relation groups them (Jeddah's): the lap's
  * ways (the F1 layout only: not the other series' variants) and the pit lane's.
@@ -151,6 +158,18 @@ export interface Moat {
   readonly place: string;
   readonly level: number;
   readonly ring: readonly (readonly [lat: number, lon: number])[];
+}
+
+/**
+ * A stretch of a lap of our own that runs under the streets (Città Studi's: a ramp down, the tunnel
+ * under Via Bonardi, the court of the Trifoglio, a ramp up), too narrow for the DEM.
+ */
+export interface Dip {
+  readonly place: string;
+  /** Marks along the lap: [real m from the line, m under the street], the first and last at 0. */
+  readonly marks: readonly (readonly [at: number, depth: number])[];
+  /** Open to the sky down there, at the road's own level ([lat, lon] outlines); elsewhere the streets. */
+  readonly courts: readonly (readonly (readonly [lat: number, lon: number])[])[];
 }
 
 /**
@@ -198,9 +217,10 @@ export interface CircuitConfig {
   readonly elevation?: boolean;
   /**
    * The land's heights (OpenTopoData dataset): EU-DEM 25 m by default (Europe only); SRTM 30 m
-   * elsewhere (São Paulo). See terrain.ts.
+   * elsewhere (São Paulo). Or Regione Lombardia's terrain model (Città Studi): bare ground, no roofs
+   * in it. See terrain.ts.
    */
-  readonly dem?: 'eudem25m' | 'srtm30m';
+  readonly dem?: 'eudem25m' | 'srtm30m' | 'dtm5lombardia';
   /**
    * With elevation: the track's lowest point is this high (m above sea level) instead of the median
    * fit on the land (Monaco: the harbour front on its quay, owner's choice).
@@ -226,6 +246,8 @@ export interface CircuitConfig {
    * (`TrackDefinition.crossing`, 01_docs/track.md#crossings).
    */
   readonly crossing?: { readonly under: number; readonly over: number; readonly rise: number };
+  /** With elevation: where the road goes down under the streets and up again (Città Studi). */
+  readonly dip?: Dip;
   /**
    * With elevation: the surface of the circuit's own sea (m above the oceans), when not 0: Baku's
    * Caspian, at -29 m (SRTM). Heights are then kept above it, where the sea is drawn (terrainOf).
@@ -436,6 +458,20 @@ export interface CircuitConfig {
   readonly landmarks?: readonly Landmark[];
   /** Town circuits: palms in rows along the track, placed by hand (Jeddah's Corniche). */
   readonly palmRows?: readonly PalmRow[];
+  /** Town circuits: the streets' trees OSM lacks (Città Studi's avenues). */
+  readonly treeLines?: readonly TreeLine[];
+  /** Town circuits: OSM's trees left out ([lat, lon]), where the game's road or roofs leave them no room. */
+  readonly withoutTrees?: readonly (readonly [lat: number, lon: number])[];
+  /**
+   * Town circuits: of two buildings OSM maps one on the other, only the taller is built (Città Studi's
+   * Physics department, mapped twice): their fronts would flicker.
+   */
+  readonly singleBuildings?: boolean;
+  /**
+   * Town circuits: the buildings under clay tiles, a point in each, in data/<id>.roofs.json (read off
+   * an aerial photograph); the others have flat roofs.
+   */
+  readonly roofs?: boolean;
   /** Town circuits: old town walls along the track, placed by hand (Baku's). */
   readonly cityWalls?: readonly HandWall[];
   /** Stadiums beside or around the track (Mexico City's Foro Sol and ballpark). */
@@ -465,10 +501,13 @@ export interface CircuitConfig {
   readonly townHeights?: readonly [low: number, high: number];
   /**
    * Where the circuit's own props stand (scenery/props/<id>.ts, 01_docs/themes.md#props), by name: an
-   * OSM way (a building: its footprint) or a point, [lat, lon]. Generated as `<ID>_PLACES`; the
-   * buildings and stands there are left to the props.
+   * OSM way (a building: its footprint), an OSM relation (a building round a courtyard: its outer
+   * outline) or a point, [lat, lon]. Generated as `<ID>_PLACES`; the buildings and stands there are
+   * left to the props.
    */
-  readonly places?: Readonly<Record<string, number | readonly [lat: number, lon: number]>>;
+  readonly places?: Readonly<
+    Record<string, number | { readonly relation: number } | readonly [lat: number, lon: number]>
+  >;
   /**
    * Town circuits: only the buildings on the `places` themselves are left to the props, not their
    * neighbours too (Piacenza's palaces, wall to wall with the houses beside them).

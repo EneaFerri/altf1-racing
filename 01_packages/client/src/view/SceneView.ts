@@ -491,6 +491,7 @@ function createGround(
     track,
     (theme.groundHeight ?? trackGroundHeight)(track),
     theme.groundUnderRoutes ?? false,
+    theme.groundCell,
   );
   const positions: number[] = [];
   const uvs: number[] = [];

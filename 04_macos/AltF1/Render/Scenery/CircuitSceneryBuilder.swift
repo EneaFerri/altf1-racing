@@ -20,6 +20,8 @@ struct CircuitSceneryResult {
     let murals: [TrackMesh.Mural]
     /// The kerbs all round, in their colours.
     let kerbs: [TrackMesh.KerbPaint]
+    /// The road cut finely across (`CircuitProps.fineRoad`).
+    let fineRoad: Bool
     /// The grass blades by the road, on a circuit with lawns.
     let turf: Turf?
     let crowd: Crowd
@@ -87,7 +89,8 @@ enum CircuitSceneryBuilder {
         return CircuitSceneryResult(
             entity: root, look: look, materials: try await lifelike.track(laneFloor: props?.pitLane?.floor),
             wallStyles: result.parts.wallStyles, laneLines: props?.pitLane == nil,
-            runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, track.length, lifelike), turf: turf, crowd: crowd)
+            runoff: try lifelike.runoff(), paint: paint, murals: try await murals(props, lifelike), kerbs: try await kerbs(look, props, track.length, lifelike),
+            fineRoad: props?.fineRoad ?? false, turf: turf, crowd: crowd)
     }
 
     /// The run-off's paint: the circuit's props', or its look's.

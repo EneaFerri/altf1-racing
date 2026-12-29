@@ -21,7 +21,7 @@ extension: `01_tools/resolveTs.ts` (shared with the multiplayer server) lets Nod
 | ----------------- | ---------------------------------------------------------------------------------------- |
 | `circuits.ts`     | Every circuit: sources, real widths, adaptation (scale, sharp corners, pit lane)         |
 | `circuits2026.ts` | The 2026 season's other twelve circuits (2.4l), part of `CIRCUITS`                       |
-| `circuitsOwn.ts`  | Circuits of our own, on real streets (Piacenza, 2.4r), part of `CIRCUITS`                |
+| `circuitsOwn.ts`  | Circuits of our own, on real streets (Piacenza, Città Studi), part of `CIRCUITS`         |
 | `ownLap.ts`       | Their trace (`data/<id>.trace.json`) → the profile and centreline                        |
 | `ownPitLane.ts`   | Their pit lane, laid beside the lap                                                      |
 | `fetch.ts`        | Downloads `data/<id>.openf1.json` and `data/<id>.osm.json` (committed)                   |
@@ -36,7 +36,7 @@ extension: `01_tools/resolveTs.ts` (shared with the multiplayer server) lets Nod
 | `pitMouth.ts`     | Its entry and exit: peeling off the track's edge, as gently as there is room             |
 | `locate.ts`       | Real points on the real circuit: lap fraction, lateral offset, gap beyond the asphalt    |
 | `scenery.ts`      | OSM scenery (+ town layers, stadium) → `data/<id>.scenery.json` → `<id>Layout.ts`        |
-| `shops.ts`        | A town's shops (OSM) on the fronts of their buildings (Piacenza), used by `scenery.ts`   |
+| `shops.ts`        | A town's shops (OSM) on the fronts of their buildings (our own), used by `scenery.ts`    |
 | `terrain.ts`      | Land heights (EU-DEM/SRTM) → `data/<id>.terrain.json`; elevation report, preview (Ph. 3) |
 | `elevation.ts`    | `landHeight`, `profileToOsm`, `alignHeights`: the track's heights onto the land          |
 | `openf1.ts`       | Data shapes and paths · `geometry.ts` polyline helpers · `png.ts` previews               |
@@ -69,3 +69,11 @@ New since 2.4l, all optional but `runoffs`
 - `banking`: banked corners, in real metres (Zandvoort, Madrid).
 - `townHeight`: a town building's height when OSM has none.
 - `places`: where the circuit's own props stand (OSM way or `[lat, lon]`) → `<ID>_PLACES`.
+
+Since 2.4x (Città Studi; [cittaStudi.md](../../01_docs/cittaStudi.md#how-it-is-made)):
+
+- `dem: 'dtm5lombardia'`: the land from Regione Lombardia's 5 m terrain model.
+- `dip: { marks, courts }`: the road under the streets, metres of the lap and metres down, and what is open to the sky there.
+- `treeLines`: rows of trees OSM lacks; `withoutTrees`: single ones of OSM's left out.
+- `roofs`: the buildings under clay tiles, in `data/<id>.roofs.json` (committed).
+- `singleBuildings`: of two buildings mapped one on the other, only the taller.

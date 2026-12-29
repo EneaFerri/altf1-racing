@@ -103,6 +103,8 @@ export interface TrackTheme {
     /** Stretches of one side's kerbs in other colours (`CircuitProps.kerbStretches`). */
     readonly stretches?: readonly KerbStretch[];
   };
+  /** The road and its kerbs cut finely across (`CircuitProps.fineRoad`). */
+  readonly fineRoad?: boolean;
   /** The white edge line sits this far inside the asphalt edge (m). */
   readonly edgeLineInset: number;
   /** The cars' red rear lights lit (a night race). */
@@ -127,6 +129,8 @@ export interface TrackTheme {
    * whose ground stays as it was (rule 5).
    */
   readonly groundUnderRoutes?: boolean;
+  /** The elevated ground's grid finer than its 8 m (Città Studi's ramps between buildings). */
+  readonly groundCell?: number;
 }
 
 /**
@@ -159,6 +163,7 @@ const THEMES: Readonly<Record<string, () => Promise<TrackTheme>>> = {
   Madrid: async () => (await import('./madrid')).MADRID_THEME,
   Austin: async () => (await import('./austin')).AUSTIN_THEME,
   'Yas Marina': async () => (await import('./yasMarina')).YAS_MARINA_THEME,
+  'Città Studi': async () => (await import('./cittaStudi')).CITTA_STUDI_THEME,
   Piacenza: async () => (await import('./piacenza')).PIACENZA_THEME,
 };
 

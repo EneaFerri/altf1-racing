@@ -72,11 +72,14 @@ export interface AlignedHeights {
 export function alignHeights(
   profile: CircuitProfile,
   terrain: RawTerrain,
-  lowest?: number,
+  { lowestHeight: lowest, dip }: Pick<CircuitConfig, 'lowestHeight' | 'dip'>,
 ): AlignedHeights {
   const toOsm = profileToOsm(profile.osmFrame);
   const land = profile.stations.map((p) => landHeight(terrain, toOsm(p as Point)) ?? 0);
-  if (!profile.pole) return { heights: landRoad(land, profile.spacing), offset: 0, land };
+  if (!profile.pole) {
+    const streets = dip ? streetOver(dip, profile, land) : land;
+    return { heights: landRoad(streets, profile.spacing), offset: 0, land };
+  }
   if (!profile.heights)
     throw new Error(`${profile.name}: no heights in the profile (fetch, profile)`);
   const gaps = land.map((h, i) => h - profile.heights![i]!).sort((a, b) => a - b);
@@ -142,9 +145,39 @@ export function elevationOf(
   profile: CircuitProfile,
 ): readonly number[] | undefined {
   if (!circuit.elevation) return undefined;
-  const { heights } = alignHeights(profile, terrainOf(circuit), circuit.lowestHeight);
+  const { heights } = alignHeights(profile, terrainOf(circuit), circuit);
   if (circuit.crest) return crestHeights(circuit.crest, profile, heights);
+  if (circuit.dip) return dippedHeights(circuit.dip, profile, heights);
   return circuit.crossing ? bridgeHeights(circuit.crossing, profile, heights) : heights;
+}
+
+/** `land` level from one end of the `dip` to the other: the streets over it, its court not in them. */
+function streetOver(
+  { marks }: NonNullable<CircuitConfig['dip']>,
+  profile: CircuitProfile,
+  land: readonly number[],
+): readonly number[] {
+  const from = Math.round(marks[0]![0] / profile.spacing);
+  const to = Math.round(marks[marks.length - 1]![0] / profile.spacing);
+  return land.map((h, i) =>
+    i > from && i < to ? land[from]! + ((land[to]! - land[from]!) * (i - from)) / (to - from) : h,
+  );
+}
+
+/** `heights` less the depth of the `dip` (`CircuitConfig.dip`), eased (smoothstep) between its marks. */
+export function dippedHeights(
+  { marks }: NonNullable<CircuitConfig['dip']>,
+  profile: CircuitProfile,
+  heights: readonly number[],
+): readonly number[] {
+  return heights.map((h, i) => {
+    const at = i * profile.spacing;
+    const next = marks.findIndex(([m]) => m > at);
+    if (next <= 0) return h;
+    const [[a, from], [b, to]] = [marks[next - 1]!, marks[next]!];
+    const f = (at - a) / (b - a);
+    return h - from - (to - from) * f * f * (3 - 2 * f);
+  });
 }
 
 /** The bridge's ramps, and the dip under it: this long either side of the crossing (real m). */
@@ -206,7 +239,7 @@ export function crestHeights(
   return rise.map((h, i) => level(i) + (h * crest.rise) / smoothedTop);
 }
 
-/** The land's datasets (OpenTopoData), by `CircuitConfig.dem`: step = the DEM's own resolution (m). */
+/** The land's datasets, by `CircuitConfig.dem`: step = how far apart their heights are read (m). */
 const DEMS = {
   eudem25m: {
     step: 25,
@@ -224,6 +257,14 @@ const DEMS = {
     dataset: 'SRTM GL1, 30 m (via OpenTopoData)',
     attribution: 'NASA Shuttle Radar Topography Mission (SRTM GL1), public domain',
     short: 'SRTM',
+  },
+  dtm5lombardia: {
+    step: 10,
+    label: 'DTM 5 m',
+    name: 'the DTM 5×5 of Regione Lombardia',
+    dataset: 'DTM 5×5 (Regione Lombardia), read every 10 m',
+    attribution: 'Regione Lombardia, Geoportale: Modello Digitale del Terreno 5×5',
+    short: 'DTM',
   },
 } as const;
 

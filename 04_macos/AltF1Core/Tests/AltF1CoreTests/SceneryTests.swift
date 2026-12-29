@@ -70,7 +70,8 @@ extension SceneryTests {
     @Test func everyCircuitsSceneryDecodes() throws {
         for entry in try CircuitCatalog.entries() {
             let (scenery, land) = try CircuitCatalog.scenery(entry.id)
-            #expect(!scenery.stands.isEmpty, "\(entry.id)")
+            // Città Studi has none: they are the real streets of a university town.
+            #expect(scenery.stands.isEmpty == (entry.id == "cittaStudi"), "\(entry.id)")
             #expect((land != nil) == entry.elevated, "\(entry.id)")
         }
     }
@@ -206,5 +207,19 @@ extension SceneryTests {
         #expect(ground(Vec2(8, 5)) == 4)
         #expect(ground(Vec2(2, 5)) == 2)
         #expect(ground(Vec2(20, 5)) == 20)
+    }
+
+    /// Città Studi: its streets keep their level over the tunnel; the court lies at the road's own.
+    @Test func streetsRunOverTheSunkenRoad() throws {
+        let (scenery, land) = try CircuitCatalog.scenery("cittaStudi")
+        let dip = try #require(scenery.dip)
+        let track = try buildTrack(CircuitCatalog.definition("cittaStudi"))
+        let streets = Ground.onLand(Ground.under(bridge: dip.from...dip.to, of: track), try #require(land), sea: [])
+        let ground = Ground.withCourts(streets, track, dip)
+        let road = track.samples.filter { $0.distance >= dip.from * track.length && $0.distance <= dip.to * track.length }
+        let court = try #require(road.map(\.height).min())
+        #expect(abs(ground(Vec2(-262, -326)) - court) < 0.6)
+        #expect(ground(Vec2(-250, -263)) - court > 4)
+        #expect(ground(Vec2(-250, -263)) == streets(Vec2(-250, -263)))
     }
 }

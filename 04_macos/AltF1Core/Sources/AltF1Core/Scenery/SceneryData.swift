@@ -32,6 +32,8 @@ public struct TownBuilding: Codable, Hashable, Sendable {
     public var base: Double
     public var name: String?
     public var landmark: String?
+    /// Under clay tiles or a flat roof, where known (Città Studi); nil: by its height.
+    public var tiled: Bool?
 
     public init(points: [Vec2], height: Double, base: Double, name: String? = nil, landmark: String? = nil) {
         self.points = points
@@ -116,6 +118,8 @@ public struct CircuitScenery: Codable, Sendable {
     public var lawns: [[Vec2]]?
     /// The dry moats under a town's walls.
     public var moats: [Moat]?
+    /// Where the road runs under the streets (Città Studi's tunnel).
+    public var dip: Dip?
     public var ovalWidth: Double?
 
     /// A dry moat: its outline, the height of its bottom (m).
@@ -126,6 +130,20 @@ public struct CircuitScenery: Codable, Sendable {
         public init(level: Double, ring: [Vec2]) {
             self.level = level
             self.ring = ring
+        }
+    }
+
+    /// A stretch of the lap under the streets, from `from` to `to` (shares of it), and the `courts` open
+    /// to the sky down there, their ground at the road's own level.
+    public struct Dip: Codable, Sendable {
+        public var from: Double
+        public var to: Double
+        public var courts: [[Vec2]]
+
+        public init(from: Double, to: Double, courts: [[Vec2]]) {
+            self.from = from
+            self.to = to
+            self.courts = courts
         }
     }
 

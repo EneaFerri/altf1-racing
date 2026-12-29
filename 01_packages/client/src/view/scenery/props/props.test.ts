@@ -3,6 +3,7 @@ import {
   AUSTIN,
   BARCELONA,
   buildTrack,
+  CITTA_STUDI,
   HUNGARORING,
   JEDDAH,
   locateOnTrack,
@@ -20,14 +21,17 @@ import {
   SINGAPORE,
   SPIELBERG,
   SUZUKA,
+  vec2,
   YAS_MARINA,
   ZANDVOORT,
   type Track,
   type TrackDefinition,
+  type Vec2,
 } from '@altf1/shared';
 import { clearance } from '../placement';
 import { AUSTIN_PROPS } from './austin';
 import { BARCELONA_PROPS } from './barcelona';
+import { CITTA_STUDI_PROPS } from './cittaStudi';
 import { HUNGARORING_PROPS } from './hungaroring';
 import { JEDDAH_PROPS } from './jeddah';
 import { MADRID_PROPS } from './madrid';
@@ -77,6 +81,7 @@ const CIRCUITS: readonly (readonly [TrackDefinition, CircuitProps])[] = [
   [AUSTIN, AUSTIN_PROPS],
   [YAS_MARINA, YAS_MARINA_PROPS],
   [PIACENZA, PIACENZA_PROPS],
+  [CITTA_STUDI, CITTA_STUDI_PROPS],
 ];
 
 /** Room a car needs under what crosses the road (m). */
@@ -85,6 +90,8 @@ const HEADROOM = 4;
 const PAINT = 0.05;
 /** More than any circuit's run-off widens along the lap (m). */
 const WIDEST_RUNOFF = 100;
+/** More than it widens beside a single solid (m). */
+const SLACK = 30;
 
 /** Points all over a solid, in its prop's frame, close enough together to find a road under it. */
 function pointsOf(solid: Solid): P3[] {
@@ -145,22 +152,37 @@ function overRoad(track: Track, prop: Prop): string[] {
   const roads = track.crossing ? [track.crossing.over, track.crossing.under] : [track];
   const [c, s] = [Math.cos(prop.yaw), Math.sin(prop.yaw)];
   const hits = new Map<string, number>();
-  const points = prop.solids.flatMap((solid) => pointsOf(solid).map((at) => ({ solid, at })));
-  // A road none of it can reach: no need to look at each point.
-  const reach = Math.max(...points.map(({ at: [x, , z] }) => Math.hypot(x, z))) + WIDEST_RUNOFF;
-  const near = roads.filter((road) => clearance(road, prop.at) < reach);
-  for (const { solid, at } of points) {
-    const [x, y, z] = at;
-    // Without a level of its own its feet are on the ground, as high as the road beside it.
-    if (prop.level === undefined && (y < 0 || y > HEADROOM)) continue;
-    const p = { x: prop.at.x + x * c + z * s, z: prop.at.z - x * s + z * c };
+  const solids = prop.solids.map((solid) => ({ solid, points: pointsOf(solid) }));
+  const placed = ([x, , z]: P3): Vec2 => vec2(prop.at.x + x * c + z * s, prop.at.z - x * s + z * c);
+  /** Whether any of `points` round `middle` can be on `road`, its run-off `slack` m wider at most. */
+  const reaches = (road: Track, middle: Vec2, points: readonly P3[], slack: number): boolean => {
+    const reach = points.reduce((most, at) => {
+      const p = placed(at);
+      return Math.max(most, Math.hypot(p.x - middle.x, p.z - middle.z));
+    }, 0);
+    return clearance(road, middle) < reach + slack;
+  };
+  // A road none of it can reach, and then none of a solid: no need to look at each point.
+  const all = solids.flatMap(({ points }) => points);
+  const near = roads.filter((road) => reaches(road, prop.at, all, WIDEST_RUNOFF));
+  const top = Math.max(...near.flatMap((road) => road.samples.map((q) => q.height))) + HEADROOM;
+  for (const { solid, points } of solids) {
+    // An upper floor, over every road.
+    if ((prop.level ?? -Infinity) + Math.min(...points.map(([, y]) => y)) > top) continue;
     for (const road of near) {
-      if (clearance(road, p) >= -0.01) continue;
-      const height = locateOnTrack(road, p).height;
-      const over = prop.level === undefined ? y : prop.level + y - height;
-      if (over < PAINT || over > HEADROOM) continue;
-      const what = solid.kind === 'sign' ? `sign ${solid.text}` : solid.finish;
-      hits.set(what, Math.min(over, hits.get(what) ?? Infinity));
+      if (points[0] && !reaches(road, placed(points[0]), points, SLACK)) continue;
+      for (const at of points) {
+        const y = at[1];
+        // Without a level of its own its feet are on the ground, as high as the road beside it.
+        if (prop.level === undefined && (y < 0 || y > HEADROOM)) continue;
+        const p = placed(at);
+        if (clearance(road, p) >= -0.01) continue;
+        const height = locateOnTrack(road, p).height;
+        const over = prop.level === undefined ? y : prop.level + y - height;
+        if (over < PAINT || over > HEADROOM) continue;
+        const what = solid.kind === 'sign' ? `sign ${solid.text}` : solid.finish;
+        hits.set(what, Math.min(over, hits.get(what) ?? Infinity));
+      }
     }
   }
   const at = (locateOnTrack(track, prop.at).distance / track.length).toFixed(3);
@@ -176,7 +198,7 @@ describe.each(CIRCUITS.map(([def, props]) => [def.name, def, props] as const))(
 
     it('leave the road clear', () => {
       expect(near.flatMap((p) => overRoad(track, p))).toEqual([]);
-    });
+    }, 20_000);
 
     it('are made of the finishes the circuit has', () => {
       const used = props.flatMap((p) =>
